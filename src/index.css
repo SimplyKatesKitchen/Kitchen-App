@@ -20,14 +20,15 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #FCF9F7;
-    color: #1F1D1E;
+    background-color: #FAF4F2;
+    color: #1B1718;
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
     overflow-x: clip;
+    background-color: #FAF4F2;
   }
 
   h1, h2, h3, .font-editorial {
@@ -47,6 +48,97 @@
   }
 }
 
+/* Layered Simply Kate's warm blush-ivory stationery canvas */
+.bg-brand-canvas {
+  background-color: #FAF5F3;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 8% 0%, rgba(244, 206, 219, 0.58) 0%, rgba(244, 206, 219, 0) 60%),
+    radial-gradient(ellipse 65% 45% at 92% 8%, rgba(223, 232, 209, 0.48) 0%, rgba(223, 232, 209, 0) 58%),
+    radial-gradient(ellipse 75% 55% at 50% 100%, rgba(246, 216, 226, 0.42) 0%, rgba(246, 216, 226, 0) 65%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 240px 240px;
+}
+
+/* Soft rose-blush atmospheric hero wash */
+.bg-hero-blush {
+  background-color: #FBF3F5;
+  background-image:
+    radial-gradient(ellipse 70% 80% at 85% 25%, rgba(241, 189, 207, 0.55) 0%, rgba(241, 189, 207, 0) 62%),
+    radial-gradient(ellipse 55% 65% at 12% 85%, rgba(215, 226, 198, 0.45) 0%, rgba(215, 226, 198, 0) 60%),
+    radial-gradient(ellipse 50% 50% at 10% 10%, rgba(255, 252, 250, 0.9) 0%, rgba(255, 252, 250, 0) 70%),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+}
+
+/* Whisper-soft botanical sage-ivory band */
+.bg-sage-mist {
+  background-color: #F4F5EE;
+  background-image:
+    radial-gradient(ellipse 65% 75% at 10% 20%, rgba(212, 224, 192, 0.5) 0%, rgba(212, 224, 192, 0) 62%),
+    radial-gradient(ellipse 60% 70% at 92% 88%, rgba(243, 206, 219, 0.36) 0%, rgba(243, 206, 219, 0) 65%);
+}
+
+/* Romantic blush rose wash band */
+.bg-blush-wash {
+  background-color: #FAECF0;
+  background-image:
+    radial-gradient(ellipse 70% 80% at 88% 15%, rgba(240, 191, 208, 0.55) 0%, rgba(240, 191, 208, 0) 62%),
+    radial-gradient(ellipse 60% 70% at 12% 90%, rgba(255, 250, 248, 0.78) 0%, rgba(255, 250, 248, 0) 65%);
+}
+
+/* Crisp warm ivory paper band with subtle dotted lattice */
+.bg-paper-ivory {
+  background-color: #FFFCFB;
+  background-image:
+    radial-gradient(rgba(201, 24, 82, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Signature charcoal & blush editorial band echoing Simply Kate's tent & signage */
+.bg-charcoal-editorial {
+  background-color: #1B1718;
+  background-image:
+    radial-gradient(ellipse 55% 65% at 90% 10%, rgba(201, 24, 82, 0.22) 0%, rgba(201, 24, 82, 0) 60%),
+    radial-gradient(ellipse 50% 60% at 8% 92%, rgba(78, 99, 43, 0.22) 0%, rgba(78, 99, 43, 0) 60%);
+}
+
+/* Elevated soft-paper stationery surface */
+.surface-stationery {
+  background-color: rgba(255, 253, 252, 0.94);
+  box-shadow:
+    0 1px 2px rgba(27, 23, 24, 0.04),
+    0 12px 32px -16px rgba(120, 42, 68, 0.14);
+}
+
+/* Refined photography frame with soft editorial shadow */
+.photo-frame {
+  box-shadow:
+    0 2px 6px rgba(27, 23, 24, 0.06),
+    0 24px 48px -20px rgba(78, 28, 44, 0.22);
+}
+
+.photo-frame-dark {
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 24px 48px -20px rgba(0, 0, 0, 0.55);
+}
+
+/* Decorative hairline botanical rule */
+.rule-hairline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rule-hairline::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 1px;
+  background-color: currentColor;
+  opacity: 0.55;
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -61,13 +153,17 @@
 
 /* Soft natural elevation transition */
 .card-lift {
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .card-lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  box-shadow:
+    0 4px 10px rgba(27, 23, 24, 0.05),
+    0 18px 36px -18px rgba(140, 32, 68, 0.22);
 }
 
 /* Focus ring consistency */

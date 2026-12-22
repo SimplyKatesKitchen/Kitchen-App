@@ -24,84 +24,126 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
     .slice(0, 2);
 
   return (
-    <div className="bg-[#FCF9F7]">
-      {/* Hero Section — Balanced 2-column split on desktop, crisp stack on mobile */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 md:pt-14 md:pb-24">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
-          <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="text-xs font-semibold text-[#4E632B] tracking-wide mb-4">
-              Simply Kate&apos;s LLC
-            </p>
-            <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-semibold leading-[1.03] tracking-tight text-[#1F1D1E]">
-              {siteConfig.tagline}
-            </h1>
-            <p className="mt-6 text-base text-[#625A5C] leading-relaxed max-w-lg">
-              {siteConfig.aboutStory}
-            </p>
+    <div>
+      {/* Hero Section — Layered blush-paper editorial backdrop with multi-photo collage */}
+      <section className="relative bg-hero-blush border-b border-[#EED9DF] overflow-hidden">
+        {/* Subtle decorative botanical sprig echoing Simply Kate's olive-leaf brand logo */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 220 260"
+          className="pointer-events-none select-none hidden lg:block absolute -left-8 bottom-0 w-48 h-60 text-[#4E632B]/[0.09]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
+          <path d="M18 258 C 46 188, 92 128, 152 38" strokeLinecap="round" />
+          <path d="M56 186 C 34 166, 28 140, 46 124 C 66 138, 70 162, 56 186 Z" />
+          <path d="M84 148 C 110 144, 134 128, 140 104 C 116 108, 94 124, 84 148 Z" />
+          <path d="M110 106 C 90 88, 86 64, 102 48 C 122 62, 126 84, 110 106 Z" />
+          <path d="M134 68 C 158 64, 178 48, 184 28 C 162 32, 144 48, 134 68 Z" />
+        </svg>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('menu')}
-                className="min-h-[48px] px-7 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <span>Explore Weekly Menu</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('catering')}
-                className="min-h-[48px] px-6 rounded-full border border-[#1F1D1E] text-[#1F1D1E] text-sm font-semibold hover:bg-[#1F1D1E] hover:text-white transition-colors whitespace-nowrap"
-              >
-                Request Catering
-              </button>
-            </div>
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-16 md:pt-16 md:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 flex flex-col justify-center">
+              <p className="rule-hairline text-xs font-semibold text-[#4E632B] tracking-wide mb-5">
+                Simply Kate&apos;s LLC
+              </p>
+              <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.5rem] font-semibold leading-[1.02] tracking-tight text-[#1B1718]">
+                {siteConfig.tagline}
+              </h1>
+              <p className="mt-6 text-base text-[#5C5255] leading-relaxed max-w-lg">
+                {siteConfig.aboutStory}
+              </p>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#625A5C]">
-              {siteConfig.instagramUrl && (
-                <a
-                  href={siteConfig.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 hover:text-[#C91852] transition-colors"
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => navigate('menu')}
+                  className="min-h-[48px] px-7 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap shadow-[0_10px_24px_-10px_rgba(201,24,82,0.65)]"
                 >
-                  <Instagram className="w-3.5 h-3.5" />
-                  <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
-                </a>
-              )}
-              <PWAInstallButton variant="subtle" />
-            </div>
-          </div>
+                  <span>Explore Weekly Menu</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('catering')}
+                  className="min-h-[48px] px-6 rounded-full bg-white/85 border border-[#1B1718] text-[#1B1718] text-sm font-semibold hover:bg-[#1B1718] hover:text-white transition-colors whitespace-nowrap"
+                >
+                  Request Catering
+                </button>
+              </div>
 
-          <div className="lg:col-span-6">
-            <div className="relative h-full min-h-[360px] sm:min-h-[440px] lg:min-h-[520px] rounded-[28px] overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5]">
-              <SmartImage
-                src={siteConfig.heroImageUrl || AUTHENTIC_MEDIA.heroFruitCup}
-                alt="Fresh fruit cup crafted by Simply Kate's"
-                className="w-full h-full object-cover"
-                fallbackLabel="Simply Kate's Fresh Fruit Cup"
-              />
+              <div className="mt-7 pt-5 border-t border-[#E6D2D8]/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5C5255]">
+                {siteConfig.instagramUrl && (
+                  <a
+                    href={siteConfig.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 hover:text-[#C91852] transition-colors font-medium"
+                  >
+                    <Instagram className="w-3.5 h-3.5 text-[#C91852]" />
+                    <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
+                  </a>
+                )}
+                <PWAInstallButton variant="subtle" />
+              </div>
+            </div>
+
+            {/* Editorial Multi-Photo Collage */}
+            <div className="lg:col-span-7 relative">
+              <div className="grid grid-cols-12 gap-3.5 sm:gap-5 items-stretch">
+                {/* Dominant signature fruit cup */}
+                <div className="col-span-7 sm:col-span-7 rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/5] sm:aspect-auto sm:min-h-[470px]">
+                  <SmartImage
+                    src={siteConfig.heroImageUrl || AUTHENTIC_MEDIA.heroFruitCup}
+                    alt="Fresh fruit cup crafted by Simply Kate's"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="Simply Kate's Fresh Fruit Cup"
+                  />
+                </div>
+
+                {/* Stacked editorial moments: Kate portrait + Tasting boats crate */}
+                <div className="col-span-5 sm:col-span-5 flex flex-col gap-3.5 sm:gap-5">
+                  <div className="flex-1 rounded-[24px] overflow-hidden border border-white/80 bg-[#1B1718] photo-frame min-h-[180px] sm:min-h-[260px]">
+                    <SmartImage
+                      src={AUTHENTIC_MEDIA.kateFounderPortrait}
+                      alt="Kate smiling at a Simply Kate's live catering event"
+                      className="w-full h-full object-cover object-top"
+                      fallbackLabel="Kate — Founder"
+                    />
+                  </div>
+                  <div className="rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                    <SmartImage
+                      src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+                      alt="Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate"
+                      className="w-full h-full object-cover"
+                      fallbackLabel="Tasting Boats"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Featured Meals / Weekly Menu Highlight */}
-      <section className="border-t border-[#E8DFE0] bg-white">
+      {/* Weekly Menu Highlight — Warm ivory paper lattice band */}
+      <section className="bg-paper-ivory border-b border-[#EBDDE0]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
-              <p className="text-xs font-semibold text-[#C91852] mb-2">
+              <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-2">
                 Weekly Menu
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1F1D1E]">
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
                 Fresh selections, updated by our kitchen
               </h2>
             </div>
             <button
               type="button"
               onClick={() => navigate('menu')}
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1F1D1E] hover:text-[#C91852] transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1B1718] hover:text-[#C91852] transition-colors whitespace-nowrap shrink-0"
             >
               <span>View full menu</span>
               <ArrowRight className="w-4 h-4" />
@@ -115,13 +157,17 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   key={item.id}
                   type="button"
                   onClick={() => navigate('menu')}
-                  className="group text-left flex flex-col bg-[#FCF9F7] border border-[#E8DFE0] rounded-3xl overflow-hidden card-lift"
+                  className="group text-left flex flex-col bg-white border border-[#E8DCE0] rounded-3xl overflow-hidden card-lift"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
                     <SmartImage
-                      src={item.imageUrl || siteConfig.featuredMealImageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
+                      src={
+                        item.imageUrl ||
+                        siteConfig.featuredMealImageUrl ||
+                        AUTHENTIC_MEDIA.loadedWaffleBowl
+                      }
                       alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                       fallbackLabel={item.name}
                     />
                   </div>
@@ -138,14 +184,14 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                           </>
                         )}
                       </div>
-                      <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+                      <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
                         {item.name}
                       </h3>
                       <p className="mt-2 text-sm text-[#625A5C] line-clamp-2 leading-relaxed">
                         {item.description}
                       </p>
                     </div>
-                    <p className="mt-4 text-sm font-semibold text-[#1F1D1E] tabular-nums">
+                    <p className="mt-4 text-sm font-semibold text-[#1B1718] tabular-nums">
                       {formatPrice(item.priceCents, item.priceLabel)}
                     </p>
                   </div>
@@ -153,29 +199,42 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-6 rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] aspect-[4/3]">
-                <SmartImage
-                  src={siteConfig.featuredMealImageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
-                  alt="Loaded waffle and fruit bowl by Simply Kate's"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="Featured Menu Photo"
-                />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                  <SmartImage
+                    src={
+                      siteConfig.featuredMealImageUrl ||
+                      AUTHENTIC_MEDIA.loadedWaffleBowl
+                    }
+                    alt="Loaded waffle and fruit bowl by Simply Kate's"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="Featured Menu Photo"
+                  />
+                </div>
+                <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                  <SmartImage
+                    src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+                    alt="Lemon chicken, roasted broccoli, and rice tasting boats"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="Prepared Tasting Boats"
+                  />
+                </div>
               </div>
-              <div className="lg:col-span-6 space-y-5">
-                <h3 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              <div className="lg:col-span-5 space-y-5">
+                <h3 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
                   Crafted fresh each week
                 </h3>
-                <p className="text-base text-[#625A5C] leading-relaxed">
+                <p className="text-base text-[#5C5255] leading-relaxed">
                   Our next weekly menu lineup is being prepared in the kitchen.
-                  Browse our brand showcase flyer or check back here as new
-                  items, ingredients, and availability are published.
+                  Browse our official menu showcase flyer or check back here as
+                  new items, ingredients, and availability are published.
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => navigate('menu')}
-                    className="min-h-[44px] px-6 rounded-full bg-[#1F1D1E] text-white text-sm font-medium hover:bg-[#3A3537] transition-colors inline-flex items-center gap-2"
+                    className="min-h-[46px] px-6 rounded-full bg-[#1B1718] text-white text-sm font-medium hover:bg-[#342E30] transition-colors inline-flex items-center gap-2"
                   >
                     <Utensils className="w-4 h-4" />
                     <span>See Menu Showcase</span>
@@ -187,131 +246,207 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
         </div>
       </section>
 
-      {/* Three Core Offerings — Editorial Band */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-        <div className="max-w-2xl mb-12">
-          <p className="text-xs font-semibold text-[#4E632B] mb-2">
-            What We Offer
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1F1D1E]">
-            Balanced food made for real life
-          </h2>
+      {/* Three Core Offerings — Soft botanical sage-mist wash */}
+      <section className="bg-sage-mist border-b border-[#E1E6D6]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+          <div className="max-w-2xl mb-12">
+            <p className="rule-hairline text-xs font-semibold text-[#4E632B] mb-2">
+              What We Offer
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
+              Balanced food made for real life
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-7 lg:gap-8">
+            {/* Meal Prep */}
+            <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#1B1718]">
+                <video
+                  src={AUTHENTIC_MEDIA.mealPrepVideo}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  poster={AUTHENTIC_MEDIA.loadedWaffleBowl}
+                  className="w-full h-full object-cover"
+                  aria-label="Simply Kate's prepared meal prep containers"
+                />
+              </div>
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-semibold text-[#1B1718] mb-2">
+                    Meal Preparation
+                  </h3>
+                  <p className="text-sm text-[#5C5255] leading-relaxed">
+                    {siteConfig.mealPrepIntro}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('meal-prep')}
+                  className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
+                >
+                  <span>Learn about meal prep</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </article>
+
+            {/* Pop-Up Events */}
+            <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.kateChalkboardTable}
+                  alt="Kate setting up Simply Kate's tasting boats beside the services chalkboard"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Pop-Up Events"
+                />
+              </div>
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-semibold text-[#1B1718] mb-2">
+                    Pop-Up Events
+                  </h3>
+                  <p className="text-sm text-[#5C5255] leading-relaxed">
+                    {siteConfig.popUpIntro}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('events')}
+                  className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
+                >
+                  <Calendar className="w-4 h-4" />
+                  <span>View event calendar</span>
+                </button>
+              </div>
+            </article>
+
+            {/* Catering */}
+            <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
+              <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
+                <SmartImage
+                  src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
+                  alt="Artisanal grazing board prepared by Simply Kate's catering"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Catering Services"
+                />
+              </div>
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-2xl font-semibold text-[#1B1718] mb-2">
+                    Catering
+                  </h3>
+                  <p className="text-sm text-[#5C5255] leading-relaxed">
+                    {siteConfig.cateringIntro}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('catering')}
+                  className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
+                >
+                  <ChefHat className="w-4 h-4" />
+                  <span>Submit catering inquiry</span>
+                </button>
+              </div>
+            </article>
+          </div>
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Meal Prep */}
-          <article className="flex flex-col bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden card-lift">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#1F1D1E]">
-              <video
-                src={AUTHENTIC_MEDIA.mealPrepVideo}
-                autoPlay
-                muted
-                loop
-                playsInline
-                poster={AUTHENTIC_MEDIA.loadedWaffleBowl}
-                className="w-full h-full object-cover"
-                aria-label="Simply Kate's prepared meal prep containers"
-              />
-            </div>
-            <div className="p-6 flex-1 flex flex-col justify-between">
-              <div>
-                <h3 className="font-display text-2xl font-semibold text-[#1F1D1E] mb-2">
-                  Meal Preparation
-                </h3>
-                <p className="text-sm text-[#625A5C] leading-relaxed">
-                  {siteConfig.mealPrepIntro}
-                </p>
+      {/* Signature Dark Charcoal Feature Band — Behind the Scenes with Kate */}
+      <section className="bg-charcoal-editorial text-[#FAF5F3]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="rule-hairline text-xs font-semibold text-[#F7B9CC] tracking-wide">
+                Behind the Kitchen
+              </p>
+              <h2 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.05] text-white">
+                Made by hand, served with heart
+              </h2>
+              <p className="text-sm sm:text-base text-[#D7CACF] leading-relaxed max-w-md">
+                From live tasting tables and local pop-ups to weekly meal prep
+                and private catering spreads, every plate reflects Simply
+                Kate&apos;s commitment to fresh ingredients and welcoming
+                hospitality.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate('about')}
+                  className="min-h-[46px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2"
+                >
+                  <span>Meet Kate &amp; Our Story</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate('catering')}
+                  className="min-h-[46px] px-6 rounded-full border border-white/30 text-white text-sm font-semibold hover:bg-white hover:text-[#1B1718] transition-colors"
+                >
+                  Book Catering
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('meal-prep')}
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
-              >
-                <span>Learn about meal prep</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
             </div>
-          </article>
 
-          {/* Pop-Up Events */}
-          <article className="flex flex-col bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden card-lift">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
-              <SmartImage
-                src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
-                alt="Simply Kate's outdoor pop-up booth"
-                className="w-full h-full object-cover"
-                fallbackLabel="Pop-Up Events"
-              />
-            </div>
-            <div className="p-6 flex-1 flex flex-col justify-between">
-              <div>
-                <h3 className="font-display text-2xl font-semibold text-[#1F1D1E] mb-2">
-                  Pop-Up Events
-                </h3>
-                <p className="text-sm text-[#625A5C] leading-relaxed">
-                  {siteConfig.popUpIntro}
-                </p>
+            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
+              <div className="col-span-2 rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[16/10]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.kateServingGuest}
+                  alt="Kate warmly handing a tasting boat to a guest at a Simply Kate's event"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Live Catering Service"
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('events')}
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
-              >
-                <Calendar className="w-4 h-4" />
-                <span>View event calendar</span>
-              </button>
-            </div>
-          </article>
-
-          {/* Catering */}
-          <article className="flex flex-col bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden card-lift">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
-              <SmartImage
-                src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
-                alt="Artisanal grazing board prepared by Simply Kate's catering"
-                className="w-full h-full object-cover"
-                fallbackLabel="Catering Services"
-              />
-            </div>
-            <div className="p-6 flex-1 flex flex-col justify-between">
-              <div>
-                <h3 className="font-display text-2xl font-semibold text-[#1F1D1E] mb-2">
-                  Catering
-                </h3>
-                <p className="text-sm text-[#625A5C] leading-relaxed">
-                  {siteConfig.cateringIntro}
-                </p>
+              <div className="rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[3/4] sm:aspect-auto">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.lemonGarnishDetail}
+                  alt="Close-up of fresh lemon garnish being placed onto hot tasting boats"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Fresh Garnish"
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('catering')}
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#C91852] hover:text-[#A51141] transition-colors self-start"
-              >
-                <ChefHat className="w-4 h-4" />
-                <span>Submit catering inquiry</span>
-              </button>
+              <div className="rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[3/4] sm:aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.katePlatingStation}
+                  alt="Kate plating dishes beside the warming station and fresh lemons"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Plating Live"
+                />
+              </div>
+              <div className="col-span-2 rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[16/10] sm:aspect-auto">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.popupSetup}
+                  alt="Simply Kate's outdoor pop-up booth with black tent and branded banners"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Pop-Up Booth"
+                />
+              </div>
             </div>
-          </article>
+          </div>
         </div>
       </section>
 
       {/* Upcoming Pop-Ups strip (only rendered if real published events exist) */}
       {upcomingEvents.length > 0 && (
-        <section className="border-t border-[#E8DFE0] bg-[#FDF3F5]/65">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        <section className="bg-blush-wash border-b border-[#EED9DF]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-16">
             <div className="flex items-end justify-between gap-4 mb-8">
               <div>
-                <p className="text-xs font-semibold text-[#C91852] mb-1">
+                <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-1">
                   Upcoming Dates
                 </p>
-                <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+                <h2 className="font-display text-3xl font-semibold text-[#1B1718]">
                   Find us around the community
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => navigate('events')}
-                className="text-sm font-semibold text-[#1F1D1E] hover:text-[#C91852] whitespace-nowrap"
+                className="text-sm font-semibold text-[#1B1718] hover:text-[#C91852] whitespace-nowrap"
               >
                 All events
               </button>
@@ -320,17 +455,17 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               {upcomingEvents.map((event) => (
                 <div
                   key={event.id}
-                  className="bg-white border border-[#E8DFE0] rounded-2xl p-6 flex flex-col justify-between"
+                  className="surface-stationery border border-[#EBC8D3] rounded-3xl p-6 flex flex-col justify-between"
                 >
                   <div>
                     <div className="text-xs text-[#625A5C] flex flex-wrap items-center gap-2 mb-2">
-                      <span className="tabular-nums font-medium text-[#1F1D1E]">
+                      <span className="tabular-nums font-medium text-[#1B1718]">
                         {formatEventDate(event.date)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>{EVENT_TYPE_LABELS[event.eventType]}</span>
                     </div>
-                    <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+                    <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
                       {event.title}
                     </h3>
                     <p className="mt-1 text-sm text-[#625A5C]">
@@ -347,16 +482,16 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
       )}
 
       {/* Connect & Contact CTA */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-6">
-        <div className="rounded-[28px] bg-[#FDF3F5] border border-[#EBC8D3] p-8 md:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-20">
+        <div className="rounded-[32px] bg-blush-wash border border-[#EBC8D3] p-8 md:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center photo-frame">
           <div className="md:col-span-7 space-y-4">
-            <p className="text-xs font-semibold text-[#C91852]">
+            <p className="rule-hairline text-xs font-semibold text-[#C91852]">
               Stay Connected
             </p>
-            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1F1D1E]">
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
               Follow along for weekly drops and pop-ups
             </h2>
-            <p className="text-sm sm:text-base text-[#625A5C] max-w-xl leading-relaxed">
+            <p className="text-sm sm:text-base text-[#5C5255] max-w-xl leading-relaxed">
               Create a free customer account to save your contact preferences
               and prepare for future ordering, rewards, and meal prep
               subscriptions.
@@ -367,7 +502,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   href={siteConfig.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] px-6 rounded-full bg-[#1F1D1E] text-white text-sm font-semibold hover:bg-[#3A3537] transition-colors inline-flex items-center gap-2"
+                  className="min-h-[46px] px-6 rounded-full bg-[#1B1718] text-white text-sm font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center gap-2"
                 >
                   <Instagram className="w-4 h-4" />
                   <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
@@ -376,7 +511,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               <button
                 type="button"
                 onClick={() => navigate('account')}
-                className="min-h-[44px] px-6 rounded-full bg-white border border-[#EBC8D3] text-[#1F1D1E] text-sm font-semibold hover:bg-[#F9E5EB] transition-colors"
+                className="min-h-[46px] px-6 rounded-full bg-white border border-[#EBC8D3] text-[#1B1718] text-sm font-semibold hover:bg-[#F9E5EB] transition-colors"
               >
                 Create Customer Account
               </button>
@@ -384,7 +519,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
           </div>
 
           <div className="md:col-span-5 flex justify-center md:justify-end">
-            <div className="w-56 sm:w-64 rounded-2xl overflow-hidden border border-[#EBC8D3] bg-white">
+            <div className="w-56 sm:w-64 rounded-2xl overflow-hidden border border-[#EBC8D3] bg-white shadow-md">
               <SmartImage
                 src={siteConfig.qrCardImageUrl || AUTHENTIC_MEDIA.pinkQrCard}
                 alt="Simply Kate's connect card with Instagram and website QR codes"

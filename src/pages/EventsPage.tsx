@@ -24,40 +24,59 @@ export const EventsPage: React.FC = () => {
   }, [publishedEvents, filterType]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center mb-14">
-        <div className="lg:col-span-6 space-y-5">
-          <p className="text-xs font-semibold text-[#C91852]">Pop-Up Events</p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1F1D1E] leading-[1.06]">
-            Catch Simply Kate&apos;s out in the community
-          </h1>
-          <p className="text-base text-[#625A5C] leading-relaxed">
-            {siteConfig.popUpIntro}
-          </p>
-          {siteConfig.instagramUrl && (
-            <a
-              href={siteConfig.instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[44px] px-6 rounded-full bg-[#1F1D1E] text-white text-sm font-semibold hover:bg-[#3A3537] transition-colors inline-flex items-center gap-2"
-            >
-              <Instagram className="w-4 h-4" />
-              <span>Follow for live pop-up updates</span>
-            </a>
-          )}
-        </div>
+    <div>
+      <section className="bg-hero-blush border-b border-[#EED9DF]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="rule-hairline text-xs font-semibold text-[#C91852]">
+                Pop-Up Events
+              </p>
+              <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.05]">
+                Catch Simply Kate&apos;s out in the community
+              </h1>
+              <p className="text-base text-[#5C5255] leading-relaxed">
+                {siteConfig.popUpIntro}
+              </p>
+              {siteConfig.instagramUrl && (
+                <a
+                  href={siteConfig.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[46px] px-6 rounded-full bg-[#1B1718] text-white text-sm font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center gap-2"
+                >
+                  <Instagram className="w-4 h-4" />
+                  <span>Follow for live pop-up updates</span>
+                </a>
+              )}
+            </div>
 
-        <div className="lg:col-span-6">
-          <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] aspect-[4/3]">
-            <SmartImage
-              src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
-              alt="Simply Kate's outdoor pop-up booth setup"
-              className="w-full h-full object-cover"
-              fallbackLabel="Pop-Up Booth"
-            />
+            <div className="lg:col-span-7 grid grid-cols-12 gap-4">
+              <div className="col-span-12 sm:col-span-7 rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.kateChalkboardTable}
+                  alt="Kate setting up tasting boats beside Simply Kate's services chalkboard"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Pop-Up Table"
+                />
+              </div>
+              <div className="col-span-12 sm:col-span-5 flex flex-col gap-4">
+                <div className="flex-1 rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3] sm:aspect-auto">
+                  <SmartImage
+                    src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
+                    alt="Simply Kate's outdoor pop-up booth setup"
+                    className="w-full h-full object-cover"
+                    fallbackLabel="Pop-Up Booth"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <div className="bg-paper-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
 
       {/* Filter Bar */}
       {publishedEvents.length > 0 && (
@@ -183,6 +202,8 @@ export const EventsPage: React.FC = () => {
           </p>
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 };

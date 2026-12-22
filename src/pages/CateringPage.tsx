@@ -80,43 +80,65 @@ export const CateringPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-        {/* Left Editorial Column */}
-        <div className="lg:col-span-5 space-y-6">
-          <p className="text-xs font-semibold text-[#C91852]">Catering</p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1F1D1E] leading-[1.06]">
-            Custom spreads styled for memorable gatherings
-          </h1>
-          <p className="text-base text-[#625A5C] leading-relaxed">
-            {siteConfig.cateringIntro}
-          </p>
+    <div className="bg-hero-blush">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+          {/* Left Editorial Column */}
+          <div className="lg:col-span-5 space-y-6">
+            <p className="rule-hairline text-xs font-semibold text-[#C91852]">
+              Catering
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.05]">
+              Custom spreads styled for memorable gatherings
+            </h1>
+            <p className="text-base text-[#5C5255] leading-relaxed">
+              {siteConfig.cateringIntro}
+            </p>
 
-          <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] aspect-[4/3]">
-            <SmartImage
-              src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
-              alt="Artisanal grazing board catering spread"
-              className="w-full h-full object-cover"
-              fallbackLabel="Catering Board"
-            />
+            <div className="rounded-3xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+              <SmartImage
+                src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
+                alt="Artisanal grazing board catering spread"
+                className="w-full h-full object-cover"
+                fallbackLabel="Catering Board"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+                  alt="Lemon chicken, roasted broccoli, and rice tasting boats on wooden crate"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Tasting Boats"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.kateServingGuest}
+                  alt="Kate handing a tasting boat to a guest at a catered event"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Event Service"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-3xl overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/10]">
+              <video
+                src={AUTHENTIC_MEDIA.cateringVideo}
+                controls
+                playsInline
+                muted
+                poster={AUTHENTIC_MEDIA.cateringBoard}
+                className="w-full h-full object-cover"
+                aria-label="Simply Kate's brunch catering spread reel"
+              />
+            </div>
           </div>
 
-          <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#1F1D1E] aspect-[16/10]">
-            <video
-              src={AUTHENTIC_MEDIA.cateringVideo}
-              controls
-              playsInline
-              muted
-              poster={AUTHENTIC_MEDIA.cateringBoard}
-              className="w-full h-full object-cover"
-              aria-label="Simply Kate's brunch catering spread reel"
-            />
-          </div>
-        </div>
-
-        {/* Right Functional Inquiry Form */}
-        <div className="lg:col-span-7">
-          <div className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-10">
+          {/* Right Functional Inquiry Form */}
+          <div className="lg:col-span-7">
+            <div className="surface-stationery border border-[#E8DCE0] rounded-[32px] p-6 sm:p-10">
             {submittedRef ? (
               <div className="py-10 text-center space-y-4">
                 <CheckCircle2 className="w-12 h-12 text-[#4E632B] mx-auto stroke-[1.5]" />
@@ -331,6 +353,7 @@ export const CateringPage: React.FC = () => {
                 </form>
               </>
             )}
+            </div>
           </div>
         </div>
       </div>

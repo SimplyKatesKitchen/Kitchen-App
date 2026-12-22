@@ -37,17 +37,47 @@ export const WeeklyMenuPage: React.FC = () => {
   }, [publishedItems]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-      <div className="max-w-2xl mb-10">
-        <p className="text-xs font-semibold text-[#C91852] mb-2">Weekly Menu</p>
-        <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1F1D1E]">
-          Freshly prepared weekly selections
-        </h1>
-        <p className="mt-4 text-base text-[#625A5C] leading-relaxed">
-          Browse our current published offerings, ingredients, and verified
-          nutritional details. Online ordering will open in a future phase.
-        </p>
-      </div>
+    <div>
+      <section className="bg-hero-blush border-b border-[#EED9DF]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7">
+              <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-2">
+                Weekly Menu
+              </p>
+              <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718]">
+                Freshly prepared weekly selections
+              </h1>
+              <p className="mt-4 text-base text-[#5C5255] leading-relaxed max-w-xl">
+                Browse our current published offerings, ingredients, and
+                verified nutritional details. Online ordering will open in a
+                future phase.
+              </p>
+            </div>
+            <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
+              <div className="rounded-2xl overflow-hidden border border-white/80 photo-frame aspect-[4/3] bg-[#FDF3F5]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.loadedWaffleBowl}
+                  alt="Loaded waffle and fruit bowl"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Waffle Bowl"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 photo-frame aspect-[4/3] bg-[#FDF3F5]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+                  alt="Lemon chicken, roasted broccoli, and rice tasting boats"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Tasting Boats"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="bg-paper-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
 
       {/* Interactive Filter Controls */}
       {publishedItems.length > 0 && (
@@ -211,7 +241,7 @@ export const WeeklyMenuPage: React.FC = () => {
             weekly pricing are always updated by our administrators above.
           </p>
         </div>
-        <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-white">
+        <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-white photo-frame">
           <SmartImage
             src={siteConfig.menuFlyerUrl || AUTHENTIC_MEDIA.menuFlyer}
             alt="Simply Kate's illustrated signature menu showcase"
@@ -220,6 +250,8 @@ export const WeeklyMenuPage: React.FC = () => {
           />
         </div>
       </section>
+        </div>
+      </div>
 
       {/* Item Detail Modal */}
       {activeItem && (

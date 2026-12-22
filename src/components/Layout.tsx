@@ -64,9 +64,9 @@ export const Layout: React.FC<LayoutProps> = ({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FCF9F7] text-[#1F1D1E]">
-      {/* Top Navigation Bar (52px on mobile, 68px on desktop) */}
-      <header className="sticky top-0 z-40 h-[52px] md:h-[68px] bg-[#FCF9F7]/92 backdrop-blur-md border-b border-[#E8DFE0] pt-safe">
+    <div className="min-h-screen flex flex-col bg-brand-canvas text-[#1B1718]">
+      {/* Top Navigation Bar (52px on mobile, 70px on desktop) */}
+      <header className="sticky top-0 z-40 h-[52px] md:h-[70px] bg-[#FCF7F6]/88 backdrop-blur-md border-b border-[#E8D5DA]/90 pt-safe">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
           {/* Zone 1: Brand wordmark / authentic pink brush logo */}
           <button
@@ -166,7 +166,7 @@ export const Layout: React.FC<LayoutProps> = ({
             onClick={() => setDrawerOpen(false)}
             aria-label="Close navigation menu"
           />
-          <aside className="w-full max-w-xs bg-[#FCF9F7] border-l border-[#E8DFE0] h-full flex flex-col justify-between overflow-y-auto p-6">
+          <aside className="w-full max-w-xs bg-hero-blush border-l border-[#E8D5DA] h-full flex flex-col justify-between overflow-y-auto p-6">
             <div>
               <div className="flex items-center justify-between mb-8">
                 <SmartImage
@@ -270,37 +270,39 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Main Content */}
       <main className="flex-1 pb-20 md:pb-0">{children}</main>
 
-      {/* Footer */}
-      <footer className="bg-white border-t border-[#E8DFE0] mt-16 pb-20 md:pb-0">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+      {/* Signature Charcoal & Blush Boutique Footer (echoing Simply Kate's black & pink signage) */}
+      <footer className="bg-charcoal-editorial text-[#FAF5F3] border-t border-white/10 mt-12 pb-20 md:pb-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-16">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-            <div className="md:col-span-5 space-y-4">
-              <SmartImage
-                src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
-                alt={siteConfig.businessName}
-                className="h-12 w-auto object-contain logo-multiply"
-                fallbackLabel={siteConfig.businessName}
-              />
-              <p className="font-display italic text-xl text-[#1F1D1E]">
+            <div className="md:col-span-5 space-y-5">
+              <div className="inline-flex items-center rounded-2xl bg-[#FCF8F6] px-4 py-2.5 shadow-sm">
+                <SmartImage
+                  src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
+                  alt={siteConfig.businessName}
+                  className="h-10 w-auto object-contain logo-multiply"
+                  fallbackLabel={siteConfig.businessName}
+                />
+              </div>
+              <p className="font-display italic text-2xl text-[#F7C7D6]">
                 {siteConfig.tagline}
               </p>
-              <p className="text-sm text-[#625A5C] max-w-sm leading-relaxed">
+              <p className="text-sm text-[#D6C9CD] max-w-sm leading-relaxed">
                 Fresh meals, thoughtful prep, community pop-ups, and custom
                 catering crafted by Simply Kate&apos;s LLC.
               </p>
             </div>
 
             <div className="md:col-span-3 space-y-3">
-              <h3 className="font-sans text-xs font-semibold text-[#1F1D1E]">
+              <h3 className="font-sans text-xs font-semibold text-[#F7C7D6] tracking-wide">
                 Navigation
               </h3>
-              <ul className="space-y-2 text-sm text-[#625A5C]">
+              <ul className="space-y-2.5 text-sm text-[#E7DDE0]">
                 {PRIMARY_NAV.map((item) => (
                   <li key={item.route}>
                     <button
                       type="button"
                       onClick={() => handleNav(item.route)}
-                      className="hover:text-[#C91852] transition-colors"
+                      className="hover:text-[#F7C7D6] transition-colors"
                     >
                       {item.label}
                     </button>
@@ -310,19 +312,19 @@ export const Layout: React.FC<LayoutProps> = ({
             </div>
 
             <div className="md:col-span-4 space-y-3">
-              <h3 className="font-sans text-xs font-semibold text-[#1F1D1E]">
+              <h3 className="font-sans text-xs font-semibold text-[#F7C7D6] tracking-wide">
                 Connect
               </h3>
-              <ul className="space-y-2 text-sm text-[#625A5C]">
+              <ul className="space-y-2.5 text-sm text-[#E7DDE0]">
                 {siteConfig.instagramUrl && (
                   <li>
                     <a
                       href={siteConfig.instagramUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 hover:text-[#C91852] transition-colors"
+                      className="inline-flex items-center gap-2 hover:text-[#F7C7D6] transition-colors"
                     >
-                      <Instagram className="w-4 h-4" />
+                      <Instagram className="w-4 h-4 text-[#F28BAA]" />
                       <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
                     </a>
                   </li>
@@ -331,7 +333,7 @@ export const Layout: React.FC<LayoutProps> = ({
                   <li>
                     <a
                       href={`mailto:${siteConfig.contactEmail}`}
-                      className="hover:text-[#C91852] transition-colors"
+                      className="hover:text-[#F7C7D6] transition-colors"
                     >
                       {siteConfig.contactEmail}
                     </a>
@@ -348,26 +350,26 @@ export const Layout: React.FC<LayoutProps> = ({
                       href={siteConfig.websiteUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="hover:text-[#C91852] transition-colors"
+                      className="hover:text-[#F7C7D6] transition-colors"
                     >
                       {siteConfig.websiteUrl.replace(/^https?:\/\//, '')}
                     </a>
                   </li>
                 )}
               </ul>
-              <div className="pt-2">
+              <div className="pt-2 text-[#FAF5F3] [&_button]:text-[#F7C7D6] [&_button:hover]:text-white">
                 <PWAInstallButton variant="subtle" />
               </div>
             </div>
           </div>
 
-          <div className="mt-12 pt-6 border-t border-[#E8DFE0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#625A5C]">
+          <div className="mt-12 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#C6B7BC]">
             <p>© {new Date().getFullYear()} Simply Kate&apos;s LLC. All rights reserved.</p>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-5">
               <button
                 type="button"
                 onClick={() => handleNav('account')}
-                className="hover:text-[#1F1D1E] transition-colors"
+                className="hover:text-white transition-colors"
               >
                 My Account
               </button>
@@ -375,7 +377,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav('admin')}
-                  className="hover:text-[#C91852] transition-colors"
+                  className="hover:text-[#F7C7D6] transition-colors"
                 >
                   Admin
                 </button>

@@ -13,16 +13,19 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
   const { siteConfig } = useAppData();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-        <div className="lg:col-span-6 space-y-6">
-          <p className="text-xs font-semibold text-[#4E632B]">Meal Prep</p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1F1D1E] leading-[1.06]">
-            Thoughtful weekly prep, ready when your week gets busy
-          </h1>
-          <p className="text-base text-[#625A5C] leading-relaxed">
-            {siteConfig.mealPrepIntro}
-          </p>
+    <section className="bg-sage-mist border-b border-[#E1E6D6]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+          <div className="lg:col-span-6 space-y-6">
+            <p className="rule-hairline text-xs font-semibold text-[#4E632B]">
+              Meal Prep
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.05]">
+              Thoughtful weekly prep, ready when your week gets busy
+            </h1>
+            <p className="text-base text-[#5C5255] leading-relaxed">
+              {siteConfig.mealPrepIntro}
+            </p>
 
           <div className="pt-4 border-t border-[#E8DFE0] space-y-4 text-sm text-[#625A5C]">
             <div>
@@ -75,7 +78,7 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
         </div>
 
         <div className="lg:col-span-6 grid grid-cols-2 gap-4">
-          <div className="col-span-2 rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#1F1D1E] aspect-[16/10]">
+          <div className="col-span-2 rounded-3xl overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/10]">
             <video
               src={AUTHENTIC_MEDIA.mealPrepVideo}
               controls
@@ -86,22 +89,41 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
               aria-label="Simply Kate's meal prep containers video showcase"
             />
           </div>
-          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] aspect-square">
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-square">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+              alt="Lemon chicken, roasted broccoli, and rice tasting boats"
+              className="w-full h-full object-cover"
+              fallbackLabel="Fresh Meal Prep"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-square">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.lemonGarnishDetail}
+              alt="Fresh lemon garnish added to prepared meals"
+              className="w-full h-full object-cover"
+              fallbackLabel="Fresh Garnish"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
             <SmartImage
               src={AUTHENTIC_MEDIA.heroFruitCup}
               alt="Fresh fruit cup"
               className="w-full h-full object-cover"
+              fallbackLabel="Fresh Fruit Cup"
             />
           </div>
-          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] aspect-square">
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
             <SmartImage
               src={AUTHENTIC_MEDIA.loadedWaffleBowl}
               alt="Loaded waffle and fruit bowl"
               className="w-full h-full object-cover"
+              fallbackLabel="Loaded Waffle Bowl"
             />
           </div>
         </div>
       </div>
     </div>
+  </section>
   );
 };
