@@ -19,7 +19,7 @@ import {
   OfflineIndicator,
   PWAInstallButton,
   PWAInstallPromptBanner,
-  ServiceWorkerUpdater,
+  ShareAppLinkControl,
 } from './PWAControls';
 import { SmartImage } from './SmartImage';
 
@@ -178,8 +178,8 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#1B1718] hover:bg-[#FDF3F5] transition-colors shrink-0"
-              aria-label="Open navigation menu"
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[#1B1718] hover:bg-[#FDF3F5] transition-colors shrink-0"
+              aria-label="Open Explore menu"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
@@ -266,6 +266,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
               <div className="mt-8 space-y-3">
                 <PWAInstallButton variant="full" />
+                <ShareAppLinkControl />
               </div>
 
               {/* Future ecosystem roadmap clearly tucked in drawer */}
@@ -454,7 +455,6 @@ export const Layout: React.FC<LayoutProps> = ({
 
       <PWAInstallPromptBanner />
       <OfflineIndicator />
-      <ServiceWorkerUpdater />
     </div>
   );
 };

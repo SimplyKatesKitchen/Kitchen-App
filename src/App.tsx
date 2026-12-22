@@ -13,6 +13,7 @@ import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SplashScreen } from './components/SplashScreen';
+import { ServiceWorkerUpdater } from './components/PWAControls';
 import type { RoutePath } from './types';
 
 const SPLASH_SESSION_KEY = 'sk_splash_entered_v1';
@@ -114,13 +115,21 @@ function RouterShell() {
   };
 
   if (!hasEntered) {
-    return <SplashScreen onEnter={handleEnterSite} />;
+    return (
+      <>
+        <SplashScreen onEnter={handleEnterSite} />
+        <ServiceWorkerUpdater />
+      </>
+    );
   }
 
   return (
-    <Layout currentRoute={route} navigate={navigate}>
-      {renderPage()}
-    </Layout>
+    <>
+      <Layout currentRoute={route} navigate={navigate}>
+        {renderPage()}
+      </Layout>
+      <ServiceWorkerUpdater />
+    </>
   );
 }
 

@@ -11,6 +11,57 @@ interface HomePageProps {
   navigate: (route: RoutePath) => void;
 }
 
+const KITCHEN_GALLERY_PHOTOS = [
+  {
+    src: AUTHENTIC_MEDIA.kateFounderPortrait,
+    alt: "Kate smiling beside a wooden crate of Simply Kate's tasting boats at a live event",
+    caption: 'Kate at a live event',
+    portrait: true,
+  },
+  {
+    src: AUTHENTIC_MEDIA.tastingBoatsCrate,
+    alt: 'Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate',
+    caption: 'Lemon chicken tasting boats',
+    portrait: false,
+  },
+  {
+    src: AUTHENTIC_MEDIA.kateServingGuest,
+    alt: "Kate warmly handing a tasting boat to a guest at a Simply Kate's event",
+    caption: 'Serving guests live',
+    portrait: true,
+  },
+  {
+    src: AUTHENTIC_MEDIA.kateChalkboardTable,
+    alt: "Kate arranging tasting boats beside the Simply Kate's services chalkboard",
+    caption: 'Pop-up service table',
+    portrait: true,
+  },
+  {
+    src: AUTHENTIC_MEDIA.katePlatingStation,
+    alt: 'Kate plating warm dishes beside the warming station and fresh lemon slices',
+    caption: 'Plating fresh on site',
+    portrait: true,
+  },
+  {
+    src: AUTHENTIC_MEDIA.lemonGarnishDetail,
+    alt: 'Close-up of fresh lemon garnish being placed onto hot tasting boats',
+    caption: 'Fresh lemon garnish',
+    portrait: false,
+  },
+  {
+    src: AUTHENTIC_MEDIA.katePlatingAlt,
+    alt: 'Kate smiling while plating tasting boats at an event warming station',
+    caption: 'Behind the warming station',
+    portrait: true,
+  },
+  {
+    src: AUTHENTIC_MEDIA.kateChalkboardAlt,
+    alt: "Simply Kate's services chalkboard beside freshly prepared tasting boats",
+    caption: 'Weekly prep & catering',
+    portrait: true,
+  },
+] as const;
+
 export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
   const { siteConfig, menuItems, events } = useAppData();
 
@@ -74,15 +125,15 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                 </button>
               </div>
 
-              <div className="mt-7 pt-5 border-t border-[#E6D2D8]/80 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5C5255]">
+              <div className="mt-7 pt-5 pb-1 border-t border-[#E6D2D8]/80 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-[#5C5255]">
                 {siteConfig.instagramUrl && (
                   <a
                     href={siteConfig.instagramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 hover:text-[#C91852] transition-colors font-medium"
+                    className="inline-flex items-center gap-1.5 min-h-[36px] hover:text-[#C91852] transition-colors font-medium whitespace-nowrap"
                   >
-                    <Instagram className="w-3.5 h-3.5 text-[#C91852]" />
+                    <Instagram className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
                     <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
                   </a>
                 )}
@@ -90,32 +141,32 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
               </div>
             </div>
 
-            {/* Editorial Multi-Photo Collage */}
-            <div className="lg:col-span-7 relative">
-              <div className="grid grid-cols-12 gap-3.5 sm:gap-5 items-stretch">
-                {/* Dominant signature fruit cup */}
-                <div className="col-span-7 sm:col-span-7 rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/5] sm:aspect-auto sm:min-h-[470px]">
+            {/* Editorial Multi-Photo Collage — non-overlapping matched grids on mobile & desktop */}
+            <div className="lg:col-span-7 relative w-full min-w-0">
+              <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 sm:gap-4 lg:gap-5 sm:h-[440px] lg:h-[480px]">
+                {/* Dominant signature photo */}
+                <div className="col-span-2 sm:col-span-7 relative w-full min-h-0 min-w-0 aspect-[4/3] sm:aspect-auto sm:h-full rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame">
                   <SmartImage
-                    src={siteConfig.heroImageUrl || AUTHENTIC_MEDIA.heroFruitCup}
-                    alt="Fresh fruit cup crafted by Simply Kate's"
-                    className="w-full h-full object-cover"
-                    fallbackLabel="Simply Kate's Fresh Fruit Cup"
+                    src={AUTHENTIC_MEDIA.kateFounderPortrait}
+                    alt="Kate smiling at a Simply Kate's live catering event"
+                    className="w-full h-full object-cover object-top"
+                    fallbackLabel="Kate — Simply Kate's LLC"
                     eager
                   />
                 </div>
 
-                {/* Stacked editorial moments: Kate portrait + Tasting boats crate */}
-                <div className="col-span-5 sm:col-span-5 flex flex-col gap-3.5 sm:gap-5">
-                  <div className="flex-1 rounded-[24px] overflow-hidden border border-white/80 bg-[#1B1718] photo-frame min-h-[180px] sm:min-h-[260px]">
+                {/* Evenly split side tiles — zero flex height overflow */}
+                <div className="col-span-2 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 sm:grid-rows-2 gap-3 sm:gap-4 lg:gap-5 min-h-0 min-w-0 sm:h-full">
+                  <div className="relative w-full min-h-0 min-w-0 aspect-[4/3] sm:aspect-auto sm:h-full rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame">
                     <SmartImage
-                      src={AUTHENTIC_MEDIA.kateFounderPortrait}
-                      alt="Kate smiling at a Simply Kate's live catering event"
-                      className="w-full h-full object-cover object-top"
-                      fallbackLabel="Kate — Founder"
+                      src={siteConfig.heroImageUrl || AUTHENTIC_MEDIA.heroFruitCup}
+                      alt="Fresh fruit cup crafted by Simply Kate's"
+                      className="w-full h-full object-cover"
+                      fallbackLabel="Simply Kate's Fresh Fruit Cup"
                       eager
                     />
                   </div>
-                  <div className="rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                  <div className="relative w-full min-h-0 min-w-0 aspect-[4/3] sm:aspect-auto sm:h-full rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame">
                     <SmartImage
                       src={AUTHENTIC_MEDIA.tastingBoatsCrate}
                       alt="Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate"
@@ -300,9 +351,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
               <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
                 <SmartImage
-                  src={AUTHENTIC_MEDIA.kateChalkboardTable}
-                  alt="Kate setting up Simply Kate's tasting boats beside the services chalkboard"
-                  className="w-full h-full object-cover object-top"
+                  src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
+                  alt="Simply Kate's outdoor pop-up booth with black tent and branded banners"
+                  className="w-full h-full object-cover"
                   fallbackLabel="Pop-Up Events"
                 />
               </div>
@@ -359,76 +410,63 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
         </div>
       </section>
 
-      {/* Signature Dark Charcoal Feature Band — Behind the Scenes with Kate */}
+      {/* Signature Dark Charcoal Feature Band — Full 8-Photo Showcase */}
       <section className="bg-charcoal-editorial text-[#FAF5F3]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-5 space-y-5">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+            <div className="space-y-4 max-w-2xl">
               <p className="rule-hairline text-xs font-semibold text-[#F7B9CC] tracking-wide">
                 Behind the Kitchen
               </p>
               <h2 className="font-display text-4xl sm:text-5xl font-semibold leading-[1.05] text-white">
                 Made by hand, served with heart
               </h2>
-              <p className="text-sm sm:text-base text-[#D7CACF] leading-relaxed max-w-md">
+              <p className="text-sm sm:text-base text-[#D7CACF] leading-relaxed">
                 From live tasting tables and local pop-ups to weekly meal prep
                 and private catering spreads, every plate reflects Simply
                 Kate&apos;s commitment to fresh ingredients and welcoming
                 hospitality.
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => navigate('about')}
-                  className="min-h-[46px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2"
-                >
-                  <span>Meet Kate &amp; Our Story</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('catering')}
-                  className="min-h-[46px] px-6 rounded-full border border-white/30 text-white text-sm font-semibold hover:bg-white hover:text-[#1B1718] transition-colors"
-                >
-                  Book Catering
-                </button>
-              </div>
             </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => navigate('about')}
+                className="min-h-[46px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+              >
+                <span>Meet Kate &amp; Our Story</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('catering')}
+                className="min-h-[46px] px-6 rounded-full border border-white/30 text-white text-sm font-semibold hover:bg-white hover:text-[#1B1718] transition-colors whitespace-nowrap"
+              >
+                Book Catering
+              </button>
+            </div>
+          </div>
 
-            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3.5 sm:gap-4">
-              <div className="col-span-2 rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[16/10]">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+            {KITCHEN_GALLERY_PHOTOS.map((photo) => (
+              <figure
+                key={photo.src}
+                className="group relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/12 bg-[#262122] photo-frame-dark aspect-[4/3]"
+              >
                 <SmartImage
-                  src={AUTHENTIC_MEDIA.kateServingGuest}
-                  alt="Kate warmly handing a tasting boat to a guest at a Simply Kate's event"
-                  className="w-full h-full object-cover object-top"
-                  fallbackLabel="Live Catering Service"
+                  src={photo.src}
+                  alt={photo.alt}
+                  className={`w-full h-full object-cover ${
+                    photo.portrait ? 'object-top' : 'object-center'
+                  } group-hover:scale-[1.03] transition-transform duration-300`}
+                  fallbackLabel={photo.caption}
+                  eager
                 />
-              </div>
-              <div className="rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[3/4] sm:aspect-auto">
-                <SmartImage
-                  src={AUTHENTIC_MEDIA.lemonGarnishDetail}
-                  alt="Close-up of fresh lemon garnish being placed onto hot tasting boats"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="Fresh Garnish"
-                />
-              </div>
-              <div className="rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[3/4] sm:aspect-[4/3]">
-                <SmartImage
-                  src={AUTHENTIC_MEDIA.katePlatingStation}
-                  alt="Kate plating dishes beside the warming station and fresh lemons"
-                  className="w-full h-full object-cover object-top"
-                  fallbackLabel="Plating Live"
-                />
-              </div>
-              <div className="col-span-2 rounded-3xl overflow-hidden border border-white/10 photo-frame-dark aspect-[16/10] sm:aspect-auto">
-                <SmartImage
-                  src={AUTHENTIC_MEDIA.popupSetup}
-                  alt="Simply Kate's outdoor pop-up booth with black tent and branded banners"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="Pop-Up Booth"
-                />
-              </div>
-            </div>
+                <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1718]/88 via-[#1B1718]/40 to-transparent px-3.5 sm:px-4 pt-8 pb-2.5 sm:pb-3.5 text-[11px] sm:text-xs font-medium text-[#FAF5F3]">
+                  {photo.caption}
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </div>
       </section>

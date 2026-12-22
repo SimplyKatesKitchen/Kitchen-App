@@ -24,76 +24,124 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
     }, 320);
   };
 
+  const mobileBgPhotos = [
+    {
+      src: AUTHENTIC_MEDIA.kateFounderPortrait,
+      className: 'object-cover object-top',
+    },
+    {
+      src: AUTHENTIC_MEDIA.tastingBoatsCrate,
+      className: 'object-cover',
+    },
+    {
+      src: AUTHENTIC_MEDIA.kateServingGuest,
+      className: 'object-cover object-top',
+    },
+    {
+      src: AUTHENTIC_MEDIA.kateChalkboardTable,
+      className: 'object-cover object-top',
+    },
+  ];
+
+  const desktopExtraBgPhotos = [
+    {
+      src: AUTHENTIC_MEDIA.katePlatingStation,
+      className: 'object-cover object-top',
+    },
+    {
+      src: AUTHENTIC_MEDIA.lemonGarnishDetail,
+      className: 'object-cover',
+    },
+  ];
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={`Welcome to ${siteConfig.businessName}`}
-      className={`fixed inset-0 z-50 overflow-y-auto bg-charcoal-editorial text-[#FAF5F3] transition-opacity duration-300 ${
+      className={`fixed inset-0 z-50 w-full h-full overflow-y-auto overscroll-contain bg-[#FCDCE8] text-[#1B1718] transition-opacity duration-300 ${
         exiting ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Full-bleed atmospheric background collage */}
-      <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-0 grid grid-cols-1 md:grid-cols-2">
-          <div className="relative h-full w-full overflow-hidden">
-            <img
-              src={AUTHENTIC_MEDIA.heroFruitCup}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover opacity-45 scale-105"
-            />
-          </div>
-          <div className="relative hidden md:block h-full w-full overflow-hidden">
-            <img
-              src={AUTHENTIC_MEDIA.kateFounderPortrait}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover object-top opacity-40 scale-105"
-            />
-          </div>
+      {/* Full-bleed fixed photo background locked to entire mobile viewport (iOS & Android safe) */}
+      <div
+        className="fixed inset-0 w-full h-full overflow-hidden pointer-events-none"
+        aria-hidden="true"
+      >
+        <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 md:grid-cols-3 md:grid-rows-2 gap-0">
+          {mobileBgPhotos.map((photo) => (
+            <div
+              key={photo.src}
+              className="relative h-full w-full min-h-0 min-w-0 overflow-hidden"
+            >
+              <img
+                src={photo.src}
+                alt=""
+                loading="eager"
+                decoding="sync"
+                referrerPolicy="no-referrer"
+                className={`h-full w-full ${photo.className}`}
+              />
+            </div>
+          ))}
+          {desktopExtraBgPhotos.map((photo) => (
+            <div
+              key={photo.src}
+              className="relative hidden md:block h-full w-full min-h-0 min-w-0 overflow-hidden"
+            >
+              <img
+                src={photo.src}
+                alt=""
+                loading="eager"
+                decoding="sync"
+                referrerPolicy="no-referrer"
+                className={`h-full w-full ${photo.className}`}
+              />
+            </div>
+          ))}
         </div>
-        {/* Deep measured charcoal & blush scrim for crisp readability */}
+
+        {/* Soft transparent pastel pink wash — lets background photos shine through clearly */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 80% 70% at 50% 45%, rgba(27,23,24,0.68) 0%, rgba(27,23,24,0.92) 75%), linear-gradient(180deg, rgba(201,24,82,0.16) 0%, rgba(27,23,24,0.5) 100%)',
+              'radial-gradient(ellipse 88% 78% at 50% 50%, rgba(255,222,235,0.24) 0%, rgba(248,188,214,0.44) 100%), linear-gradient(180deg, rgba(255,226,238,0.2) 0%, rgba(244,178,207,0.34) 100%)',
           }}
         />
       </div>
 
-      {/* Centered boutique invitation card */}
-      <div className="relative min-h-full flex items-center justify-center p-5 sm:p-8">
-        <div className="w-full max-w-lg rounded-[36px] bg-[#FCF7F6]/96 backdrop-blur-md border border-[#EBC8D3]/80 p-8 sm:p-12 text-center shadow-[0_30px_80px_-20px_rgba(0,0,0,0.6)]">
+      {/* Centered boutique invitation tab — compact on mobile so background photos frame it */}
+      <div className="relative z-10 min-h-[100dvh] w-full flex items-center justify-center px-5 py-6 sm:p-8 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-[292px] sm:max-w-md rounded-[26px] sm:rounded-[34px] bg-[#FFF8FA]/82 backdrop-blur-md border border-white/85 px-5 py-6 sm:px-10 sm:py-10 text-center shadow-[0_20px_56px_-18px_rgba(146,35,76,0.3)]">
           {/* Authentic Pink Brush Logo */}
-          <div className="flex justify-center mb-6">
-            <div className="inline-flex items-center justify-center rounded-2xl bg-[#FCF7F6] px-3 py-1">
+          <div className="flex justify-center mb-3 sm:mb-5">
+            <div className="inline-flex items-center justify-center rounded-xl sm:rounded-2xl bg-white/75 px-2.5 py-1 sm:px-3 sm:py-1.5">
               <SmartImage
                 src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
                 alt={siteConfig.businessName}
-                className="h-16 sm:h-20 w-auto object-contain logo-multiply"
+                className="h-11 sm:h-16 w-auto object-contain logo-multiply"
                 fallbackLabel={siteConfig.businessName}
+                eager
               />
             </div>
           </div>
 
-          <p className="rule-hairline text-xs font-semibold text-[#4E632B] tracking-wide mb-3">
+          <p className="rule-hairline text-[10px] sm:text-xs font-semibold text-[#4E632B] tracking-wide mb-2 sm:mb-3">
             Simply Kate&apos;s LLC
           </p>
 
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.04]">
+          <h1 className="font-display text-[1.7rem] sm:text-4xl font-semibold text-[#1B1718] leading-[1.06]">
             {siteConfig.tagline}
           </h1>
 
-          <p className="mt-4 text-sm sm:text-base text-[#5C5255] leading-relaxed max-w-sm mx-auto">
-            Fresh weekly menus, thoughtful meal prep, community pop-ups, and
-            custom catering made with care.
+          <p className="mt-2 sm:mt-3 text-xs sm:text-sm text-[#4D4246] leading-relaxed max-w-xs mx-auto">
+            Fresh weekly menus, meal prep, pop-ups &amp; custom catering.
           </p>
 
-          {/* Mini editorial photo peek */}
-          <div className="mt-7 grid grid-cols-3 gap-2.5">
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#EBC8D3]/70 bg-[#FDF3F5]">
+          {/* Mini photo peek shown on tablet/desktop while keeping mobile tab compact */}
+          <div className="hidden sm:grid sm:grid-cols-3 gap-2.5 mt-6">
+            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
               <SmartImage
                 src={AUTHENTIC_MEDIA.loadedWaffleBowl}
                 alt="Loaded waffle and fruit bowl"
@@ -101,15 +149,15 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 eager
               />
             </div>
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#EBC8D3]/70 bg-[#FDF3F5]">
+            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
               <SmartImage
-                src={AUTHENTIC_MEDIA.tastingBoatsCrate}
-                alt="Lemon chicken tasting boats display"
+                src={AUTHENTIC_MEDIA.heroFruitCup}
+                alt="Fresh fruit cup by Simply Kate's"
                 className="w-full h-full object-cover"
                 eager
               />
             </div>
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#EBC8D3]/70 bg-[#FDF3F5]">
+            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
               <SmartImage
                 src={AUTHENTIC_MEDIA.cateringBoard}
                 alt="Charcuterie and fruit catering board"
@@ -120,11 +168,11 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
           </div>
 
           {/* Primary Enter Action */}
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="mt-5 sm:mt-7 flex flex-col gap-2 sm:gap-3">
             <button
               type="button"
               onClick={handleEnter}
-              className="w-full min-h-[52px] px-8 rounded-full bg-[#C91852] text-white text-sm sm:text-base font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2 shadow-[0_14px_28px_-10px_rgba(201,24,82,0.75)]"
+              className="w-full min-h-[44px] sm:min-h-[50px] px-6 sm:px-8 rounded-full bg-[#C91852] text-white text-xs sm:text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2 shadow-[0_12px_24px_-10px_rgba(201,24,82,0.75)]"
             >
               <span>Enter Simply Kate&apos;s</span>
               <ArrowRight className="w-4 h-4" />
@@ -134,10 +182,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
               href={instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-[#1B1718] hover:text-[#C91852] transition-colors"
+              className="min-h-[38px] sm:min-h-[44px] inline-flex items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold text-[#1B1718] hover:text-[#C91852] transition-colors"
             >
-              <Instagram className="w-4 h-4 text-[#C91852]" />
-              <span>Follow {instagramHandle} on Instagram</span>
+              <Instagram className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#C91852]" />
+              <span>Follow {instagramHandle}</span>
             </a>
           </div>
         </div>

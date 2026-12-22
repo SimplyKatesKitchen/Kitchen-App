@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   Monitor,
   RefreshCw,
   Share,
+  Share2,
   Smartphone,
   WifiOff,
   X,
@@ -212,18 +215,27 @@ export const PWAInstallPromptBanner: React.FC = () => {
       setVisible(false);
       return;
     }
-    try {
-      const dismissedAt = Number(localStorage.getItem(DISMISS_STORAGE_KEY) || 0);
-      if (dismissedAt && Date.now() - dismissedAt < DISMISS_DURATION_MS) {
-        return;
+
+    const params = new URLSearchParams(window.location.search);
+    const forcedInstall = params.get('install') === '1';
+
+    if (!forcedInstall) {
+      try {
+        const dismissedAt = Number(localStorage.getItem(DISMISS_STORAGE_KEY) || 0);
+        if (dismissedAt && Date.now() - dismissedAt < DISMISS_DURATION_MS) {
+          return;
+        }
+      } catch {
+        // ignore storage errors
       }
-    } catch {
-      // ignore storage errors
     }
 
-    const timer = window.setTimeout(() => {
-      setVisible(true);
-    }, 1800);
+    const timer = window.setTimeout(
+      () => {
+        setVisible(true);
+      },
+      forcedInstall ? 250 : 1800
+    );
 
     return () => window.clearTimeout(timer);
   }, [isInstalled]);
@@ -334,8 +346,143 @@ export const OfflineIndicator: React.FC = () => {
   );
 };
 
+export function getDirectAppDownloadUrl(): string {
+  if (typeof window === 'undefined') {
+    return 'https://simplykateskitchen.github.io/Kitchen-App/?install=1';
+  }
+  const base = import.meta.env.BASE_URL || '/';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${window.location.origin}${normalizedBase}?install=1`;
+}
+
+export const ShareAppLinkControl: React.FC = () => {
+  const [copied, setCopied] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const shareUrl = getDirectAppDownloadUrl();
+
+  const copyFallback = (text: string): boolean => {
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleCopy = async () => {
+    let ok = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        ok = true;
+      } catch {
+        ok = copyFallback(shareUrl);
+      }
+    } else {
+      ok = copyFallback(shareUrl);
+    }
+
+    if (ok) {
+      setCopied(true);
+      setStatusMessage('Direct download link copied!');
+      window.setTimeout(() => {
+        setCopied(false);
+        setStatusMessage(null);
+      }, 2500);
+    } else {
+      setStatusMessage('Long-press or select the link above to copy.');
+      window.setTimeout(() => setStatusMessage(null), 3000);
+    }
+  };
+
+  const handleShare = async () => {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: "Simply Kate's App",
+          text: "Download Simply Kate's for fresh weekly menus, meal prep, pop-up events, and catering.",
+          url: shareUrl,
+        });
+        setStatusMessage('Share sheet opened!');
+        window.setTimeout(() => setStatusMessage(null), 2000);
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    await handleCopy();
+  };
+
+  return (
+    <div className="rounded-2xl bg-white/90 border border-[#EBC8D3] p-3.5 space-y-2.5">
+      <div className="space-y-1">
+        <p className="text-xs font-semibold text-[#1B1718]">
+          Share App Download Link
+        </p>
+        <p className="text-[11px] text-[#625A5C] leading-snug">
+          Send a direct link that opens Simply Kate&apos;s ready to install.
+        </p>
+      </div>
+
+      <div className="rounded-xl bg-[#FCF7F6] border border-[#E8D5DA] px-2.5 py-2 text-[11px] text-[#5C5255] truncate select-all">
+        {shareUrl}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={handleShare}
+          className="min-h-[40px] px-3 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+        >
+          <Share2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Share App</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="min-h-[40px] px-3 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+        >
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+              <span>Copy Link</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {statusMessage && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-[11px] font-medium text-[#4E632B]"
+        >
+          {statusMessage}
+        </p>
+      )}
+    </div>
+  );
+};
+
 export const ServiceWorkerUpdater: React.FC = () => {
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [applyUpdate, setApplyUpdate] = useState<(() => Promise<void>) | null>(
     null
   );
@@ -343,11 +490,14 @@ export const ServiceWorkerUpdater: React.FC = () => {
   useEffect(() => {
     if (import.meta.env.DEV) {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then((regs) => {
-          regs.forEach((reg) => {
-            reg.unregister().catch(() => {});
-          });
-        }).catch(() => {});
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => {
+            regs.forEach((reg) => {
+              reg.unregister().catch(() => {});
+            });
+          })
+          .catch(() => {});
       }
       return;
     }
@@ -362,20 +512,51 @@ export const ServiceWorkerUpdater: React.FC = () => {
       }
     };
 
+    const showWaitingPrompt = (reg: ServiceWorkerRegistration) => {
+      if (cancelled || !reg.waiting) return;
+      setDismissed(false);
+      setUpdateAvailable(true);
+      setApplyUpdate(() => async () => {
+        reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
+        window.location.reload();
+      });
+    };
+
+    // Check immediately for an update already waiting when the user opens the app
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => {
+          if (!reg || cancelled) return;
+          activeReg = reg;
+          if (reg.waiting) {
+            showWaitingPrompt(reg);
+          }
+          triggerCheck();
+        })
+        .catch(() => {});
+    }
+
     import('virtual:pwa-register')
       .then(({ registerSW }) => {
         if (cancelled) return;
         const updateSW = registerSW({
           immediate: true,
           onNeedRefresh() {
+            if (cancelled) return;
+            setDismissed(false);
             setUpdateAvailable(true);
             setApplyUpdate(() => () => updateSW(true));
           },
           onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
             activeReg = registration;
-            // Check for newly pushed app updates every 30 minutes
-            intervalId = window.setInterval(triggerCheck, 30 * 60 * 1000);
+            if (registration.waiting) {
+              showWaitingPrompt(registration);
+            }
+            // Check immediately on app open and every 15 minutes thereafter
+            triggerCheck();
+            intervalId = window.setInterval(triggerCheck, 15 * 60 * 1000);
           },
         });
       })
@@ -383,7 +564,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
         // Safe no-op in non-SW environments
       });
 
-    // Also check immediately whenever the user brings the app back to foreground
+    // Check whenever the user returns to the app or reconnects
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') triggerCheck();
     };
@@ -400,25 +581,61 @@ export const ServiceWorkerUpdater: React.FC = () => {
     };
   }, []);
 
-  if (!updateAvailable || !applyUpdate) return null;
+  if (!updateAvailable || !applyUpdate || dismissed) return null;
+
+  const handleUpdate = async () => {
+    setUpdating(true);
+    try {
+      await applyUpdate();
+    } catch {
+      window.location.reload();
+    }
+  };
 
   return (
     <div
-      role="alert"
-      className="fixed bottom-[72px] md:bottom-5 right-4 z-50 flex items-center gap-3 rounded-2xl bg-[#1F1D1E] text-white px-4 py-3 shadow-lg"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="app-update-title"
     >
-      <div className="text-xs">
-        <p className="font-semibold">New update ready</p>
-        <p className="text-white/75">Reload to install the latest version.</p>
+      <div className="w-full max-w-sm rounded-[28px] bg-[#FCF7F6] border border-[#EBC8D3] p-6 sm:p-7 text-center shadow-[0_24px_64px_-18px_rgba(0,0,0,0.55)]">
+        <div className="w-12 h-12 rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] flex items-center justify-center mx-auto mb-4">
+          <RefreshCw
+            className={`w-5 h-5 text-[#C91852] ${updating ? 'animate-spin' : ''}`}
+          />
+        </div>
+        <h2
+          id="app-update-title"
+          className="font-display text-3xl font-semibold text-[#1B1718] leading-tight"
+        >
+          New update available
+        </h2>
+        <p className="mt-2.5 text-sm text-[#5C5255] leading-relaxed">
+          A fresh version of Simply Kate&apos;s is ready with the latest menus,
+          photos, and improvements.
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button
+            type="button"
+            disabled={updating}
+            onClick={handleUpdate}
+            className="w-full min-h-[46px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-70"
+          >
+            <RefreshCw className={`w-4 h-4 ${updating ? 'animate-spin' : ''}`} />
+            <span>{updating ? 'Updating…' : 'Update Now'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={updating}
+            onClick={() => setDismissed(true)}
+            className="w-full min-h-[42px] px-6 rounded-full border border-[#E8D5DA] bg-white text-[#5C5255] text-xs font-semibold hover:text-[#1B1718] hover:bg-[#FDF3F5] transition-colors"
+          >
+            Later
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={() => applyUpdate()}
-        className="inline-flex items-center gap-1.5 rounded-full bg-[#C91852] text-white px-3.5 py-2 text-xs font-semibold hover:bg-[#A51141] transition-colors whitespace-nowrap"
-      >
-        <RefreshCw className="w-3.5 h-3.5" />
-        Update Now
-      </button>
     </div>
   );
 };
