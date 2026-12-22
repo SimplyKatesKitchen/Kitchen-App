@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { CartProvider } from './context/CartContext';
@@ -68,6 +68,16 @@ function RouterShell() {
     }
   });
 
+  const scrollPageToTop = useCallback(() => {
+    try {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      window.scrollTo(0, 0);
+    }
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  }, []);
+
   const handleEnterSite = useCallback(() => {
     try {
       sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
@@ -75,27 +85,38 @@ function RouterShell() {
       // ignore storage errors
     }
     setHasEntered(true);
-    window.scrollTo({ top: 0 });
-  }, []);
+    scrollPageToTop();
+  }, [scrollPageToTop]);
+
+  useLayoutEffect(() => {
+    if (!hasEntered) return;
+    scrollPageToTop();
+    const raf = window.requestAnimationFrame(scrollPageToTop);
+    return () => window.cancelAnimationFrame(raf);
+  }, [route, hasEntered, scrollPageToTop]);
 
   useEffect(() => {
     const onHashChange = () => {
       setRoute(parseRouteFromHash());
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      scrollPageToTop();
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [scrollPageToTop]);
 
-  const navigate = useCallback((next: RoutePath) => {
-    const targetHash = next === 'home' ? '#/' : `#/${next}`;
-    if (window.location.hash !== targetHash) {
-      window.location.hash = targetHash;
-    } else {
-      setRoute(next);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
+  const navigate = useCallback(
+    (next: RoutePath) => {
+      const targetHash = next === 'home' ? '#/' : `#/${next}`;
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+        scrollPageToTop();
+      } else {
+        setRoute(next);
+        scrollPageToTop();
+      }
+    },
+    [scrollPageToTop]
+  );
 
   const renderPage = () => {
     switch (route) {
