@@ -1,0 +1,368 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Helper Primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (isVerifiedEmail() && (
+          request.auth.token.email == 'simplykatesllc@gmail.com' ||
+          request.auth.token.email == 'mynewline2025s@gmail.com'
+        )) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isSafeUrl(url) {
+      return url == '' ||
+        url.matches('^/[^\\s]*$') ||
+        url.matches('^https://[^\\s]+$') ||
+        url.matches('^http://[^\\s]+$');
+    }
+
+    function isOptionalSafeUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen && isSafeUrl(data[field]));
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidNutrition(n) {
+      return n is map &&
+        n.keys().hasOnly(['calories', 'proteinGrams', 'carbsGrams', 'fatGrams', 'fiberGrams', 'verified']) &&
+        (!('calories' in n) || n.calories == null || (n.calories is number && n.calories >= 0 && n.calories <= 10000)) &&
+        (!('proteinGrams' in n) || n.proteinGrams == null || (n.proteinGrams is number && n.proteinGrams >= 0 && n.proteinGrams <= 500)) &&
+        (!('carbsGrams' in n) || n.carbsGrams == null || (n.carbsGrams is number && n.carbsGrams >= 0 && n.carbsGrams <= 1000)) &&
+        (!('fatGrams' in n) || n.fatGrams == null || (n.fatGrams is number && n.fatGrams >= 0 && n.fatGrams <= 500)) &&
+        (!('fiberGrams' in n) || n.fiberGrams == null || (n.fiberGrams is number && n.fiberGrams >= 0 && n.fiberGrams <= 200)) &&
+        (!('verified' in n) || n.verified is bool);
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'description', 'status', 'availability',
+          'featured', 'sortOrder', 'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'description', 'priceCents', 'priceLabel',
+          'ingredients', 'nutrition', 'imageUrl', 'status', 'availability',
+          'featured', 'sortOrder', 'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.category in ['Meals', 'Bowls & Fruit', 'Wraps', 'Snacks & Treats', 'Drinks', 'Meal Prep Bundles', 'Other'] &&
+        data.description is string && data.description.size() <= 1000 &&
+        (!('priceCents' in data) || data.priceCents == null || (data.priceCents is number && data.priceCents >= 0 && data.priceCents <= 1000000)) &&
+        isOptionalString(data, 'priceLabel', 40) &&
+        isOptionalString(data, 'ingredients', 1500) &&
+        (!('nutrition' in data) || data.nutrition == null || isValidNutrition(data.nutrition)) &&
+        isOptionalSafeUrl(data, 'imageUrl', 500) &&
+        data.status in ['draft', 'published'] &&
+        data.availability in ['available', 'sold_out', 'seasonal'] &&
+        data.featured is bool &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.isDevelopmentSample is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'title', 'eventType', 'date', 'locationName', 'description',
+          'status', 'preorderEnabled', 'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'eventType', 'date', 'startTime', 'endTime',
+          'locationName', 'locationAddress', 'description', 'imageUrl',
+          'status', 'preorderEnabled', 'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.eventType in ['pop_up', 'gym_pop_up', 'farmers_market', 'private_event', 'other'] &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isOptionalString(data, 'startTime', 40) &&
+        isOptionalString(data, 'endTime', 40) &&
+        data.locationName is string && data.locationName.size() >= 1 && data.locationName.size() <= 160 &&
+        isOptionalString(data, 'locationAddress', 240) &&
+        data.description is string && data.description.size() <= 1500 &&
+        isOptionalSafeUrl(data, 'imageUrl', 500) &&
+        data.status in ['draft', 'published'] &&
+        data.preorderEnabled is bool &&
+        data.isDevelopmentSample is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCateringInquiry(data) {
+      return data.keys().hasAll([
+          'customerName', 'email', 'phone', 'eventType', 'eventDate',
+          'guestCount', 'eventLocation', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'customerName', 'email', 'phone', 'eventType', 'eventDate',
+          'guestCount', 'eventLocation', 'additionalRequests', 'status',
+          'userId', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 100 &&
+        data.eventDate is string && data.eventDate.size() == 10 && data.eventDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.guestCount is number && data.guestCount >= 1 && data.guestCount <= 2000 &&
+        data.eventLocation is string && data.eventLocation.size() >= 1 && data.eventLocation.size() <= 240 &&
+        isOptionalString(data, 'additionalRequests', 2000) &&
+        data.status in ['new', 'reviewed', 'contacted', 'archived'] &&
+        isOptionalString(data, 'userId', 128) &&
+        isOptionalString(data, 'adminNotes', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotifications(n) {
+      return n is map &&
+        n.keys().hasAll(['weeklyMenu', 'popupEvents', 'mealPrepUpdates', 'promotions']) &&
+        n.keys().hasOnly(['weeklyMenu', 'popupEvents', 'mealPrepUpdates', 'promotions']) &&
+        n.weeklyMenu is bool &&
+        n.popupEvents is bool &&
+        n.mealPrepUpdates is bool &&
+        n.promotions is bool;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'preferredContact', 'notifications', 'memberSince', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'preferredContact',
+          'dietaryNotes', 'notifications', 'memberSince', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        isOptionalString(data, 'phone', 40) &&
+        data.preferredContact in ['email', 'sms', 'phone'] &&
+        isOptionalString(data, 'dietaryNotes', 500) &&
+        isValidNotifications(data.notifications) &&
+        data.memberSince is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['businessName', 'tagline', 'askKateEnabled', 'orderingEnabled', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'businessName', 'tagline', 'instagramHandle', 'instagramUrl', 'tiktokUrl',
+          'facebookUrl', 'websiteUrl', 'contactEmail', 'contactPhone', 'serviceArea',
+          'operatingHours', 'aboutStory', 'mealPrepIntro', 'cateringIntro', 'popUpIntro',
+          'policiesNote', 'venmoUrl', 'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
+          'menuFlyerUrl', 'featuredMealImageUrl', 'cateringImageUrl', 'popUpImageUrl',
+          'qrCardImageUrl', 'botanicalQrImageUrl', 'askKateEnabled', 'orderingEnabled',
+          'updatedBy', 'updatedAt'
+        ]) &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+        data.tagline is string && data.tagline.size() <= 180 &&
+        isOptionalString(data, 'instagramHandle', 80) &&
+        isOptionalSafeUrl(data, 'instagramUrl', 300) &&
+        isOptionalSafeUrl(data, 'tiktokUrl', 300) &&
+        isOptionalSafeUrl(data, 'facebookUrl', 300) &&
+        isOptionalSafeUrl(data, 'websiteUrl', 300) &&
+        isOptionalString(data, 'contactEmail', 160) &&
+        isOptionalString(data, 'contactPhone', 40) &&
+        isOptionalString(data, 'serviceArea', 200) &&
+        isOptionalString(data, 'operatingHours', 500) &&
+        isOptionalString(data, 'aboutStory', 3000) &&
+        isOptionalString(data, 'mealPrepIntro', 2000) &&
+        isOptionalString(data, 'cateringIntro', 2000) &&
+        isOptionalString(data, 'popUpIntro', 2000) &&
+        isOptionalString(data, 'policiesNote', 2000) &&
+        isOptionalSafeUrl(data, 'venmoUrl', 300) &&
+        isOptionalSafeUrl(data, 'heroImageUrl', 500) &&
+        isOptionalSafeUrl(data, 'logoUrl', 500) &&
+        isOptionalSafeUrl(data, 'bannerLogoUrl', 500) &&
+        isOptionalSafeUrl(data, 'menuFlyerUrl', 500) &&
+        isOptionalSafeUrl(data, 'featuredMealImageUrl', 500) &&
+        isOptionalSafeUrl(data, 'cateringImageUrl', 500) &&
+        isOptionalSafeUrl(data, 'popUpImageUrl', 500) &&
+        isOptionalSafeUrl(data, 'qrCardImageUrl', 500) &&
+        isOptionalSafeUrl(data, 'botanicalQrImageUrl', 500) &&
+        data.askKateEnabled is bool &&
+        data.orderingEnabled is bool &&
+        isOptionalString(data, 'updatedBy', 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['title', 'url', 'category', 'altText', 'isVideo', 'featured', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'url', 'category', 'altText', 'isVideo', 'featured', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 500 && isSafeUrl(data.url) &&
+        data.category in ['hero', 'menu', 'catering', 'popup', 'branding', 'qr', 'video'] &&
+        data.altText is string && data.altText.size() <= 240 &&
+        data.isVideo is bool &&
+        data.featured is bool &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------
+
+    // Admin registry (only admins can read/manage)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // Weekly Menu Items
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(itemId) &&
+        isValidMenuItem(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) &&
+        isValidMenuItem(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'category', 'description', 'priceCents', 'priceLabel',
+          'ingredients', 'nutrition', 'imageUrl', 'status', 'availability',
+          'featured', 'sortOrder', 'isDevelopmentSample', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Pop-Up & Calendar Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'eventType', 'date', 'startTime', 'endTime',
+          'locationName', 'locationAddress', 'description', 'imageUrl',
+          'status', 'preorderEnabled', 'isDevelopmentSample', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // Catering Inquiries (public submit, strictly private read for admins or submitting owner)
+    match /cateringInquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(inquiryId) &&
+        isValidCateringInquiry(incoming()) &&
+        incoming().status == 'new' &&
+        !('adminNotes' in incoming()) &&
+        (!('userId' in incoming()) || incoming().userId == null || (isSignedIn() && incoming().userId == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(inquiryId) &&
+        isValidCateringInquiry(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(inquiryId);
+    }
+
+    // Customer Profiles (PII strictly isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().memberSince == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) &&
+        (request.auth.uid == userId || isAdmin()) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().memberSince == existing().memberSince &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phone', 'preferredContact',
+          'dietaryNotes', 'notifications', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Configurable Business Info & Branding
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create, update: if isAdmin() && isValidId(configId) &&
+        isValidSiteConfig(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Managed Media Assets
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(assetId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(assetId) &&
+        isValidMediaAsset(incoming()) &&
+        incoming().uploadedBy == existing().uploadedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'url', 'category', 'altText', 'isVideo', 'featured', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+  }
+}

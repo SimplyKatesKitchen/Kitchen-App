@@ -1,0 +1,423 @@
+import React, { useState } from 'react';
+import {
+  Calendar,
+  ChefHat,
+  Home,
+  Instagram,
+  Menu as MenuIcon,
+  Shield,
+  User,
+  UtensilsCrossed,
+  X,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
+import { AUTHENTIC_MEDIA, FUTURE_ROADMAP_MODULES } from '../lib/constants';
+import type { RoutePath } from '../types';
+import {
+  OfflineIndicator,
+  PWAInstallButton,
+  PWAInstallPromptBanner,
+  ServiceWorkerUpdater,
+} from './PWAControls';
+import { SmartImage } from './SmartImage';
+
+interface LayoutProps {
+  currentRoute: RoutePath;
+  navigate: (route: RoutePath) => void;
+  children: React.ReactNode;
+}
+
+const PRIMARY_NAV: Array<{ label: string; route: RoutePath }> = [
+  { label: 'Home', route: 'home' },
+  { label: 'Weekly Menu', route: 'menu' },
+  { label: 'Meal Prep', route: 'meal-prep' },
+  { label: 'Events', route: 'events' },
+  { label: 'Catering', route: 'catering' },
+  { label: 'About', route: 'about' },
+];
+
+const MOBILE_TABS: Array<{
+  label: string;
+  route: RoutePath;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { label: 'Home', route: 'home', icon: Home },
+  { label: 'Menu', route: 'menu', icon: UtensilsCrossed },
+  { label: 'Events', route: 'events', icon: Calendar },
+  { label: 'Catering', route: 'catering', icon: ChefHat },
+  { label: 'Account', route: 'account', icon: User },
+];
+
+export const Layout: React.FC<LayoutProps> = ({
+  currentRoute,
+  navigate,
+  children,
+}) => {
+  const { user, isAdmin } = useAuth();
+  const { siteConfig } = useAppData();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const handleNav = (route: RoutePath) => {
+    setDrawerOpen(false);
+    navigate(route);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FCF9F7] text-[#1F1D1E]">
+      {/* Top Navigation Bar (52px on mobile, 68px on desktop) */}
+      <header className="sticky top-0 z-40 h-[52px] md:h-[68px] bg-[#FCF9F7]/92 backdrop-blur-md border-b border-[#E8DFE0] pt-safe">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
+          {/* Zone 1: Brand wordmark / authentic pink brush logo */}
+          <button
+            type="button"
+            onClick={() => handleNav('home')}
+            className="flex items-center shrink-0 min-h-[40px] focus-visible:rounded-lg"
+            aria-label={`${siteConfig.businessName} Home`}
+          >
+            <SmartImage
+              src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
+              alt={siteConfig.businessName}
+              className="h-9 md:h-11 w-auto object-contain logo-multiply"
+              fallbackLabel={siteConfig.businessName}
+            />
+          </button>
+
+          {/* Zone 2: Clean single-line text navigation links */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#625A5C]"
+          >
+            {PRIMARY_NAV.map((item) => {
+              const active = currentRoute === item.route;
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  onClick={() => handleNav(item.route)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
+                    active
+                      ? 'text-[#1F1D1E] font-semibold'
+                      : 'hover:text-[#C91852]'
+                  }`}
+                >
+                  {item.label}
+                  {active && (
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-[#C91852]" />
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Primary Account Action + Expandable Menu Trigger */}
+          <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => handleNav('admin')}
+                className={`hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  currentRoute === 'admin'
+                    ? 'bg-[#C91852] text-white'
+                    : 'bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB]'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" />
+                Admin
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleNav('account')}
+              className={`hidden md:inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                currentRoute === 'account'
+                  ? 'bg-[#1F1D1E] text-white'
+                  : 'border border-[#1F1D1E] text-[#1F1D1E] hover:bg-[#1F1D1E] hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>{user ? 'My Account' : 'Sign In'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#1F1D1E] hover:bg-[#FDF3F5] transition-colors"
+              aria-label="Open navigation menu"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Expandable Hamburger Navigation Drawer */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation menu"
+        >
+          <button
+            type="button"
+            className="flex-1 bg-black/40 backdrop-blur-[2px]"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close navigation menu"
+          />
+          <aside className="w-full max-w-xs bg-[#FCF9F7] border-l border-[#E8DFE0] h-full flex flex-col justify-between overflow-y-auto p-6">
+            <div>
+              <div className="flex items-center justify-between mb-8">
+                <SmartImage
+                  src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
+                  alt={siteConfig.businessName}
+                  className="h-9 w-auto object-contain logo-multiply"
+                  fallbackLabel={siteConfig.businessName}
+                />
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#1F1D1E] hover:bg-[#FDF3F5]"
+                  aria-label="Close menu"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-[#625A5C] mb-3 font-medium">
+                Explore
+              </p>
+              <nav className="flex flex-col divide-y divide-[#E8DFE0]">
+                {[
+                  ...PRIMARY_NAV,
+                  { label: 'My Account', route: 'account' as RoutePath },
+                ].map((item) => {
+                  const active = currentRoute === item.route;
+                  return (
+                    <button
+                      key={item.route}
+                      type="button"
+                      onClick={() => handleNav(item.route)}
+                      className={`min-h-[48px] text-left flex items-center justify-between text-base transition-colors ${
+                        active
+                          ? 'text-[#C91852] font-semibold'
+                          : 'text-[#1F1D1E] hover:text-[#C91852]'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {active && (
+                        <span className="text-xs text-[#C91852]">Current</span>
+                      )}
+                    </button>
+                  );
+                })}
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => handleNav('admin')}
+                    className={`min-h-[48px] text-left flex items-center gap-2 text-base font-semibold ${
+                      currentRoute === 'admin'
+                        ? 'text-[#C91852]'
+                        : 'text-[#1F1D1E] hover:text-[#C91852]'
+                    }`}
+                  >
+                    <Shield className="w-4 h-4 text-[#C91852]" />
+                    <span>Admin Dashboard</span>
+                  </button>
+                )}
+              </nav>
+
+              <div className="mt-8 space-y-3">
+                <PWAInstallButton variant="full" />
+              </div>
+
+              {/* Future ecosystem roadmap clearly tucked in drawer */}
+              <div className="mt-8 pt-6 border-t border-[#E8DFE0]">
+                <p className="text-xs font-semibold text-[#1F1D1E] mb-3">
+                  Coming in future phases
+                </p>
+                <ul className="space-y-2 text-xs text-[#625A5C]">
+                  {FUTURE_ROADMAP_MODULES.slice(0, 6).map((mod) => (
+                    <li key={mod.name} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{mod.name}</span>
+                      <span className="shrink-0 text-[#8F8588]">{mod.phase}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="pt-6 mt-6 border-t border-[#E8DFE0] flex items-center justify-between text-xs text-[#625A5C]">
+              <span>{siteConfig.tagline}</span>
+              {siteConfig.instagramUrl && (
+                <a
+                  href={siteConfig.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#C91852] hover:underline"
+                >
+                  <Instagram className="w-3.5 h-3.5" />
+                  <span>{siteConfig.instagramHandle || 'Instagram'}</span>
+                </a>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-[#E8DFE0] mt-16 pb-20 md:pb-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+            <div className="md:col-span-5 space-y-4">
+              <SmartImage
+                src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
+                alt={siteConfig.businessName}
+                className="h-12 w-auto object-contain logo-multiply"
+                fallbackLabel={siteConfig.businessName}
+              />
+              <p className="font-display italic text-xl text-[#1F1D1E]">
+                {siteConfig.tagline}
+              </p>
+              <p className="text-sm text-[#625A5C] max-w-sm leading-relaxed">
+                Fresh meals, thoughtful prep, community pop-ups, and custom
+                catering crafted by Simply Kate&apos;s LLC.
+              </p>
+            </div>
+
+            <div className="md:col-span-3 space-y-3">
+              <h3 className="font-sans text-xs font-semibold text-[#1F1D1E]">
+                Navigation
+              </h3>
+              <ul className="space-y-2 text-sm text-[#625A5C]">
+                {PRIMARY_NAV.map((item) => (
+                  <li key={item.route}>
+                    <button
+                      type="button"
+                      onClick={() => handleNav(item.route)}
+                      className="hover:text-[#C91852] transition-colors"
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="md:col-span-4 space-y-3">
+              <h3 className="font-sans text-xs font-semibold text-[#1F1D1E]">
+                Connect
+              </h3>
+              <ul className="space-y-2 text-sm text-[#625A5C]">
+                {siteConfig.instagramUrl && (
+                  <li>
+                    <a
+                      href={siteConfig.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 hover:text-[#C91852] transition-colors"
+                    >
+                      <Instagram className="w-4 h-4" />
+                      <span>{siteConfig.instagramHandle || '@simplykates_'}</span>
+                    </a>
+                  </li>
+                )}
+                {siteConfig.contactEmail && (
+                  <li>
+                    <a
+                      href={`mailto:${siteConfig.contactEmail}`}
+                      className="hover:text-[#C91852] transition-colors"
+                    >
+                      {siteConfig.contactEmail}
+                    </a>
+                  </li>
+                )}
+                {siteConfig.contactPhone && <li>{siteConfig.contactPhone}</li>}
+                {siteConfig.serviceArea && <li>{siteConfig.serviceArea}</li>}
+                {siteConfig.operatingHours && (
+                  <li className="whitespace-pre-line">{siteConfig.operatingHours}</li>
+                )}
+                {siteConfig.websiteUrl && (
+                  <li>
+                    <a
+                      href={siteConfig.websiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:text-[#C91852] transition-colors"
+                    >
+                      {siteConfig.websiteUrl.replace(/^https?:\/\//, '')}
+                    </a>
+                  </li>
+                )}
+              </ul>
+              <div className="pt-2">
+                <PWAInstallButton variant="subtle" />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 pt-6 border-t border-[#E8DFE0] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#625A5C]">
+            <p>© {new Date().getFullYear()} Simply Kate&apos;s LLC. All rights reserved.</p>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => handleNav('account')}
+                className="hover:text-[#1F1D1E] transition-colors"
+              >
+                My Account
+              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => handleNav('admin')}
+                  className="hover:text-[#C91852] transition-colors"
+                >
+                  Admin
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Tab Bar (60px — combined with 52px header stays under 15% of viewport!) */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] bg-white/95 backdrop-blur-md border-t border-[#E8DFE0] pb-safe"
+      >
+        <div className="grid grid-cols-5 h-full">
+          {MOBILE_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active =
+              currentRoute === tab.route ||
+              (tab.route === 'account' && currentRoute === 'admin');
+            return (
+              <button
+                key={tab.route}
+                type="button"
+                onClick={() => handleNav(tab.route)}
+                className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
+                  active ? 'text-[#C91852]' : 'text-[#625A5C]'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.2]' : 'stroke-[1.7]'}`} />
+                <span className="text-[10px] font-medium mt-0.5 leading-none">
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <PWAInstallPromptBanner />
+      <OfflineIndicator />
+      <ServiceWorkerUpdater />
+    </div>
+  );
+};

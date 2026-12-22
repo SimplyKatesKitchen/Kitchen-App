@@ -1,0 +1,151 @@
+import type { MenuCategory, EventType } from '../types';
+
+export const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+export const LIMITS = {
+  menuName: 120,
+  menuDescription: 1000,
+  priceLabel: 40,
+  ingredients: 1500,
+  url: 500,
+  eventTitle: 140,
+  timeLabel: 40,
+  locationName: 160,
+  locationAddress: 240,
+  eventDescription: 1500,
+  customerName: 120,
+  email: 160,
+  phone: 40,
+  eventType: 100,
+  additionalRequests: 2000,
+  adminNotes: 2000,
+  displayName: 120,
+  dietaryNotes: 500,
+  businessName: 120,
+  tagline: 180,
+  socialHandle: 80,
+  socialUrl: 300,
+  serviceArea: 200,
+  operatingHours: 500,
+  aboutStory: 3000,
+  sectionIntro: 2000,
+  policiesNote: 2000,
+  assetTitle: 120,
+  altText: 240,
+} as const;
+
+export function isSafeUrl(url: string | null | undefined): boolean {
+  if (!url || url.trim() === '') return true;
+  const trimmed = url.trim();
+  return (
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://')
+  );
+}
+
+export function sanitizeId(prefix: string): string {
+  const random =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+      : Math.random().toString(36).slice(2, 14);
+  const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '');
+  return `${cleanPrefix}_${Date.now().toString(36)}_${random}`;
+}
+
+export function clampText(value: string | null | undefined, max: number): string {
+  return (value ?? '').trim().slice(0, max);
+}
+
+export function formatPrice(priceCents?: number | null, priceLabel?: string | null): string {
+  if (priceLabel && priceLabel.trim()) return priceLabel.trim();
+  if (typeof priceCents === 'number' && Number.isFinite(priceCents) && priceCents >= 0) {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+    }).format(priceCents / 100);
+  }
+  return 'Price TBD';
+}
+
+export function formatEventDate(dateStr: string): string {
+  if (!DATE_REGEX.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+export function validateMenuInput(input: {
+  name: string;
+  category: MenuCategory;
+  description: string;
+  priceCents?: number | null;
+  priceLabel?: string;
+  imageUrl?: string;
+}): string | null {
+  if (!input.name.trim()) return 'Item name is required.';
+  if (input.name.trim().length > LIMITS.menuName) {
+    return `Item name must be ${LIMITS.menuName} characters or fewer.`;
+  }
+  if (input.description.trim().length > LIMITS.menuDescription) {
+    return `Description must be ${LIMITS.menuDescription} characters or fewer.`;
+  }
+  if (
+    input.priceCents !== null &&
+    input.priceCents !== undefined &&
+    (Number.isNaN(input.priceCents) || input.priceCents < 0 || input.priceCents > 1000000)
+  ) {
+    return 'Please enter a valid price.';
+  }
+  if (!isSafeUrl(input.imageUrl)) {
+    return 'Image URL must start with https://, http://, or /.';
+  }
+  return null;
+}
+
+export function validateEventInput(input: {
+  title: string;
+  eventType: EventType;
+  date: string;
+  locationName: string;
+  imageUrl?: string;
+}): string | null {
+  if (!input.title.trim()) return 'Event name is required.';
+  if (!DATE_REGEX.test(input.date)) return 'Please choose a valid event date (YYYY-MM-DD).';
+  if (!input.locationName.trim()) return 'Location name is required.';
+  if (!isSafeUrl(input.imageUrl)) {
+    return 'Event image URL must start with https://, http://, or /.';
+  }
+  return null;
+}
+
+export function validateCateringInput(input: {
+  customerName: string;
+  email: string;
+  phone: string;
+  eventType: string;
+  eventDate: string;
+  guestCount: number;
+  eventLocation: string;
+  additionalRequests?: string;
+}): string | null {
+  if (!input.customerName.trim()) return 'Please enter your name.';
+  if (!EMAIL_REGEX.test(input.email.trim())) return 'Please enter a valid email address.';
+  if (input.phone.trim().length < 7) return 'Please enter a valid contact phone number.';
+  if (!input.eventType.trim()) return 'Please select or enter an event type.';
+  if (!DATE_REGEX.test(input.eventDate)) return 'Please choose a requested event date.';
+  if (!Number.isFinite(input.guestCount) || input.guestCount < 1 || input.guestCount > 2000) {
+    return 'Estimated guest count must be between 1 and 2,000.';
+  }
+  if (!input.eventLocation.trim()) return 'Please share the event location or area.';
+  if ((input.additionalRequests ?? '').length > LIMITS.additionalRequests) {
+    return `Additional requests must be ${LIMITS.additionalRequests} characters or fewer.`;
+  }
+  return null;
+}

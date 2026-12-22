@@ -1,0 +1,172 @@
+import React, { useState } from 'react';
+import {
+  Calendar,
+  Image as ImageIcon,
+  Inbox,
+  LayoutDashboard,
+  RefreshCw,
+  Settings,
+  ShieldAlert,
+  Store,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
+import {
+  AdminOverviewTab,
+  type AdminTabKey,
+} from '../components/admin/AdminOverviewTab';
+import { AdminMenuTab } from '../components/admin/AdminMenuTab';
+import { AdminEventsTab } from '../components/admin/AdminEventsTab';
+import { AdminInquiriesTab } from '../components/admin/AdminInquiriesTab';
+import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
+import { AdminBusinessTab } from '../components/admin/AdminBusinessTab';
+import { AdminMediaTab } from '../components/admin/AdminMediaTab';
+import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
+import type { RoutePath } from '../types';
+
+interface AdminDashboardPageProps {
+  navigate: (route: RoutePath) => void;
+}
+
+const TABS: Array<{
+  key: AdminTabKey;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { key: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
+  { key: 'events', label: 'Events', icon: Calendar },
+  { key: 'inquiries', label: 'Catering', icon: Inbox },
+  { key: 'customers', label: 'Customers', icon: Users },
+  { key: 'business', label: 'Business Info', icon: Store },
+  { key: 'media', label: 'Branding & Photos', icon: ImageIcon },
+  { key: 'settings', label: 'Settings', icon: Settings },
+];
+
+export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
+  navigate,
+}) => {
+  const { user, authReady, isAdmin } = useAuth();
+  const { refreshPublicData, refreshAdminData, loadingAdmin } = useAppData();
+  const [activeTab, setActiveTab] = useState<AdminTabKey>('overview');
+
+  if (!authReady) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-16">
+        <div className="h-64 rounded-3xl bg-[#FDF3F5] border border-[#E8DFE0] animate-pulse" />
+      </div>
+    );
+  }
+
+  // Protected Route Gate
+  if (!user || !isAdmin) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-20 text-center">
+        <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 space-y-4">
+          <ShieldAlert className="w-10 h-10 text-[#C91852] mx-auto stroke-[1.5]" />
+          <h1 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+            Administrator access required
+          </h1>
+          <p className="text-sm text-[#625A5C] leading-relaxed">
+            {user
+              ? 'Your signed-in account does not have administrator permissions for Simply Kate’s.'
+              : 'Please sign in with an authorized administrator account to access this dashboard.'}
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => navigate('account')}
+              className="min-h-[44px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141]"
+            >
+              {user ? 'View My Account' : 'Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('home')}
+              className="min-h-[44px] px-6 rounded-full border border-[#E8DFE0] text-sm font-semibold"
+            >
+              Return Home
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const handleRefresh = async () => {
+    await Promise.all([refreshPublicData(), refreshAdminData()]);
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E8DFE0] mb-6">
+        <div>
+          <p className="text-xs font-semibold text-[#C91852] mb-1">
+            Administration Dashboard
+          </p>
+          <h1 className="font-display text-4xl font-semibold text-[#1F1D1E]">
+            Simply Kate&apos;s Kitchen Manager
+          </h1>
+          <p className="text-xs text-[#625A5C] mt-1">
+            Signed in as {user.email}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={loadingAdmin}
+          className="min-h-[40px] px-4 rounded-full border border-[#E8DFE0] bg-white text-xs font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] inline-flex items-center gap-2 self-start sm:self-auto"
+        >
+          <RefreshCw
+            className={`w-3.5 h-3.5 ${loadingAdmin ? 'animate-spin' : ''}`}
+          />
+          <span>Refresh Data</span>
+        </button>
+      </div>
+
+      {/* Expandable Horizontal Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Admin sections"
+        className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-8 border-b border-[#E8DFE0]"
+      >
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.key)}
+              className={`min-h-[42px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-colors ${
+                active
+                  ? 'bg-[#1F1D1E] text-white'
+                  : 'bg-[#FDF3F5] text-[#625A5C] hover:text-[#1F1D1E]'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Active Tab Content */}
+      {activeTab === 'overview' && (
+        <AdminOverviewTab onSelectTab={setActiveTab} />
+      )}
+      {activeTab === 'menu' && <AdminMenuTab />}
+      {activeTab === 'events' && <AdminEventsTab />}
+      {activeTab === 'inquiries' && <AdminInquiriesTab />}
+      {activeTab === 'customers' && <AdminCustomersTab />}
+      {activeTab === 'business' && <AdminBusinessTab />}
+      {activeTab === 'media' && <AdminMediaTab />}
+      {activeTab === 'settings' && <AdminSettingsTab />}
+    </div>
+  );
+};

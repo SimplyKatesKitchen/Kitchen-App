@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Simply Kate's">
+  <rect width="512" height="512" rx="112" fill="#FDF4F6"/>
+  <rect x="28" y="28" width="456" height="456" rx="88" fill="#FFFCFD" stroke="#EBC3CE" stroke-width="4"/>
+  <g transform="translate(256, 238)">
+    <text x="0" y="18" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="144" font-weight="600" fill="#D91B5C" letter-spacing="-4">SK</text>
+  </g>
+  <path d="M222 332 c-10-14 4-28 16-14 c12-14 26 0 16 14 l-16 16 z" fill="none" stroke="#D91B5C" stroke-width="5" stroke-linejoin="round" transform="translate(18, 0)"/>
+  <g fill="none" stroke="#536B2F" stroke-width="5" stroke-linecap="round">
+    <path d="M126 350 c28-6 52-20 68-42"/>
+    <path d="M144 342 c-2-14 6-22 16-24"/>
+    <path d="M168 330 c4-14 14-18 24-18"/>
+    <path d="M386 350 c-28-6-52-20-68-42"/>
+    <path d="M368 342 c2-14-6-22-16-24"/>
+    <path d="M344 330 c-4-14-14-18-24-18"/>
+  </g>
+</svg>

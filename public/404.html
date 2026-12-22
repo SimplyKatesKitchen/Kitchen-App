@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page Not Found — Simply Kate's</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #FCF9F7;
+        color: #1F1D1E;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        max-width: 460px;
+        background: #FFFFFF;
+        border: 1px solid #E8DFE0;
+        border-radius: 24px;
+        padding: 40px 32px;
+      }
+      h1 {
+        font-family: Georgia, serif;
+        font-size: 2rem;
+        margin: 0 0 12px;
+        color: #C91852;
+      }
+      p {
+        color: #625A5C;
+        line-height: 1.6;
+        margin: 0 0 28px;
+      }
+      a {
+        display: inline-block;
+        background: #1F1D1E;
+        color: #FFFFFF;
+        text-decoration: none;
+        padding: 12px 28px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 0.9rem;
+      }
+    </style>
+    <script>
+      // Support GitHub Pages SPA routing for deep paths
+      (function () {
+        var path = window.location.pathname;
+        var search = window.location.search;
+        var hash = window.location.hash;
+        if (path && path !== '/' && path.indexOf('/404.html') === -1) {
+          sessionStorage.setItem('sk_spa_redirect', path + search + hash);
+          window.location.replace('/');
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Simply Kate's</h1>
+      <p>We couldn't find that page. Head back to explore our weekly menu, upcoming pop-ups, and catering services.</p>
+      <a href="/">Return Home</a>
+    </main>
+  </body>
+</html>

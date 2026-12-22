@@ -1,0 +1,6 @@
+{
+  "name": "Simply Kate's",
+  "description": "Where flavor meets intention. Explore Simply Kate's weekly menu, meal prep, pop-up events, catering inquiries, and kitchen management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

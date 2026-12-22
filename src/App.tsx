@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AuthProvider } from './context/AuthContext';
+import { AppDataProvider } from './context/AppDataContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Layout } from './components/Layout';
+import { HomePage } from './pages/HomePage';
+import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
+import { MealPrepPage } from './pages/MealPrepPage';
+import { EventsPage } from './pages/EventsPage';
+import { CateringPage } from './pages/CateringPage';
+import { AboutPage } from './pages/AboutPage';
+import { AccountPage } from './pages/AccountPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import type { RoutePath } from './types';
+
+function parseRouteFromHash(): RoutePath {
+  if (typeof window === 'undefined') return 'home';
+  const rawHash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+  const cleanHash = rawHash.split('?')[0].replace(/\/$/, '');
+
+  if (!cleanHash || cleanHash === 'home') return 'home';
+  switch (cleanHash) {
+    case 'menu':
+    case 'weekly-menu':
+      return 'menu';
+    case 'meal-prep':
+    case 'mealprep':
+      return 'meal-prep';
+    case 'events':
+    case 'pop-up-events':
+    case 'popups':
+      return 'events';
+    case 'catering':
+      return 'catering';
+    case 'about':
+      return 'about';
+    case 'account':
+    case 'my-account':
+    case 'login':
+      return 'account';
+    case 'admin':
+    case 'dashboard':
+      return 'admin';
+    default:
+      return 'not-found';
+  }
+}
+
+function RouterShell() {
+  const [route, setRoute] = useState<RoutePath>(() => parseRouteFromHash());
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseRouteFromHash());
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  const navigate = useCallback((next: RoutePath) => {
+    const targetHash = next === 'home' ? '#/' : `#/${next}`;
+    if (window.location.hash !== targetHash) {
+      window.location.hash = targetHash;
+    } else {
+      setRoute(next);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  const renderPage = () => {
+    switch (route) {
+      case 'home':
+        return <HomePage navigate={navigate} />;
+      case 'menu':
+        return <WeeklyMenuPage />;
+      case 'meal-prep':
+        return <MealPrepPage navigate={navigate} />;
+      case 'events':
+        return <EventsPage />;
+      case 'catering':
+        return <CateringPage />;
+      case 'about':
+        return <AboutPage />;
+      case 'account':
+        return <AccountPage navigate={navigate} />;
+      case 'admin':
+        return <AdminDashboardPage navigate={navigate} />;
+      case 'not-found':
+      default:
+        return <NotFoundPage navigate={navigate} />;
+    }
+  };
+
+  return (
+    <Layout currentRoute={route} navigate={navigate}>
+      {renderPage()}
+    </Layout>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppDataProvider>
+          <RouterShell />
+        </AppDataProvider>
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}
