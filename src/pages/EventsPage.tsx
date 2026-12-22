@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Clock, Instagram, MapPin } from 'lucide-react';
+import { Calendar, Clock, Instagram, MapPin, ShoppingBag } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
+import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, EVENT_TYPE_LABELS } from '../lib/constants';
 import { formatEventDate } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
@@ -8,6 +9,7 @@ import type { EventType } from '../types';
 
 export const EventsPage: React.FC = () => {
   const { siteConfig, events, loadingPublic } = useAppData();
+  const { startEventPreorder } = useCart();
   const [filterType, setFilterType] = useState<'all' | EventType>('all');
 
   const publishedEvents = useMemo(
@@ -160,8 +162,8 @@ export const EventsPage: React.FC = () => {
                     {event.preorderEnabled && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="text-[#4E632B] font-medium">
-                          Preorder foundation enabled
+                        <span className="text-[#4E632B] font-semibold">
+                          Preorders open
                         </span>
                       </>
                     )}
@@ -195,6 +197,18 @@ export const EventsPage: React.FC = () => {
                       {event.locationAddress ? `, ${event.locationAddress}` : ''}
                     </span>
                   </p>
+                  {event.preorderEnabled && siteConfig.orderingEnabled && (
+                    <div className="pt-3">
+                      <button
+                        type="button"
+                        onClick={() => startEventPreorder(event.id, event.title)}
+                        className="w-full sm:w-auto min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        <span>Preorder for This Event</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </article>

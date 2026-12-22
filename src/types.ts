@@ -6,6 +6,7 @@ export type RoutePath =
   | 'meal-prep'
   | 'events'
   | 'catering'
+  | 'gift-cards'
   | 'about'
   | 'account'
   | 'admin'
@@ -168,6 +169,129 @@ export interface MediaAsset {
   isVideo: boolean;
   featured: boolean;
   uploadedBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type OrderType = 'menu_pickup' | 'popup_preorder' | 'meal_prep';
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'ready'
+  | 'completed'
+  | 'cancelled';
+
+export type PaymentStatus =
+  | 'unpaid'
+  | 'paid_venmo'
+  | 'paid_cash'
+  | 'paid_other'
+  | 'refunded';
+
+export interface OrderLineItem {
+  menuItemId: string;
+  name: string;
+  quantity: number;
+  unitPriceCents: number | null;
+  priceLabel?: string | null;
+}
+
+export interface CustomerOrder {
+  id: string;
+  orderNumber: string;
+  orderType: OrderType;
+  eventId?: string | null;
+  eventTitle?: string | null;
+  customerName: string;
+  email: string;
+  phone: string;
+  preferredDate?: string | null;
+  notes?: string | null;
+  items: OrderLineItem[];
+  subtotalCents: number;
+  hasUnpricedItems: boolean;
+  status: OrderStatus;
+  paymentStatus: PaymentStatus;
+  userId?: string | null;
+  adminNotes?: string | null;
+  pointsAwarded?: number | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type PrepCadence = 'weekly' | 'biweekly';
+
+export interface MealPrepPlan {
+  id: string;
+  name: string;
+  description: string;
+  mealsPerWeek: number;
+  priceCents?: number | null;
+  priceLabel?: string | null;
+  cadence: PrepCadence;
+  highlights?: string | null;
+  status: PublishStatus;
+  sortOrder: number;
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type SubscriptionStatus = 'requested' | 'active' | 'paused' | 'cancelled';
+
+export interface MealPrepSubscription {
+  id: string;
+  userId: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  planId: string;
+  planName: string;
+  cadence: PrepCadence;
+  mealsPerWeek: number;
+  startDate?: string | null;
+  dietaryNotes?: string | null;
+  status: SubscriptionStatus;
+  adminNotes?: string | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface RewardsAccount {
+  userId: string;
+  customerName: string;
+  email: string;
+  pointsBalance: number;
+  lifetimePoints: number;
+  lastNote?: string | null;
+  updatedBy?: string | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type GiftCardStatus = 'requested' | 'active' | 'redeemed' | 'cancelled';
+
+export type GiftCardPaymentStatus =
+  | 'unpaid'
+  | 'paid_venmo'
+  | 'paid_cash'
+  | 'paid_other';
+
+export interface GiftCard {
+  id: string;
+  requestedByUid?: string | null;
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  amountCents: number;
+  balanceCents: number;
+  message?: string | null;
+  code?: string | null;
+  status: GiftCardStatus;
+  paymentStatus: GiftCardPaymentStatus;
+  adminNotes?: string | null;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }

@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import {
+  Award,
   Calendar,
+  CalendarCheck,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
   RefreshCw,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Store,
   Users,
   UtensilsCrossed,
@@ -17,9 +20,12 @@ import {
   AdminOverviewTab,
   type AdminTabKey,
 } from '../components/admin/AdminOverviewTab';
+import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
 import { AdminMenuTab } from '../components/admin/AdminMenuTab';
+import { AdminMealPrepTab } from '../components/admin/AdminMealPrepTab';
 import { AdminEventsTab } from '../components/admin/AdminEventsTab';
 import { AdminInquiriesTab } from '../components/admin/AdminInquiriesTab';
+import { AdminRewardsGiftCardsTab } from '../components/admin/AdminRewardsGiftCardsTab';
 import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
 import { AdminBusinessTab } from '../components/admin/AdminBusinessTab';
 import { AdminMediaTab } from '../components/admin/AdminMediaTab';
@@ -36,9 +42,12 @@ const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { key: 'orders', label: 'Orders', icon: ShoppingBag },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
+  { key: 'plans', label: 'Plans', icon: CalendarCheck },
   { key: 'events', label: 'Events', icon: Calendar },
   { key: 'inquiries', label: 'Catering', icon: Inbox },
+  { key: 'rewards', label: 'Rewards & Gifts', icon: Award },
   { key: 'customers', label: 'Customers', icon: Users },
   { key: 'business', label: 'Business', icon: Store },
   { key: 'media', label: 'Photos', icon: ImageIcon },
@@ -160,9 +169,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {activeTab === 'overview' && (
         <AdminOverviewTab onSelectTab={setActiveTab} />
       )}
+      {activeTab === 'orders' && <AdminOrdersTab />}
       {activeTab === 'menu' && <AdminMenuTab />}
+      {activeTab === 'plans' && <AdminMealPrepTab />}
       {activeTab === 'events' && <AdminEventsTab />}
       {activeTab === 'inquiries' && <AdminInquiriesTab />}
+      {activeTab === 'rewards' && <AdminRewardsGiftCardsTab />}
       {activeTab === 'customers' && <AdminCustomersTab />}
       {activeTab === 'business' && <AdminBusinessTab />}
       {activeTab === 'media' && <AdminMediaTab />}

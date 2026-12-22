@@ -27,20 +27,33 @@ import {
   db,
   handleFirestoreError,
 } from '../lib/firebase';
-import { clampText, LIMITS, sanitizeId } from '../lib/validation';
+import { clampText, generateOrderNumber, LIMITS, sanitizeId } from '../lib/validation';
 import type {
   CateringInquiry,
+  CustomerOrder,
   EventType,
+  GiftCard,
+  GiftCardPaymentStatus,
+  GiftCardStatus,
   InquiryStatus,
+  MealPrepPlan,
+  MealPrepSubscription,
   MediaAsset,
   MediaCategory,
   MenuAvailability,
   MenuCategory,
   MenuItem,
   NutritionInfo,
+  OrderLineItem,
+  OrderStatus,
+  OrderType,
+  PaymentStatus,
   PopupEvent,
+  PrepCadence,
   PublishStatus,
+  RewardsAccount,
   SiteConfig,
+  SubscriptionStatus,
   UserProfile,
 } from '../types';
 import { useAuth } from './AuthContext';
@@ -96,16 +109,73 @@ export interface MediaAssetDraft {
   featured: boolean;
 }
 
+export interface OrderDraft {
+  orderType: OrderType;
+  eventId?: string;
+  eventTitle?: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  preferredDate?: string;
+  notes?: string;
+  items: OrderLineItem[];
+  subtotalCents: number;
+  hasUnpricedItems: boolean;
+}
+
+export interface MealPrepPlanDraft {
+  name: string;
+  description: string;
+  mealsPerWeek: number;
+  priceCents?: number | null;
+  priceLabel?: string;
+  cadence: PrepCadence;
+  highlights?: string;
+  status: PublishStatus;
+  sortOrder: number;
+}
+
+export interface SubscriptionDraft {
+  planId: string;
+  planName: string;
+  cadence: PrepCadence;
+  mealsPerWeek: number;
+  customerName: string;
+  email: string;
+  phone: string;
+  startDate?: string;
+  dietaryNotes?: string;
+}
+
+export interface GiftCardDraft {
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  amountCents: number;
+  message?: string;
+}
+
 interface AppDataContextValue {
   siteConfig: SiteConfig;
   menuItems: MenuItem[];
   events: PopupEvent[];
   mediaAssets: MediaAsset[];
+  mealPrepPlans: MealPrepPlan[];
+  myOrders: CustomerOrder[];
+  mySubscriptions: MealPrepSubscription[];
+  myRewards: RewardsAccount | null;
+  myGiftCards: GiftCard[];
   inquiries: CateringInquiry[];
   customers: UserProfile[];
+  orders: CustomerOrder[];
+  subscriptions: MealPrepSubscription[];
+  rewardsAccounts: RewardsAccount[];
+  giftCards: GiftCard[];
   loadingPublic: boolean;
   loadingAdmin: boolean;
   refreshPublicData: () => Promise<void>;
+  refreshCustomerData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
   createMenuItem: (draft: MenuItemDraft) => Promise<void>;
   updateMenuItem: (id: string, draft: Partial<MenuItemDraft>) => Promise<void>;
@@ -122,6 +192,52 @@ interface AppDataContextValue {
   saveSiteConfig: (config: Partial<SiteConfig>) => Promise<void>;
   createMediaAsset: (draft: MediaAssetDraft) => Promise<void>;
   deleteMediaAsset: (id: string) => Promise<void>;
+  submitOrder: (draft: OrderDraft) => Promise<string>;
+  cancelMyOrder: (id: string) => Promise<void>;
+  updateOrderAdmin: (
+    id: string,
+    updates: {
+      status: OrderStatus;
+      paymentStatus: PaymentStatus;
+      adminNotes?: string;
+      pointsAwarded?: number | null;
+    }
+  ) => Promise<void>;
+  createMealPrepPlan: (draft: MealPrepPlanDraft) => Promise<void>;
+  updateMealPrepPlan: (
+    id: string,
+    draft: Partial<MealPrepPlanDraft>
+  ) => Promise<void>;
+  deleteMealPrepPlan: (id: string) => Promise<void>;
+  requestMealPrepSubscription: (draft: SubscriptionDraft) => Promise<string>;
+  updateMySubscription: (
+    id: string,
+    updates: { status: 'paused' | 'cancelled' | 'requested'; dietaryNotes?: string }
+  ) => Promise<void>;
+  updateSubscriptionAdmin: (
+    id: string,
+    updates: { status: SubscriptionStatus; adminNotes?: string; startDate?: string }
+  ) => Promise<void>;
+  deleteSubscription: (id: string) => Promise<void>;
+  adjustRewardsPoints: (params: {
+    userId: string;
+    customerName: string;
+    email: string;
+    deltaPoints: number;
+    note: string;
+  }) => Promise<void>;
+  submitGiftCardRequest: (draft: GiftCardDraft) => Promise<string>;
+  updateGiftCardAdmin: (
+    id: string,
+    updates: {
+      status: GiftCardStatus;
+      paymentStatus: GiftCardPaymentStatus;
+      balanceCents: number;
+      code?: string;
+      adminNotes?: string;
+    }
+  ) => Promise<void>;
+  deleteGiftCard: (id: string) => Promise<void>;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -135,8 +251,17 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [events, setEvents] = useState<PopupEvent[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
+  const [mealPrepPlans, setMealPrepPlans] = useState<MealPrepPlan[]>([]);
+  const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
+  const [mySubscriptions, setMySubscriptions] = useState<MealPrepSubscription[]>([]);
+  const [myRewards, setMyRewards] = useState<RewardsAccount | null>(null);
+  const [myGiftCards, setMyGiftCards] = useState<GiftCard[]>([]);
   const [inquiries, setInquiries] = useState<CateringInquiry[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [subscriptions, setSubscriptions] = useState<MealPrepSubscription[]>([]);
+  const [rewardsAccounts, setRewardsAccounts] = useState<RewardsAccount[]>([]);
+  const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
 
@@ -206,38 +331,201 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (err) {
         console.warn('Media assets read notice:', err);
       }
+
+      // Meal Prep Plans
+      try {
+        const plansQuery = isAdmin
+          ? query(collection(db, 'mealPrepPlans'), limit(50))
+          : query(
+              collection(db, 'mealPrepPlans'),
+              where('status', '==', 'published'),
+              limit(50)
+            );
+        const plansSnap = await getDocs(plansQuery);
+        setMealPrepPlans(
+          plansSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<MealPrepPlan, 'id'>),
+            }))
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+        );
+      } catch (err) {
+        console.warn('Meal prep plans read notice:', err);
+      }
     } finally {
       setLoadingPublic(false);
     }
   }, [isAdmin]);
 
+  const refreshCustomerData = useCallback(async () => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setMyOrders([]);
+      setMySubscriptions([]);
+      setMyRewards(null);
+      setMyGiftCards([]);
+      return;
+    }
+
+    try {
+      const [ordSnap, subSnap, rewSnap, gcSnap] = await Promise.all([
+        getDocs(
+          query(
+            collection(db, 'orders'),
+            where('userId', '==', uid),
+            limit(50)
+          )
+        ).catch(() => null),
+        getDocs(
+          query(
+            collection(db, 'mealPrepSubscriptions'),
+            where('userId', '==', uid),
+            limit(25)
+          )
+        ).catch(() => null),
+        getDoc(doc(db, 'rewardsAccounts', uid)).catch(() => null),
+        getDocs(
+          query(
+            collection(db, 'giftCards'),
+            where('requestedByUid', '==', uid),
+            limit(25)
+          )
+        ).catch(() => null),
+      ]);
+
+      if (ordSnap) {
+        const list = ordSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CustomerOrder, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) -
+              (a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMyOrders(list);
+      }
+      if (subSnap) {
+        const list = subSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<MealPrepSubscription, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) -
+              (a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMySubscriptions(list);
+      }
+      if (rewSnap && rewSnap.exists()) {
+        setMyRewards(rewSnap.data() as RewardsAccount);
+      } else {
+        setMyRewards(null);
+      }
+      if (gcSnap) {
+        const list = gcSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<GiftCard, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) -
+              (a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMyGiftCards(list);
+      }
+    } catch (err) {
+      console.warn('Customer data read notice:', err);
+    }
+  }, []);
+
   const refreshAdminData = useCallback(async () => {
     if (!isAdmin) {
       setInquiries([]);
       setCustomers([]);
+      setOrders([]);
+      setSubscriptions([]);
+      setRewardsAccounts([]);
+      setGiftCards([]);
       return;
     }
     setLoadingAdmin(true);
     try {
-      const [inqSnap, userSnap] = await Promise.all([
-        getDocs(
-          query(
-            collection(db, 'cateringInquiries'),
-            orderBy('createdAt', 'desc'),
-            limit(100)
-          )
-        ),
-        getDocs(query(collection(db, 'users'), limit(100))),
-      ]);
+      const [inqSnap, userSnap, ordSnap, subSnap, rewSnap, gcSnap] =
+        await Promise.all([
+          getDocs(
+            query(
+              collection(db, 'cateringInquiries'),
+              orderBy('createdAt', 'desc'),
+              limit(100)
+            )
+          ),
+          getDocs(query(collection(db, 'users'), limit(100))),
+          getDocs(
+            query(
+              collection(db, 'orders'),
+              orderBy('createdAt', 'desc'),
+              limit(100)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'mealPrepSubscriptions'),
+              orderBy('createdAt', 'desc'),
+              limit(100)
+            )
+          ).catch(() => null),
+          getDocs(query(collection(db, 'rewardsAccounts'), limit(100))).catch(
+            () => null
+          ),
+          getDocs(
+            query(
+              collection(db, 'giftCards'),
+              orderBy('createdAt', 'desc'),
+              limit(100)
+            )
+          ).catch(() => null),
+        ]);
       setInquiries(
         inqSnap.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<CateringInquiry, 'id'>),
         }))
       );
-      setCustomers(
-        userSnap.docs.map((d) => d.data() as UserProfile)
-      );
+      setCustomers(userSnap.docs.map((d) => d.data() as UserProfile));
+      if (ordSnap) {
+        setOrders(
+          ordSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CustomerOrder, 'id'>),
+          }))
+        );
+      }
+      if (subSnap) {
+        setSubscriptions(
+          subSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<MealPrepSubscription, 'id'>),
+          }))
+        );
+      }
+      if (rewSnap) {
+        setRewardsAccounts(
+          rewSnap.docs.map((d) => d.data() as RewardsAccount)
+        );
+      }
+      if (gcSnap) {
+        setGiftCards(
+          gcSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<GiftCard, 'id'>),
+          }))
+        );
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'admin-collections');
     } finally {
@@ -249,6 +537,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!authReady) return;
     refreshPublicData().catch(() => {});
   }, [authReady, isAdmin, refreshPublicData]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    refreshCustomerData().catch(() => {});
+  }, [authReady, user?.uid, refreshCustomerData]);
 
   useEffect(() => {
     if (!authReady || !isAdmin) return;
@@ -665,17 +958,412 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshPublicData]
   );
 
+  // Phase 2: Orders & Pop-Up Preorders
+  const submitOrder = useCallback(
+    async (draft: OrderDraft): Promise<string> => {
+      const id = sanitizeId('ord');
+      const orderNumber = generateOrderNumber();
+      const payload = {
+        orderNumber,
+        orderType: draft.orderType,
+        eventId: clampText(draft.eventId, 128),
+        eventTitle: clampText(draft.eventTitle, 140),
+        customerName: clampText(draft.customerName, LIMITS.customerName),
+        email: clampText(draft.email, LIMITS.email),
+        phone: clampText(draft.phone, LIMITS.phone),
+        preferredDate: clampText(draft.preferredDate, 10),
+        notes: clampText(draft.notes, 1000),
+        items: draft.items.slice(0, 30).map((item) => ({
+          menuItemId: item.menuItemId,
+          name: clampText(item.name, 120),
+          quantity: Math.max(1, Math.min(50, Math.round(item.quantity))),
+          unitPriceCents:
+            typeof item.unitPriceCents === 'number'
+              ? Math.round(item.unitPriceCents)
+              : null,
+          priceLabel: item.priceLabel ? clampText(item.priceLabel, 40) : null,
+        })),
+        subtotalCents: Math.max(0, Math.round(draft.subtotalCents)),
+        hasUnpricedItems: Boolean(draft.hasUnpricedItems),
+        status: 'pending' as const,
+        paymentStatus: 'unpaid' as const,
+        userId: user?.uid ?? null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      try {
+        await setDoc(doc(db, 'orders', id), payload);
+        if (user?.uid) refreshCustomerData().catch(() => {});
+        if (isAdmin) refreshAdminData().catch(() => {});
+        return orderNumber;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
+      }
+    },
+    [user, isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
+  const cancelMyOrder = useCallback(
+    async (id: string) => {
+      try {
+        await updateDoc(doc(db, 'orders', id), {
+          status: 'cancelled',
+          updatedAt: serverTimestamp(),
+        });
+        await refreshCustomerData();
+        if (isAdmin) refreshAdminData().catch(() => {});
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
+      }
+    },
+    [refreshCustomerData, refreshAdminData, isAdmin]
+  );
+
+  const updateOrderAdmin = useCallback(
+    async (
+      id: string,
+      updates: {
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        adminNotes?: string;
+        pointsAwarded?: number | null;
+      }
+    ) => {
+      const payload: Record<string, unknown> = {
+        status: updates.status,
+        paymentStatus: updates.paymentStatus,
+        adminNotes: clampText(updates.adminNotes, LIMITS.adminNotes),
+        updatedAt: serverTimestamp(),
+      };
+      if (updates.pointsAwarded !== undefined && updates.pointsAwarded !== null) {
+        payload.pointsAwarded = Math.max(0, Math.round(updates.pointsAwarded));
+      }
+      try {
+        await updateDoc(doc(db, 'orders', id), payload);
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
+      }
+    },
+    [refreshAdminData]
+  );
+
+  // Phase 2: Meal Prep Plans & Subscriptions
+  const createMealPrepPlan = useCallback(
+    async (draft: MealPrepPlanDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      const id = sanitizeId('plan');
+      try {
+        await setDoc(doc(db, 'mealPrepPlans', id), {
+          name: clampText(draft.name, 120),
+          description: clampText(draft.description, 1000),
+          mealsPerWeek: Math.max(1, Math.min(50, Math.round(draft.mealsPerWeek))),
+          priceCents:
+            typeof draft.priceCents === 'number' &&
+            Number.isFinite(draft.priceCents)
+              ? Math.round(draft.priceCents)
+              : null,
+          priceLabel: clampText(draft.priceLabel, 40),
+          cadence: draft.cadence,
+          highlights: clampText(draft.highlights, 1000),
+          status: draft.status,
+          sortOrder: Number.isFinite(draft.sortOrder) ? draft.sortOrder : 0,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `mealPrepPlans/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const updateMealPrepPlan = useCallback(
+    async (id: string, draft: Partial<MealPrepPlanDraft>) => {
+      const updates: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (draft.name !== undefined) updates.name = clampText(draft.name, 120);
+      if (draft.description !== undefined)
+        updates.description = clampText(draft.description, 1000);
+      if (draft.mealsPerWeek !== undefined)
+        updates.mealsPerWeek = Math.max(1, Math.min(50, Math.round(draft.mealsPerWeek)));
+      if (draft.priceCents !== undefined)
+        updates.priceCents =
+          typeof draft.priceCents === 'number' && Number.isFinite(draft.priceCents)
+            ? Math.round(draft.priceCents)
+            : null;
+      if (draft.priceLabel !== undefined)
+        updates.priceLabel = clampText(draft.priceLabel, 40);
+      if (draft.cadence !== undefined) updates.cadence = draft.cadence;
+      if (draft.highlights !== undefined)
+        updates.highlights = clampText(draft.highlights, 1000);
+      if (draft.status !== undefined) updates.status = draft.status;
+      if (draft.sortOrder !== undefined) updates.sortOrder = draft.sortOrder;
+
+      try {
+        await updateDoc(doc(db, 'mealPrepPlans', id), updates);
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `mealPrepPlans/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const deleteMealPrepPlan = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'mealPrepPlans', id));
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `mealPrepPlans/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const requestMealPrepSubscription = useCallback(
+    async (draft: SubscriptionDraft): Promise<string> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Please sign in to request a meal prep plan.');
+      const id = sanitizeId('sub');
+      try {
+        await setDoc(doc(db, 'mealPrepSubscriptions', id), {
+          userId: uid,
+          customerName: clampText(draft.customerName, 120),
+          email: clampText(draft.email, 160),
+          phone: clampText(draft.phone, 40),
+          planId: clampText(draft.planId, 128),
+          planName: clampText(draft.planName, 120),
+          cadence: draft.cadence,
+          mealsPerWeek: Math.max(1, Math.min(50, Math.round(draft.mealsPerWeek))),
+          startDate: clampText(draft.startDate, 10),
+          dietaryNotes: clampText(draft.dietaryNotes, 1000),
+          status: 'requested',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshCustomerData();
+        if (isAdmin) refreshAdminData().catch(() => {});
+        return id;
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.CREATE,
+          `mealPrepSubscriptions/${id}`
+        );
+      }
+    },
+    [refreshCustomerData, refreshAdminData, isAdmin]
+  );
+
+  const updateMySubscription = useCallback(
+    async (
+      id: string,
+      updates: { status: 'paused' | 'cancelled' | 'requested'; dietaryNotes?: string }
+    ) => {
+      const payload: Record<string, unknown> = {
+        status: updates.status,
+        updatedAt: serverTimestamp(),
+      };
+      if (updates.dietaryNotes !== undefined) {
+        payload.dietaryNotes = clampText(updates.dietaryNotes, 1000);
+      }
+      try {
+        await updateDoc(doc(db, 'mealPrepSubscriptions', id), payload);
+        await refreshCustomerData();
+        if (isAdmin) refreshAdminData().catch(() => {});
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.UPDATE,
+          `mealPrepSubscriptions/${id}`
+        );
+      }
+    },
+    [refreshCustomerData, refreshAdminData, isAdmin]
+  );
+
+  const updateSubscriptionAdmin = useCallback(
+    async (
+      id: string,
+      updates: { status: SubscriptionStatus; adminNotes?: string; startDate?: string }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'mealPrepSubscriptions', id), {
+          status: updates.status,
+          adminNotes: clampText(updates.adminNotes, 1000),
+          startDate: clampText(updates.startDate, 10),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.UPDATE,
+          `mealPrepSubscriptions/${id}`
+        );
+      }
+    },
+    [refreshAdminData]
+  );
+
+  const deleteSubscription = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'mealPrepSubscriptions', id));
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.DELETE,
+          `mealPrepSubscriptions/${id}`
+        );
+      }
+    },
+    [refreshAdminData]
+  );
+
+  // Phase 2: Rewards & Loyalty
+  const adjustRewardsPoints = useCallback(
+    async (params: {
+      userId: string;
+      customerName: string;
+      email: string;
+      deltaPoints: number;
+      note: string;
+    }) => {
+      const adminUid = auth.currentUser?.uid || '';
+      const ref = doc(db, 'rewardsAccounts', params.userId);
+      try {
+        const snap = await getDoc(ref);
+        const existing = snap.exists() ? (snap.data() as RewardsAccount) : null;
+        const delta = Math.round(params.deltaPoints);
+        const nextBalance = Math.max(0, (existing?.pointsBalance ?? 0) + delta);
+        const nextLifetime = Math.max(
+          0,
+          (existing?.lifetimePoints ?? 0) + (delta > 0 ? delta : 0)
+        );
+        await setDoc(ref, {
+          userId: params.userId,
+          customerName: clampText(params.customerName || existing?.customerName, 120),
+          email: clampText(params.email || existing?.email, 160),
+          pointsBalance: nextBalance,
+          lifetimePoints: nextLifetime,
+          lastNote: clampText(params.note, 400),
+          updatedBy: adminUid,
+          updatedAt: serverTimestamp(),
+        });
+        await refreshAdminData();
+        if (params.userId === auth.currentUser?.uid) {
+          refreshCustomerData().catch(() => {});
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.WRITE,
+          `rewardsAccounts/${params.userId}`
+        );
+      }
+    },
+    [refreshAdminData, refreshCustomerData]
+  );
+
+  // Phase 2: Digital Gift Cards
+  const submitGiftCardRequest = useCallback(
+    async (draft: GiftCardDraft): Promise<string> => {
+      const id = sanitizeId('gc');
+      const amountCents = Math.round(draft.amountCents);
+      try {
+        await setDoc(doc(db, 'giftCards', id), {
+          requestedByUid: user?.uid ?? null,
+          senderName: clampText(draft.senderName, 120),
+          senderEmail: clampText(draft.senderEmail, 160),
+          recipientName: clampText(draft.recipientName, 120),
+          recipientEmail: clampText(draft.recipientEmail, 160),
+          amountCents,
+          balanceCents: amountCents,
+          message: clampText(draft.message, 500),
+          status: 'requested',
+          paymentStatus: 'unpaid',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        if (user?.uid) refreshCustomerData().catch(() => {});
+        if (isAdmin) refreshAdminData().catch(() => {});
+        return id;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `giftCards/${id}`);
+      }
+    },
+    [user, isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
+  const updateGiftCardAdmin = useCallback(
+    async (
+      id: string,
+      updates: {
+        status: GiftCardStatus;
+        paymentStatus: GiftCardPaymentStatus;
+        balanceCents: number;
+        code?: string;
+        adminNotes?: string;
+      }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'giftCards', id), {
+          status: updates.status,
+          paymentStatus: updates.paymentStatus,
+          balanceCents: Math.max(0, Math.round(updates.balanceCents)),
+          code: clampText(updates.code, 40),
+          adminNotes: clampText(updates.adminNotes, 1000),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `giftCards/${id}`);
+      }
+    },
+    [refreshAdminData]
+  );
+
+  const deleteGiftCard = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'giftCards', id));
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `giftCards/${id}`);
+      }
+    },
+    [refreshAdminData]
+  );
+
   const value = useMemo<AppDataContextValue>(
     () => ({
       siteConfig,
       menuItems,
       events,
       mediaAssets,
+      mealPrepPlans,
+      myOrders,
+      mySubscriptions,
+      myRewards,
+      myGiftCards,
       inquiries,
       customers,
+      orders,
+      subscriptions,
+      rewardsAccounts,
+      giftCards,
       loadingPublic,
       loadingAdmin,
       refreshPublicData,
+      refreshCustomerData,
       refreshAdminData,
       createMenuItem,
       updateMenuItem,
@@ -689,17 +1377,41 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       saveSiteConfig,
       createMediaAsset,
       deleteMediaAsset,
+      submitOrder,
+      cancelMyOrder,
+      updateOrderAdmin,
+      createMealPrepPlan,
+      updateMealPrepPlan,
+      deleteMealPrepPlan,
+      requestMealPrepSubscription,
+      updateMySubscription,
+      updateSubscriptionAdmin,
+      deleteSubscription,
+      adjustRewardsPoints,
+      submitGiftCardRequest,
+      updateGiftCardAdmin,
+      deleteGiftCard,
     }),
     [
       siteConfig,
       menuItems,
       events,
       mediaAssets,
+      mealPrepPlans,
+      myOrders,
+      mySubscriptions,
+      myRewards,
+      myGiftCards,
       inquiries,
       customers,
+      orders,
+      subscriptions,
+      rewardsAccounts,
+      giftCards,
       loadingPublic,
       loadingAdmin,
       refreshPublicData,
+      refreshCustomerData,
       refreshAdminData,
       createMenuItem,
       updateMenuItem,
@@ -713,6 +1425,20 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       saveSiteConfig,
       createMediaAsset,
       deleteMediaAsset,
+      submitOrder,
+      cancelMyOrder,
+      updateOrderAdmin,
+      createMealPrepPlan,
+      updateMealPrepPlan,
+      deleteMealPrepPlan,
+      requestMealPrepSubscription,
+      updateMySubscription,
+      updateSubscriptionAdmin,
+      deleteSubscription,
+      adjustRewardsPoints,
+      submitGiftCardRequest,
+      updateGiftCardAdmin,
+      deleteGiftCard,
     ]
   );
 

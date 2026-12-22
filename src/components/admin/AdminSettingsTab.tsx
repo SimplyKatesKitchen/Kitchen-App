@@ -1,10 +1,13 @@
-import React from 'react';
-import { Shield, Smartphone, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Shield, ShoppingBag, Smartphone, Sparkles } from 'lucide-react';
 import { AUTHORIZED_ADMIN_EMAILS } from '../../lib/constants';
 import { ASK_KATE_CONFIG, isAskKateConfigured } from '../../lib/askKateAdapter';
+import { useAppData } from '../../context/AppDataContext';
 import { AppUpdateCheckerButton, PWAInstallButton } from '../PWAControls';
 
 export const AdminSettingsTab: React.FC = () => {
+  const { siteConfig, saveSiteConfig } = useAppData();
+  const [savingToggle, setSavingToggle] = useState(false);
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
   const buildTime =
     typeof __BUILD_TIME__ !== 'undefined'
@@ -12,6 +15,15 @@ export const AdminSettingsTab: React.FC = () => {
       : 'Local build';
   const basePath = import.meta.env.BASE_URL || '/Kitchen-App/';
   const askKateReady = isAskKateConfigured();
+
+  const handleToggleOrdering = async () => {
+    setSavingToggle(true);
+    try {
+      await saveSiteConfig({ orderingEnabled: !siteConfig.orderingEnabled });
+    } finally {
+      setSavingToggle(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -24,6 +36,38 @@ export const AdminSettingsTab: React.FC = () => {
           future AI readiness.
         </p>
       </div>
+
+      {/* Online Ordering Toggle */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <ShoppingBag className="w-5 h-5 text-[#C91852]" />
+            <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+              Online Order Requests
+            </h3>
+          </div>
+          <p className="text-sm text-[#625A5C]">
+            When enabled, customers can add menu items to their bag and submit
+            pickup or pop-up preorder requests (zero online charge).
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={savingToggle}
+          onClick={handleToggleOrdering}
+          className={`min-h-[42px] px-5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+            siteConfig.orderingEnabled
+              ? 'bg-[#4E632B] text-white hover:bg-[#3C4D20]'
+              : 'bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB]'
+          }`}
+        >
+          {savingToggle
+            ? 'Saving…'
+            : siteConfig.orderingEnabled
+            ? 'Ordering Open (Pause)'
+            : 'Ordering Paused (Open)'}
+        </button>
+      </section>
 
       {/* Authorized Administrators */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-3">

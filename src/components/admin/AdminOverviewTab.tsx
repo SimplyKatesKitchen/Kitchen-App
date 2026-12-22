@@ -2,12 +2,16 @@ import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { FUTURE_ROADMAP_MODULES } from '../../lib/constants';
+import { formatCurrencyCents } from '../../lib/validation';
 
 export type AdminTabKey =
   | 'overview'
+  | 'orders'
   | 'menu'
+  | 'plans'
   | 'events'
   | 'inquiries'
+  | 'rewards'
   | 'customers'
   | 'business'
   | 'media'
@@ -20,7 +24,8 @@ interface AdminOverviewTabProps {
 export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   onSelectTab,
 }) => {
-  const { menuItems, events, inquiries, customers } = useAppData();
+  const { menuItems, events, inquiries, customers, orders, subscriptions, giftCards } =
+    useAppData();
 
   const publishedMenuCount = menuItems.filter(
     (m) => m.status === 'published'
@@ -31,13 +36,47 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const openInquiryCount = inquiries.filter(
     (i) => i.status === 'new' || i.status === 'reviewed'
   ).length;
+  const openOrderCount = orders.filter(
+    (o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'ready'
+  ).length;
+  const activeSubCount = subscriptions.filter(
+    (s) => s.status === 'active' || s.status === 'requested'
+  ).length;
+  const pendingGiftCardCount = giftCards.filter(
+    (g) => g.status === 'requested'
+  ).length;
+  const paidRevenueCents =
+    orders
+      .filter((o) => o.paymentStatus.startsWith('paid_'))
+      .reduce((sum, o) => sum + (o.subtotalCents || 0), 0) +
+    giftCards
+      .filter((g) => g.paymentStatus.startsWith('paid_'))
+      .reduce((sum, g) => sum + (g.amountCents || 0), 0);
 
   const stats: Array<{
     label: string;
-    value: number;
+    value: string | number;
     detail: string;
     tab: AdminTabKey;
   }> = [
+    {
+      label: 'Open Orders & Preorders',
+      value: openOrderCount,
+      detail: `${orders.length} total order requests`,
+      tab: 'orders',
+    },
+    {
+      label: 'Active / Requested Plans',
+      value: activeSubCount,
+      detail: `${subscriptions.length} total subscriptions`,
+      tab: 'plans',
+    },
+    {
+      label: 'Confirmed Paid Revenue',
+      value: formatCurrencyCents(paidRevenueCents),
+      detail: `${pendingGiftCardCount} pending gift cards`,
+      tab: 'rewards',
+    },
     {
       label: 'Published Menu Items',
       value: publishedMenuCount,
@@ -71,8 +110,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
           Business Overview
         </h2>
         <p className="mt-1 text-sm text-[#625A5C]">
-          Live counts directly from Firestore. Revenue, order analytics, and
-          production metrics will activate in future phases.
+          Live counts and confirmed revenue directly from Firestore.
         </p>
       </div>
 

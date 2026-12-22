@@ -7,9 +7,20 @@ export const AUTHORIZED_ADMIN_EMAILS = [
 
 export function resolveAssetPath(path: string): string {
   if (!path) return '';
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
+  if (
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('data:') ||
+    path.startsWith('blob:') ||
+    path.startsWith('//')
+  ) {
+    return path;
+  }
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  if (normalizedBase !== '/' && path.startsWith(normalizedBase)) {
+    return path;
+  }
   const normalizedPath = path.startsWith('/') ? path.slice(1) : path;
   return `${normalizedBase}${normalizedPath}`;
 }
@@ -252,7 +263,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   qrCardImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_35_PM_4928d3a3.webp',
   botanicalQrImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_23_PM_0254baba.png',
   askKateEnabled: false,
-  orderingEnabled: false,
+  orderingEnabled: true,
 };
 
 export const MENU_CATEGORIES: MenuCategory[] = [
@@ -274,12 +285,12 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
 };
 
 export const FUTURE_ROADMAP_MODULES = [
-  { name: 'Online Meal Ordering', phase: 'Planned' },
-  { name: 'Meal Prep Subscriptions', phase: 'Planned' },
-  { name: 'Gym Pop-Up Preordering', phase: 'Planned' },
-  { name: 'Rewards & Loyalty Program', phase: 'Planned' },
-  { name: 'Digital Gift Cards & E-Cards', phase: 'Planned' },
-  { name: 'Ask Kate Assistant (Cloudflare Workers AI)', phase: 'Inactive in Phase 1' },
-  { name: 'Kitchen Production & Inventory', phase: 'Planned' },
-  { name: 'Analytics, Campaigns & Referrals', phase: 'Planned' },
+  { name: 'Online Meal Ordering', phase: 'Active (Phase 2)' },
+  { name: 'Meal Prep Subscriptions', phase: 'Active (Phase 2)' },
+  { name: 'Gym Pop-Up Preordering', phase: 'Active (Phase 2)' },
+  { name: 'Rewards & Loyalty Program', phase: 'Active (Phase 2)' },
+  { name: 'Digital Gift Cards & E-Cards', phase: 'Active (Phase 2)' },
+  { name: 'Ask Kate Assistant (Cloudflare Workers AI)', phase: 'Planned (Phase 3)' },
+  { name: 'Automated Card Payments (Stripe)', phase: 'Planned (Phase 3)' },
+  { name: 'SMS & Email Notifications', phase: 'Planned (Phase 3)' },
 ] as const;

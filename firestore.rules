@@ -236,6 +236,135 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'orderType', 'customerName', 'email', 'phone',
+          'items', 'subtotalCents', 'hasUnpricedItems', 'status',
+          'paymentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderNumber', 'orderType', 'eventId', 'eventTitle', 'customerName',
+          'email', 'phone', 'preferredDate', 'notes', 'items', 'subtotalCents',
+          'hasUnpricedItems', 'status', 'paymentStatus', 'userId', 'adminNotes',
+          'pointsAwarded', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
+        data.orderType in ['menu_pickup', 'popup_preorder', 'meal_prep'] &&
+        isOptionalString(data, 'eventId', 128) &&
+        isOptionalString(data, 'eventTitle', 140) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
+        (!('preferredDate' in data) || data.preferredDate == null || data.preferredDate == '' || (data.preferredDate is string && data.preferredDate.size() == 10 && data.preferredDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        isOptionalString(data, 'notes', 1000) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+        data.items[0] is map &&
+        data.items[0].keys().hasOnly(['menuItemId', 'name', 'quantity', 'unitPriceCents', 'priceLabel']) &&
+        data.subtotalCents is number && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
+        data.hasUnpricedItems is bool &&
+        data.status in ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_cash', 'paid_other', 'refunded'] &&
+        isOptionalString(data, 'userId', 128) &&
+        isOptionalString(data, 'adminNotes', 2000) &&
+        (!('pointsAwarded' in data) || data.pointsAwarded == null || (data.pointsAwarded is number && data.pointsAwarded >= 0 && data.pointsAwarded <= 100000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMealPrepPlan(data) {
+      return data.keys().hasAll([
+          'name', 'description', 'mealsPerWeek', 'cadence',
+          'status', 'sortOrder', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'description', 'mealsPerWeek', 'priceCents', 'priceLabel',
+          'cadence', 'highlights', 'status', 'sortOrder', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.mealsPerWeek is number && data.mealsPerWeek >= 1 && data.mealsPerWeek <= 50 &&
+        (!('priceCents' in data) || data.priceCents == null || (data.priceCents is number && data.priceCents >= 0 && data.priceCents <= 1000000)) &&
+        isOptionalString(data, 'priceLabel', 40) &&
+        data.cadence in ['weekly', 'biweekly'] &&
+        isOptionalString(data, 'highlights', 1000) &&
+        data.status in ['draft', 'published'] &&
+        data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000 &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMealPrepSubscription(data) {
+      return data.keys().hasAll([
+          'userId', 'customerName', 'email', 'phone', 'planId',
+          'planName', 'cadence', 'mealsPerWeek', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'customerName', 'email', 'phone', 'planId', 'planName',
+          'cadence', 'mealsPerWeek', 'startDate', 'dietaryNotes', 'status',
+          'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
+        data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 128 &&
+        data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 120 &&
+        data.cadence in ['weekly', 'biweekly'] &&
+        data.mealsPerWeek is number && data.mealsPerWeek >= 1 && data.mealsPerWeek <= 50 &&
+        (!('startDate' in data) || data.startDate == null || data.startDate == '' || (data.startDate is string && data.startDate.size() == 10 && data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        isOptionalString(data, 'dietaryNotes', 1000) &&
+        data.status in ['requested', 'active', 'paused', 'cancelled'] &&
+        isOptionalString(data, 'adminNotes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRewardsAccount(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'customerName', 'email', 'pointsBalance', 'lifetimePoints', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'customerName', 'email', 'pointsBalance', 'lifetimePoints',
+          'lastNote', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId == userId &&
+        data.customerName is string && data.customerName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.pointsBalance is number && data.pointsBalance >= 0 && data.pointsBalance <= 10000000 &&
+        data.lifetimePoints is number && data.lifetimePoints >= 0 && data.lifetimePoints <= 10000000 &&
+        isOptionalString(data, 'lastNote', 400) &&
+        isOptionalString(data, 'updatedBy', 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGiftCard(data) {
+      return data.keys().hasAll([
+          'senderName', 'senderEmail', 'recipientName', 'recipientEmail',
+          'amountCents', 'balanceCents', 'status', 'paymentStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requestedByUid', 'senderName', 'senderEmail', 'recipientName', 'recipientEmail',
+          'amountCents', 'balanceCents', 'message', 'code', 'status',
+          'paymentStatus', 'adminNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'requestedByUid', 128) &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 160 && data.senderEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.recipientName is string && data.recipientName.size() >= 1 && data.recipientName.size() <= 120 &&
+        data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 160 && data.recipientEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.amountCents is number && data.amountCents >= 500 && data.amountCents <= 100000 &&
+        data.balanceCents is number && data.balanceCents >= 0 && data.balanceCents <= data.amountCents &&
+        isOptionalString(data, 'message', 500) &&
+        isOptionalString(data, 'code', 40) &&
+        data.status in ['requested', 'active', 'redeemed', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_cash', 'paid_other'] &&
+        isOptionalString(data, 'adminNotes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------
@@ -363,6 +492,130 @@ service cloud.firestore {
           'title', 'url', 'category', 'altText', 'isVideo', 'featured', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    // Orders & Pop-Up Preorders (public or signed-in submit, private read for owner or admin)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().status == 'pending' &&
+        incoming().paymentStatus == 'unpaid' &&
+        !('adminNotes' in incoming()) &&
+        !('pointsAwarded' in incoming()) &&
+        (!('userId' in incoming()) || incoming().userId == null || (isSignedIn() && incoming().userId == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'paymentStatus', 'adminNotes', 'pointsAwarded', 'updatedAt'
+            ])
+          ) ||
+          (existing().userId == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Weekly / Biweekly Meal Prep Plans (public catalog, admin managed)
+    match /mealPrepPlans/{planId} {
+      allow get: if isValidId(planId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(planId) &&
+        isValidMealPrepPlan(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(planId) &&
+        isValidMealPrepPlan(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'mealsPerWeek', 'priceCents', 'priceLabel',
+          'cadence', 'highlights', 'status', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(planId);
+    }
+
+    // Meal Prep Subscription Requests (private per customer or admin)
+    match /mealPrepSubscriptions/{subId} {
+      allow get: if isSignedIn() && isValidId(subId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(subId) &&
+        isValidMealPrepSubscription(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'requested' &&
+        !('adminNotes' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(subId) &&
+        isValidMealPrepSubscription(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminNotes', 'startDate', 'updatedAt'
+            ])
+          ) ||
+          (existing().userId == request.auth.uid &&
+            incoming().status in ['paused', 'cancelled', 'requested'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'dietaryNotes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(subId);
+    }
+
+    // Loyalty & Rewards Accounts (read-only for owner, strictly admin-managed)
+    match /rewardsAccounts/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(userId) &&
+        isValidRewardsAccount(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Digital Gift Card Requests & Balances (private per requester or admin)
+    match /giftCards/{cardId} {
+      allow get: if isSignedIn() && isValidId(cardId) && (
+        isAdmin() || existing().requestedByUid == request.auth.uid
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.requestedByUid == request.auth.uid);
+      allow create: if isValidId(cardId) &&
+        isValidGiftCard(incoming()) &&
+        incoming().status == 'requested' &&
+        incoming().paymentStatus == 'unpaid' &&
+        incoming().balanceCents == incoming().amountCents &&
+        !('code' in incoming()) &&
+        !('adminNotes' in incoming()) &&
+        (!('requestedByUid' in incoming()) || incoming().requestedByUid == null || (isSignedIn() && incoming().requestedByUid == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(cardId) &&
+        isValidGiftCard(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'balanceCents', 'code', 'status', 'paymentStatus', 'adminNotes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(cardId);
     }
   }
 }

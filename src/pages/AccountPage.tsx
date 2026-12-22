@@ -1,12 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Award,
+  CalendarCheck,
   CheckCircle2,
+  Gift,
   LogOut,
   Mail,
   Shield,
+  ShoppingBag,
   Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useAppData } from '../context/AppDataContext';
+import {
+  formatCurrencyCents,
+  formatEventDate,
+  getRewardsTier,
+} from '../lib/validation';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
@@ -35,6 +45,17 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     signOut,
     saveUserProfile,
   } = useAuth();
+  const {
+    myOrders,
+    mySubscriptions,
+    myRewards,
+    myGiftCards,
+    cancelMyOrder,
+    updateMySubscription,
+  } = useAppData();
+
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Auth form state
   const [mode, setMode] = useState<AuthMode>('signin');
@@ -629,31 +650,353 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
         </div>
       </div>
 
-      {/* Future account module placeholders */}
-      <div className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8">
-        <h3 className="font-display text-2xl font-semibold text-[#1F1D1E] mb-2">
-          Coming to your account
-        </h3>
-        <p className="text-sm text-[#625A5C] mb-4">
-          Your profile structure is ready for upcoming Simply Kate&apos;s
-          features:
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-[#625A5C]">
-          {[
-            'Order History',
-            'Rewards & Points',
-            'Meal Prep Plans',
-            'Digital Gift Cards',
-          ].map((label) => (
-            <div
-              key={label}
-              className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] px-4 py-3 font-medium text-[#1F1D1E]"
-            >
-              {label}
-            </div>
-          ))}
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141]"
+        >
+          {actionError}
         </div>
-      </div>
+      )}
+
+      {/* Rewards & Loyalty Card */}
+      <section className="rounded-3xl bg-charcoal-editorial text-[#FAF5F3] p-6 sm:p-8 border border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F7C7D6]">
+              <Award className="w-4 h-4" />
+              <span>Simply Kate&apos;s Rewards</span>
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white">
+              {getRewardsTier(myRewards?.lifetimePoints ?? 0)}
+            </h2>
+            {myRewards?.lastNote && (
+              <p className="text-xs text-[#D6C9CD]">
+                Latest update: {myRewards.lastNote}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-6 sm:text-right">
+            <div>
+              <p className="font-display text-4xl font-semibold text-[#F7C7D6] tabular-nums">
+                {myRewards?.pointsBalance ?? 0}
+              </p>
+              <p className="text-[11px] text-[#D6C9CD]">Available pts</p>
+            </div>
+            <div className="pl-6 border-l border-white/15">
+              <p className="font-display text-2xl font-semibold text-white tabular-nums">
+                {myRewards?.lifetimePoints ?? 0}
+              </p>
+              <p className="text-[11px] text-[#D6C9CD]">Lifetime pts</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* My Orders & Preorders */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <ShoppingBag className="w-5 h-5 text-[#C91852]" />
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              My Orders &amp; Preorders
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('menu')}
+            className="text-xs font-semibold text-[#C91852] hover:underline"
+          >
+            Browse Menu
+          </button>
+        </div>
+
+        {myOrders.length === 0 ? (
+          <p className="text-sm text-[#625A5C]">
+            You haven&apos;t submitted any order requests yet. Add items from the
+            Weekly Menu or preorder for an upcoming pop-up event.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {myOrders.map((order) => (
+              <article
+                key={order.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 space-y-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#1F1D1E] tabular-nums">
+                      Order {order.orderNumber}
+                      <span className="mx-2 text-[#8F8588]">·</span>
+                      <span className="capitalize text-[#625A5C] font-normal">
+                        {order.orderType.replace('_', ' ')}
+                      </span>
+                    </p>
+                    {order.eventTitle && (
+                      <p className="text-xs text-[#4E632B] font-medium mt-0.5">
+                        Event: {order.eventTitle}
+                      </p>
+                    )}
+                    {order.preferredDate && (
+                      <p className="text-xs text-[#625A5C] mt-0.5">
+                        Preferred date: {formatEventDate(order.preferredDate)}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                    <span className="px-2.5 py-1 rounded-full bg-white border border-[#E8DFE0] text-[#1F1D1E] capitalize">
+                      {order.status}
+                    </span>
+                    <span
+                      className={`px-2.5 py-1 rounded-full capitalize ${
+                        order.paymentStatus.startsWith('paid_')
+                          ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                          : 'bg-[#FDF3F5] text-[#C91852]'
+                      }`}
+                    >
+                      {order.paymentStatus.replace('_', ' ')}
+                    </span>
+                  </div>
+                </div>
+
+                <ul className="text-xs text-[#5C5255] space-y-1 border-t border-[#E8DFE0] pt-3">
+                  {order.items.map((item) => (
+                    <li
+                      key={`${order.id}-${item.menuItemId}`}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span>
+                        {item.quantity}× {item.name}
+                      </span>
+                      <span className="tabular-nums font-medium">
+                        {typeof item.unitPriceCents === 'number'
+                          ? formatCurrencyCents(item.unitPriceCents * item.quantity)
+                          : item.priceLabel || 'TBD'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E8DFE0]">
+                  <p className="text-xs font-semibold text-[#1F1D1E] tabular-nums">
+                    Estimated Total: {formatCurrencyCents(order.subtotalCents)}
+                    {order.hasUnpricedItems ? ' + TBD items' : ''}
+                    {typeof order.pointsAwarded === 'number' && order.pointsAwarded > 0 && (
+                      <span className="ml-2 text-[#4E632B]">
+                        (+{order.pointsAwarded} pts earned)
+                      </span>
+                    )}
+                  </p>
+                  {order.status === 'pending' && (
+                    <button
+                      type="button"
+                      disabled={actionBusyId === order.id}
+                      onClick={async () => {
+                        setActionError(null);
+                        setActionBusyId(order.id);
+                        try {
+                          await cancelMyOrder(order.id);
+                        } catch {
+                          setActionError('Unable to cancel this order right now.');
+                        } finally {
+                          setActionBusyId(null);
+                        }
+                      }}
+                      className="min-h-[34px] px-3.5 rounded-full border border-[#EBC8D3] bg-white text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] disabled:opacity-50"
+                    >
+                      {actionBusyId === order.id ? 'Cancelling…' : 'Cancel Order'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* My Meal Prep Subscriptions */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CalendarCheck className="w-5 h-5 text-[#4E632B]" />
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              My Meal Prep Plans
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('meal-prep')}
+            className="text-xs font-semibold text-[#4E632B] hover:underline"
+          >
+            View Plans
+          </button>
+        </div>
+
+        {mySubscriptions.length === 0 ? (
+          <p className="text-sm text-[#625A5C]">
+            No active meal prep plans yet. Explore our recurring plans on the Meal
+            Prep page to request a schedule.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {mySubscriptions.map((sub) => (
+              <article
+                key={sub.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-[#1F1D1E]">
+                      {sub.planName}
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E8DFE0] text-[11px] font-semibold capitalize text-[#1F1D1E]">
+                      {sub.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#625A5C] capitalize">
+                    {sub.cadence} · {sub.mealsPerWeek} meals per cycle
+                    {sub.startDate ? ` · Start: ${formatEventDate(sub.startDate)}` : ''}
+                  </p>
+                  {sub.dietaryNotes && (
+                    <p className="text-xs text-[#5C5255]">
+                      Notes: {sub.dietaryNotes}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {(sub.status === 'active' || sub.status === 'requested') && (
+                    <button
+                      type="button"
+                      disabled={actionBusyId === sub.id}
+                      onClick={async () => {
+                        setActionError(null);
+                        setActionBusyId(sub.id);
+                        try {
+                          await updateMySubscription(sub.id, { status: 'paused' });
+                        } catch {
+                          setActionError('Unable to pause plan right now.');
+                        } finally {
+                          setActionBusyId(null);
+                        }
+                      }}
+                      className="min-h-[34px] px-3.5 rounded-full border border-[#E8DFE0] bg-white text-[11px] font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] disabled:opacity-50"
+                    >
+                      Pause
+                    </button>
+                  )}
+                  {sub.status === 'paused' && (
+                    <button
+                      type="button"
+                      disabled={actionBusyId === sub.id}
+                      onClick={async () => {
+                        setActionError(null);
+                        setActionBusyId(sub.id);
+                        try {
+                          await updateMySubscription(sub.id, { status: 'requested' });
+                        } catch {
+                          setActionError('Unable to resume plan right now.');
+                        } finally {
+                          setActionBusyId(null);
+                        }
+                      }}
+                      className="min-h-[34px] px-3.5 rounded-full bg-[#4E632B] text-white text-[11px] font-semibold hover:bg-[#3C4D20] disabled:opacity-50"
+                    >
+                      Request Resume
+                    </button>
+                  )}
+                  {sub.status !== 'cancelled' && (
+                    <button
+                      type="button"
+                      disabled={actionBusyId === sub.id}
+                      onClick={async () => {
+                        setActionError(null);
+                        setActionBusyId(sub.id);
+                        try {
+                          await updateMySubscription(sub.id, { status: 'cancelled' });
+                        } catch {
+                          setActionError('Unable to cancel plan right now.');
+                        } finally {
+                          setActionBusyId(null);
+                        }
+                      }}
+                      className="min-h-[34px] px-3.5 rounded-full border border-[#EBC8D3] bg-white text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* My Gift Card Requests */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Gift className="w-5 h-5 text-[#C91852]" />
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              My Gift Cards
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('gift-cards')}
+            className="text-xs font-semibold text-[#C91852] hover:underline"
+          >
+            Request Gift Card
+          </button>
+        </div>
+
+        {myGiftCards.length === 0 ? (
+          <p className="text-sm text-[#625A5C]">
+            No gift card requests yet. Send a Simply Kate&apos;s digital gift card
+            anytime.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {myGiftCards.map((gc) => (
+              <article
+                key={gc.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-display text-2xl font-semibold text-[#1F1D1E] tabular-nums">
+                    {formatCurrencyCents(gc.amountCents)}
+                  </p>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold capitalize ${
+                      gc.status === 'active'
+                        ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                        : 'bg-white border border-[#E8DFE0] text-[#5C5255]'
+                    }`}
+                  >
+                    {gc.status}
+                  </span>
+                </div>
+                <p className="text-xs text-[#625A5C]">
+                  For: <strong className="text-[#1F1D1E]">{gc.recipientName}</strong> (
+                  {gc.recipientEmail})
+                </p>
+                {gc.code ? (
+                  <p className="text-xs font-mono font-semibold text-[#C91852] bg-[#FDF3F5] border border-[#EBC8D3] rounded-lg px-3 py-1.5 inline-block">
+                    {gc.code}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-[#8F8588]">
+                    Code will appear once Kate confirms payment &amp; activates.
+                  </p>
+                )}
+                <p className="text-[11px] text-[#5C5255] tabular-nums">
+                  Remaining balance: {formatCurrencyCents(gc.balanceCents)}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
+import { CartProvider } from './context/CartContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
+import { CartDrawer } from './components/CartDrawer';
 import { HomePage } from './pages/HomePage';
 import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
 import { MealPrepPage } from './pages/MealPrepPage';
 import { EventsPage } from './pages/EventsPage';
 import { CateringPage } from './pages/CateringPage';
+import { GiftCardsPage } from './pages/GiftCardsPage';
 import { AboutPage } from './pages/AboutPage';
 import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
@@ -37,6 +40,10 @@ function parseRouteFromHash(): RoutePath {
       return 'events';
     case 'catering':
       return 'catering';
+    case 'gift-cards':
+    case 'giftcards':
+    case 'gifts':
+      return 'gift-cards';
     case 'about':
       return 'about';
     case 'account':
@@ -102,6 +109,8 @@ function RouterShell() {
         return <EventsPage />;
       case 'catering':
         return <CateringPage />;
+      case 'gift-cards':
+        return <GiftCardsPage navigate={navigate} />;
       case 'about':
         return <AboutPage />;
       case 'account':
@@ -128,6 +137,7 @@ function RouterShell() {
       <Layout currentRoute={route} navigate={navigate}>
         {renderPage()}
       </Layout>
+      <CartDrawer navigate={navigate} />
       <ServiceWorkerUpdater />
     </>
   );
@@ -138,7 +148,9 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <AppDataProvider>
-          <RouterShell />
+          <CartProvider>
+            <RouterShell />
+          </CartProvider>
         </AppDataProvider>
       </AuthProvider>
     </ErrorBoundary>

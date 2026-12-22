@@ -7,12 +7,14 @@ import {
   Instagram,
   Menu as MenuIcon,
   Shield,
+  ShoppingBag,
   User,
   UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
+import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, FUTURE_ROADMAP_MODULES } from '../lib/constants';
 import type { RoutePath } from '../types';
 import {
@@ -35,6 +37,7 @@ const PRIMARY_NAV: Array<{ label: string; route: RoutePath }> = [
   { label: 'Meal Prep', route: 'meal-prep' },
   { label: 'Events', route: 'events' },
   { label: 'Catering', route: 'catering' },
+  { label: 'Gift Cards', route: 'gift-cards' },
   { label: 'About', route: 'about' },
 ];
 
@@ -57,6 +60,7 @@ export const Layout: React.FC<LayoutProps> = ({
 }) => {
   const { user, isAdmin } = useAuth();
   const { siteConfig } = useAppData();
+  const { itemCount, openCart } = useCart();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [igBannerDismissed, setIgBannerDismissed] = useState(false);
 
@@ -121,7 +125,7 @@ export const Layout: React.FC<LayoutProps> = ({
           {/* Zone 2: Clean single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center justify-center gap-5 xl:gap-7 text-[13px] xl:text-sm font-medium text-[#5C5255] min-w-0"
+            className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 text-[13px] font-medium text-[#5C5255] min-w-0"
           >
             {PRIMARY_NAV.map((item) => {
               const active = currentRoute === item.route;
@@ -173,6 +177,20 @@ export const Layout: React.FC<LayoutProps> = ({
             >
               <User className="w-3.5 h-3.5 shrink-0" />
               <span>{user ? 'Account' : 'Sign In'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openCart}
+              className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[#1B1718] hover:bg-[#FDF3F5] transition-colors shrink-0"
+              aria-label={`Open order bag${itemCount > 0 ? ` (${itemCount} items)` : ''}`}
+            >
+              <ShoppingBag className="w-5 h-5" />
+              {itemCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C91852] text-white text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
+                  {itemCount > 99 ? '99+' : itemCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -272,13 +290,21 @@ export const Layout: React.FC<LayoutProps> = ({
               {/* Future ecosystem roadmap clearly tucked in drawer */}
               <div className="mt-8 pt-6 border-t border-[#E8DFE0]">
                 <p className="text-xs font-semibold text-[#1F1D1E] mb-3">
-                  Coming in future phases
+                  Platform Modules
                 </p>
                 <ul className="space-y-2 text-xs text-[#625A5C]">
                   {FUTURE_ROADMAP_MODULES.slice(0, 6).map((mod) => (
                     <li key={mod.name} className="flex items-center justify-between gap-2">
                       <span className="truncate">{mod.name}</span>
-                      <span className="shrink-0 text-[#8F8588]">{mod.phase}</span>
+                      <span
+                        className={`shrink-0 ${
+                          mod.phase.toLowerCase().includes('active')
+                            ? 'text-[#4E632B] font-semibold'
+                            : 'text-[#8F8588]'
+                        }`}
+                      >
+                        {mod.phase}
+                      </span>
                     </li>
                   ))}
                 </ul>

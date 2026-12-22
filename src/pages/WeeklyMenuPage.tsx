@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Check, Search, ShoppingBag, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
+import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, MENU_CATEGORIES } from '../lib/constants';
 import { formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
@@ -8,9 +9,19 @@ import type { MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
   const { siteConfig, menuItems, loadingPublic } = useAppData();
+  const { addItem, openCart, itemCount } = useCart();
   const [selectedCategory, setSelectedCategory] = useState<'All' | MenuCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
+  const [addedItemId, setAddedItemId] = useState<string | null>(null);
+
+  const handleAddToBag = (item: MenuItem) => {
+    addItem(item, 1);
+    setAddedItemId(item.id);
+    window.setTimeout(() => {
+      setAddedItemId((prev) => (prev === item.id ? null : prev));
+    }, 1600);
+  };
 
   const publishedItems = useMemo(
     () => menuItems.filter((item) => item.status === 'published'),
@@ -50,9 +61,21 @@ export const WeeklyMenuPage: React.FC = () => {
               </h1>
               <p className="mt-4 text-base text-[#5C5255] leading-relaxed max-w-xl">
                 Browse our current published offerings, ingredients, and
-                verified nutritional details. Online ordering will open in a
-                future phase.
+                verified nutritional details.
+                {siteConfig.orderingEnabled
+                  ? ' Add items to your bag to submit a pickup or pop-up order request.'
+                  : ' Online order requests are currently paused — check back for our next drop.'}
               </p>
+              {siteConfig.orderingEnabled && itemCount > 0 && (
+                <button
+                  type="button"
+                  onClick={openCart}
+                  className="mt-5 min-h-[42px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center gap-2"
+                >
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>View Order Bag ({itemCount})</span>
+                </button>
+              )}
             </div>
             <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
               <div className="rounded-2xl overflow-hidden border border-white/80 photo-frame aspect-[4/3] bg-[#FDF3F5]">
@@ -136,69 +159,106 @@ export const WeeklyMenuPage: React.FC = () => {
         </div>
       ) : filteredItems.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 mb-16">
-          {filteredItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveItem(item)}
-              className="group text-left bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden flex flex-col card-lift"
-            >
-              <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
-                <SmartImage
-                  src={item.imageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
-                  alt={item.name}
-                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                  fallbackLabel={item.name}
-                />
-              </div>
-              <div className="p-6 flex-1 flex flex-col justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1.5">
-                    <span>{item.category}</span>
-                    {item.availability === 'sold_out' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[#C91852] font-semibold">
-                          Sold Out
-                        </span>
-                      </>
-                    )}
-                    {item.availability === 'seasonal' && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[#4E632B] font-medium">
-                          Seasonal
-                        </span>
-                      </>
-                    )}
-                    {item.isDevelopmentSample && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="text-[#8F8588] font-medium">
-                          Sample Test Item
-                        </span>
-                      </>
-                    )}
+          {filteredItems.map((item) => {
+            const canOrder =
+              siteConfig.orderingEnabled && item.availability !== 'sold_out';
+            const justAdded = addedItemId === item.id;
+            return (
+              <article
+                key={item.id}
+                className="group bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden flex flex-col card-lift"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveItem(item)}
+                  className="text-left flex-1 flex flex-col"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
+                    <SmartImage
+                      src={item.imageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
+                      alt={item.name}
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                      fallbackLabel={item.name}
+                    />
                   </div>
-                  <h2 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-                    {item.name}
-                  </h2>
-                  <p className="mt-2 text-sm text-[#625A5C] line-clamp-2 leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
+                  <div className="p-6 pb-4 flex-1 flex flex-col">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1.5">
+                      <span>{item.category}</span>
+                      {item.availability === 'sold_out' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#C91852] font-semibold">
+                            Sold Out
+                          </span>
+                        </>
+                      )}
+                      {item.availability === 'seasonal' && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#4E632B] font-medium">
+                            Seasonal
+                          </span>
+                        </>
+                      )}
+                      {item.isDevelopmentSample && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#8F8588] font-medium">
+                            Sample Test Item
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h2 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+                      {item.name}
+                    </h2>
+                    <p className="mt-2 text-sm text-[#625A5C] line-clamp-2 leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                </button>
 
-                <div className="mt-5 pt-4 border-t border-[#E8DFE0] flex items-center justify-between">
+                <div className="px-6 pb-6 pt-4 border-t border-[#E8DFE0] flex items-center justify-between gap-3">
                   <span className="text-sm font-semibold text-[#1F1D1E] tabular-nums">
                     {formatPrice(item.priceCents, item.priceLabel)}
                   </span>
-                  <span className="text-xs font-medium text-[#C91852]">
-                    View details
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {canOrder ? (
+                      <button
+                        type="button"
+                        onClick={() => handleAddToBag(item)}
+                        className={`min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors inline-flex items-center gap-1.5 whitespace-nowrap ${
+                          justAdded
+                            ? 'bg-[#4E632B] text-white'
+                            : 'bg-[#C91852] text-white hover:bg-[#A51141]'
+                        }`}
+                      >
+                        {justAdded ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Added</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShoppingBag className="w-3.5 h-3.5" />
+                            <span>Add to Bag</span>
+                          </>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveItem(item)}
+                        className="text-xs font-medium text-[#C91852] hover:underline"
+                      >
+                        View details
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </button>
-          ))}
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-3xl bg-white border border-[#E8DFE0] p-8 sm:p-10 mb-14 text-center">
@@ -418,13 +478,29 @@ export const WeeklyMenuPage: React.FC = () => {
                   </div>
                 )}
 
-              <button
-                type="button"
-                onClick={() => setActiveItem(null)}
-                className="w-full min-h-[44px] rounded-full bg-[#1F1D1E] text-white text-sm font-medium hover:bg-[#3A3537] transition-colors"
-              >
-                Close
-              </button>
+              <div className="flex flex-col sm:flex-row gap-3">
+                {siteConfig.orderingEnabled && activeItem.availability !== 'sold_out' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleAddToBag(activeItem);
+                      setActiveItem(null);
+                      openCart();
+                    }}
+                    className="flex-1 min-h-[46px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2"
+                  >
+                    <ShoppingBag className="w-4 h-4" />
+                    <span>Add to Bag</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveItem(null)}
+                  className="flex-1 min-h-[46px] rounded-full bg-[#1F1D1E] text-white text-sm font-medium hover:bg-[#3A3537] transition-colors"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

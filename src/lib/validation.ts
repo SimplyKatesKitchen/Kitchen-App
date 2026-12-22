@@ -149,3 +149,82 @@ export function validateCateringInput(input: {
   }
   return null;
 }
+
+export function formatCurrencyCents(cents: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format((cents || 0) / 100);
+}
+
+export function generateOrderNumber(): string {
+  const short = Date.now().toString(36).toUpperCase().slice(-5);
+  const rand = Math.random().toString(36).toUpperCase().slice(2, 5);
+  return `SK-${short}${rand}`;
+}
+
+export function generateGiftCardCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let part1 = '';
+  let part2 = '';
+  for (let i = 0; i < 4; i++) {
+    part1 += chars[Math.floor(Math.random() * chars.length)];
+    part2 += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `SK-${part1}-${part2}`;
+}
+
+export function validateOrderInput(input: {
+  customerName: string;
+  email: string;
+  phone: string;
+  orderType: string;
+  eventId?: string;
+  preferredDate?: string;
+  notes?: string;
+  itemCount: number;
+}): string | null {
+  if (input.itemCount < 1) return 'Add at least one item to your bag first.';
+  if (input.itemCount > 30) return 'Maximum 30 unique items per order request.';
+  if (!input.customerName.trim()) return 'Please enter your name.';
+  if (!EMAIL_REGEX.test(input.email.trim())) return 'Please enter a valid email address.';
+  if (input.phone.trim().length < 7) return 'Please enter a valid contact phone number.';
+  if (input.orderType === 'popup_preorder' && !input.eventId) {
+    return 'Please select a pop-up event for your preorder.';
+  }
+  if (input.preferredDate && input.preferredDate.trim() !== '' && !DATE_REGEX.test(input.preferredDate)) {
+    return 'Please choose a valid pickup date.';
+  }
+  if ((input.notes ?? '').length > 1000) {
+    return 'Order notes must be 1,000 characters or fewer.';
+  }
+  return null;
+}
+
+export function validateGiftCardInput(input: {
+  senderName: string;
+  senderEmail: string;
+  recipientName: string;
+  recipientEmail: string;
+  amountCents: number;
+  message?: string;
+}): string | null {
+  if (!input.senderName.trim()) return 'Please enter your name.';
+  if (!EMAIL_REGEX.test(input.senderEmail.trim())) return 'Please enter a valid sender email.';
+  if (!input.recipientName.trim()) return "Please enter the recipient's name.";
+  if (!EMAIL_REGEX.test(input.recipientEmail.trim())) return "Please enter a valid recipient email.";
+  if (!Number.isFinite(input.amountCents) || input.amountCents < 500 || input.amountCents > 100000) {
+    return 'Gift card amount must be between $5 and $1,000.';
+  }
+  if ((input.message ?? '').length > 500) {
+    return 'Gift message must be 500 characters or fewer.';
+  }
+  return null;
+}
+
+export function getRewardsTier(lifetimePoints: number): string {
+  if (lifetimePoints >= 1000) return 'Gold Kitchen VIP';
+  if (lifetimePoints >= 500) return 'Rose Regular';
+  if (lifetimePoints >= 150) return 'Fresh Friend';
+  return 'Member';
+}
