@@ -341,6 +341,17 @@ export const ServiceWorkerUpdater: React.FC = () => {
   );
 
   useEffect(() => {
+    if (import.meta.env.DEV) {
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((reg) => {
+            reg.unregister().catch(() => {});
+          });
+        }).catch(() => {});
+      }
+      return;
+    }
+
     let cancelled = false;
     let intervalId: number | undefined;
     let activeReg: ServiceWorkerRegistration | undefined;

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowUpRight,
   Calendar,
   ChefHat,
   Home,
@@ -57,6 +58,11 @@ export const Layout: React.FC<LayoutProps> = ({
   const { user, isAdmin } = useAuth();
   const { siteConfig } = useAppData();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [igBannerDismissed, setIgBannerDismissed] = useState(false);
+
+  const instagramUrl =
+    siteConfig.instagramUrl || 'https://www.instagram.com/simplykates_/';
+  const instagramHandle = siteConfig.instagramHandle || '@simplykates_';
 
   const handleNav = (route: RoutePath) => {
     setDrawerOpen(false);
@@ -65,6 +71,34 @@ export const Layout: React.FC<LayoutProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-brand-canvas text-[#1B1718]">
+      {/* Working Instagram Announcement Banner (scrolls naturally to preserve mobile viewport space) */}
+      {!igBannerDismissed && (
+        <div className="bg-[#1B1718] text-[#FAF5F3] border-b border-white/10">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-[38px] py-1.5 flex items-center justify-between gap-3">
+            <a
+              href={instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 flex items-center justify-center gap-2 text-xs sm:text-[13px] font-medium text-[#FAF5F3] hover:text-[#F7C7D6] transition-colors min-w-0"
+            >
+              <Instagram className="w-3.5 h-3.5 text-[#F28BAA] shrink-0" />
+              <span className="truncate">
+                Follow <strong className="font-semibold text-[#F7C7D6]">{instagramHandle}</strong> on Instagram for weekly menu drops &amp; pop-ups
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#F7C7D6] shrink-0" />
+            </a>
+            <button
+              type="button"
+              onClick={() => setIgBannerDismissed(true)}
+              className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-full text-[#C6B7BC] hover:text-white hover:bg-white/10 transition-colors shrink-0"
+              aria-label="Dismiss Instagram banner"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top Navigation Bar (52px on mobile, 70px on desktop) */}
       <header className="sticky top-0 z-40 h-[52px] md:h-[70px] bg-[#FCF7F6]/88 backdrop-blur-md border-b border-[#E8D5DA]/90 pt-safe">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">

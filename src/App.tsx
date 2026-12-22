@@ -12,7 +12,10 @@ import { AboutPage } from './pages/AboutPage';
 import { AccountPage } from './pages/AccountPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { SplashScreen } from './components/SplashScreen';
 import type { RoutePath } from './types';
+
+const SPLASH_SESSION_KEY = 'sk_splash_entered_v1';
 
 function parseRouteFromHash(): RoutePath {
   if (typeof window === 'undefined') return 'home';
@@ -49,6 +52,23 @@ function parseRouteFromHash(): RoutePath {
 
 function RouterShell() {
   const [route, setRoute] = useState<RoutePath>(() => parseRouteFromHash());
+  const [hasEntered, setHasEntered] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(SPLASH_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleEnterSite = useCallback(() => {
+    try {
+      sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
+    } catch {
+      // ignore storage errors
+    }
+    setHasEntered(true);
+    window.scrollTo({ top: 0 });
+  }, []);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -92,6 +112,10 @@ function RouterShell() {
         return <NotFoundPage navigate={navigate} />;
     }
   };
+
+  if (!hasEntered) {
+    return <SplashScreen onEnter={handleEnterSite} />;
+  }
 
   return (
     <Layout currentRoute={route} navigate={navigate}>
