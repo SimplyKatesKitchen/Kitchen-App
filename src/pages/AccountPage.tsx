@@ -844,9 +844,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                         Event: {order.eventTitle}
                       </p>
                     )}
-                    {order.preferredDate && (
+                    {(order.preferredDate || order.pickupWindow) && (
                       <p className="text-xs text-[#625A5C] mt-0.5">
-                        Preferred date: {formatEventDate(order.preferredDate)}
+                        {order.preferredDate
+                          ? `Preferred date: ${formatEventDate(order.preferredDate)}`
+                          : ''}
+                        {order.preferredDate && order.pickupWindow ? ' · ' : ''}
+                        {order.pickupWindow ? `Window: ${order.pickupWindow}` : ''}
                       </p>
                     )}
                   </div>

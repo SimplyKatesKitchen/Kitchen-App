@@ -1,8 +1,15 @@
-import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { FUTURE_ROADMAP_MODULES } from '../../lib/constants';
 import { formatCurrencyCents } from '../../lib/validation';
+import type { AdminCollectionKey } from '../../types';
 
 export type AdminTabKey =
   | 'overview'
@@ -39,7 +46,38 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     announcements,
     promoCodes,
     reviews,
+    adminHealth,
+    legacyAdminNotesCount,
+    migrateLegacyAdminNotes,
   } = useAppData();
+
+  const [migratingNotes, setMigratingNotes] = useState(false);
+  const [migrationMessage, setMigrationMessage] = useState<string | null>(null);
+  const [migrationError, setMigrationError] = useState<string | null>(null);
+
+  const handleMigrateLegacyNotes = async () => {
+    setMigratingNotes(true);
+    setMigrationMessage(null);
+    setMigrationError(null);
+    try {
+      const result = await migrateLegacyAdminNotes();
+      setMigrationMessage(
+        `Migrated ${result.migrated} note(s) into the private admin-only vault and cleaned ${result.cleaned} customer-readable document(s).`
+      );
+    } catch {
+      setMigrationError(
+        'Could not finish migrating legacy staff notes. Please try again.'
+      );
+    } finally {
+      setMigratingNotes(false);
+    }
+  };
+
+  const healthEntries = Object.entries(adminHealth) as Array<
+    [AdminCollectionKey, (typeof adminHealth)[AdminCollectionKey]]
+  >;
+  const erroredCollections = healthEntries.filter(([, h]) => Boolean(h.error));
+  const truncatedCollections = healthEntries.filter(([, h]) => h.truncated);
 
   const publishedMenuCount = menuItems.filter(
     (m) => m.status === 'published'
@@ -76,16 +114,22 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const activeSubCount = subscriptions.filter(
     (s) => s.status === 'active' || s.status === 'requested'
   ).length;
-  const pendingGiftCardCount = giftCards.filter(
-    (g) => g.status === 'requested'
-  ).length;
-  const paidRevenueCents =
-    orders
-      .filter((o) => o.paymentStatus.startsWith('paid_'))
-      .reduce((sum, o) => sum + (o.subtotalCents || 0), 0) +
-    giftCards
-      .filter((g) => g.paymentStatus.startsWith('paid_'))
-      .reduce((sum, g) => sum + (g.amountCents || 0), 0);
+
+  const paidOrderRevenueCents = orders
+    .filter((o) => o.status !== 'cancelled' && o.paymentStatus.startsWith('paid_'))
+    .reduce((sum, o) => sum + (o.subtotalCents || 0), 0);
+  const paidGiftCardSalesCents = giftCards
+    .filter((g) => g.paymentStatus.startsWith('paid_'))
+    .reduce((sum, g) => sum + (g.amountCents || 0), 0);
+  const paidCateringCents = inquiries.reduce((sum, inq) => {
+    if (inq.paymentStatus === 'deposit_paid') {
+      return sum + (inq.depositAmountCents || 0);
+    }
+    if (inq.paymentStatus && inq.paymentStatus.startsWith('paid_')) {
+      return sum + (inq.quotedAmountCents || 0);
+    }
+    return sum;
+  }, 0);
 
   const stats: Array<{
     label: string;
@@ -96,7 +140,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     {
       label: 'Open Orders & Preorders',
       value: openOrderCount,
-      detail: `${orders.length} total order requests`,
+      detail: `${orders.length} loaded order requests`,
       tab: 'orders',
     },
     {
@@ -124,9 +168,9 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       tab: 'plans',
     },
     {
-      label: 'Confirmed Paid Revenue',
-      value: formatCurrencyCents(paidRevenueCents),
-      detail: `${pendingGiftCardCount} pending gift cards`,
+      label: 'Paid Order Revenue',
+      value: formatCurrencyCents(paidOrderRevenueCents),
+      detail: `Gift cards: ${formatCurrencyCents(paidGiftCardSalesCents)} · Catering: ${formatCurrencyCents(paidCateringCents)}`,
       tab: 'insights',
     },
     {
@@ -162,9 +206,102 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
           Business Overview
         </h2>
         <p className="mt-1 text-sm text-[#625A5C]">
-          Live counts and confirmed revenue directly from Firestore.
+          Live counts, separated revenue streams, and privacy health directly
+          from Firestore.
         </p>
       </div>
+
+      {/* Privacy & Data Health Alerts */}
+      {(legacyAdminNotesCount > 0 ||
+        erroredCollections.length > 0 ||
+        truncatedCollections.length > 0 ||
+        migrationMessage ||
+        migrationError) && (
+        <div className="space-y-3">
+          {migrationMessage && (
+            <div className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-xs text-[#3C4D20] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{migrationMessage}</span>
+            </div>
+          )}
+          {migrationError && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141]"
+            >
+              {migrationError}
+            </div>
+          )}
+
+          {legacyAdminNotesCount > 0 && (
+            <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-[#1F1D1E]">
+                <Lock className="w-4 h-4 text-[#C91852] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-[#A51141]">
+                    {legacyAdminNotesCount} legacy staff note(s) still reside on
+                    customer-readable records
+                  </p>
+                  <p className="text-[#625A5C] mt-0.5">
+                    Move them into the admin-only <code>staffNotes</code> vault
+                    and remove the legacy field from customer documents.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={migratingNotes}
+                onClick={handleMigrateLegacyNotes}
+                className="min-h-[38px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] disabled:opacity-50 shrink-0"
+              >
+                {migratingNotes
+                  ? 'Migrating…'
+                  : 'Migrate & Clean Legacy Notes'}
+              </button>
+            </div>
+          )}
+
+          {erroredCollections.length > 0 && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-4 text-xs text-[#A51141] space-y-1"
+            >
+              <p className="font-semibold flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Some Firestore admin queries returned errors:</span>
+              </p>
+              {erroredCollections.map(([key, h]) => (
+                <p key={key} className="pl-5">
+                  <strong>{key}:</strong> {h.error}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {truncatedCollections.length > 0 && (
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] px-4 py-3 text-xs text-[#5C5255] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#4E632B] shrink-0" />
+                <span>
+                  Page cap reached for:{' '}
+                  <strong className="text-[#1F1D1E]">
+                    {truncatedCollections.map(([k]) => k).join(', ')}
+                  </strong>
+                  . Open Business Insights to load additional pages before
+                  exporting CSV.
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => onSelectTab('insights')}
+                className="text-xs font-semibold text-[#C91852] hover:underline shrink-0"
+              >
+                Review Coverage →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {stats.map((stat) => (
@@ -180,9 +317,9 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                 {stat.value}
               </p>
             </div>
-            <p className="mt-3 text-xs text-[#8F8588] flex items-center justify-between">
+            <p className="mt-3 text-xs text-[#8F8588] flex items-center justify-between gap-2">
               <span>{stat.detail}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
+              <ArrowRight className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
             </p>
           </button>
         ))}

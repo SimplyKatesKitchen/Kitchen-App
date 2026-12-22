@@ -230,6 +230,24 @@ export const AdminBusinessTab: React.FC = () => {
         </div>
 
         <div>
+          <label className="block text-xs font-semibold mb-1">
+            Pickup Time Windows (Optional)
+          </label>
+          <textarea
+            rows={2}
+            maxLength={500}
+            value={form.pickupWindows || ''}
+            onChange={(e) => setForm({ ...form, pickupWindows: e.target.value })}
+            placeholder="One slot per line or comma-separated (e.g. Sunday 4:00–6:00 PM, Monday 11:00 AM–1:00 PM)…"
+            className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3 text-sm"
+          />
+          <p className="mt-1 text-[11px] text-[#625A5C]">
+            When filled in, customers can choose a preferred pickup window in
+            their order bag. Leave blank to hide the selector.
+          </p>
+        </div>
+
+        <div>
           <label className="block text-xs font-semibold mb-1">About Story</label>
           <textarea
             rows={3}

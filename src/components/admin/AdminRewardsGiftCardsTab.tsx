@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { Award, CheckCircle2, Gift, Sparkles, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Award,
+  CheckCircle2,
+  Gift,
+  Lock,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import {
   formatCurrencyCents,
@@ -22,6 +30,11 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
     customers,
     rewardsAccounts,
     giftCards,
+    adminHealth,
+    loadingMoreGiftCards,
+    loadMoreGiftCards,
+    getStaffNote,
+    saveStaffNote,
     adjustRewardsPoints,
     updateGiftCardAdmin,
     deleteGiftCard,
@@ -31,10 +44,12 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
   const [deltaPoints, setDeltaPoints] = useState('25');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [codeDraft, setCodeDraft] = useState<Record<string, string>>({});
   const [balanceDraft, setBalanceDraft] = useState<Record<string, string>>({});
+  const [gcNotesDraft, setGcNotesDraft] = useState<Record<string, string>>({});
 
   const handleAdjustPoints = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,7 +104,6 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
         paymentStatus: nextPayment,
         balanceCents: nextBalanceCents,
         code: (explicitCode ?? codeDraft[gc.id] ?? gc.code ?? '').trim() || undefined,
-        adminNotes: gc.adminNotes ?? undefined,
       });
       setMessage(`Updated gift card for ${gc.recipientName}.`);
     } catch {
@@ -164,13 +178,13 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
           </div>
           <div className="md:col-span-4">
             <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
-              Note
+              Customer-Visible Reason (shown on Rewards card)
             </label>
             <input
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g., Pop-up loyalty bonus"
+              placeholder="e.g., Pop-up loyalty bonus (visible to customer)"
               className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
             />
           </div>
@@ -222,13 +236,30 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
           </h3>
         </div>
 
+        {adminHealth.giftCards.error && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141] flex items-center gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>Gift cards query issue: {adminHealth.giftCards.error}</span>
+          </div>
+        )}
+
         {giftCards.length === 0 ? (
           <div className="bg-white border border-[#E8DFE0] rounded-3xl p-8 text-center text-sm text-[#625A5C]">
             No digital gift card requests submitted yet.
           </div>
         ) : (
           <div className="space-y-3">
-            {giftCards.map((gc) => (
+            {giftCards.map((gc) => {
+              const currentStaffNote =
+                gcNotesDraft[gc.id] ??
+                getStaffNote('giftCards', gc.id, gc.adminNotes);
+              const hasLegacyNote =
+                typeof gc.adminNotes === 'string' &&
+                gc.adminNotes.trim().length > 0;
+              return (
               <article
                 key={gc.id}
                 className="bg-white border border-[#E8DFE0] rounded-2xl p-5 space-y-3"
@@ -363,8 +394,73 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
                     </button>
                   </div>
                 </div>
+
+                <div className="pt-2 border-t border-[#E8DFE0]">
+                  <label className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#625A5C] mb-1">
+                    <Lock className="w-3 h-3 text-[#4E632B]" />
+                    <span>Private Staff Note (Admin Only)</span>
+                    {hasLegacyNote && (
+                      <span className="text-[10px] font-semibold text-[#A51141] bg-[#FDF3F5] px-2 py-0.5 rounded-full">
+                        Legacy — save to move to private vault
+                      </span>
+                    )}
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={currentStaffNote}
+                      onChange={(e) =>
+                        setGcNotesDraft((prev) => ({
+                          ...prev,
+                          [gc.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Venmo/Stripe verification, redemption history…"
+                      className="flex-1 min-h-[36px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingNoteId === gc.id}
+                      onClick={async () => {
+                        setSavingNoteId(gc.id);
+                        setError(null);
+                        setMessage(null);
+                        try {
+                          await saveStaffNote('giftCards', gc.id, currentStaffNote);
+                          setMessage(
+                            `Saved private staff note for ${gc.recipientName}'s gift card.`
+                          );
+                        } catch {
+                          setError('Unable to save staff note right now.');
+                        } finally {
+                          setSavingNoteId(null);
+                        }
+                      }}
+                      className="min-h-[36px] px-4 rounded-xl bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+                    >
+                      Save Note
+                    </button>
+                  </div>
+                </div>
               </article>
-            ))}
+              );
+            })}
+
+            {adminHealth.giftCards.truncated && (
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] px-5 py-4">
+                <p className="text-xs text-[#625A5C]">
+                  Showing the most recent <strong className="text-[#1F1D1E]">{giftCards.length}</strong> gift cards.
+                </p>
+                <button
+                  type="button"
+                  disabled={loadingMoreGiftCards}
+                  onClick={() => loadMoreGiftCards()}
+                  className="min-h-[38px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+                >
+                  {loadingMoreGiftCards ? 'Loading…' : 'Load More Gift Cards'}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </section>

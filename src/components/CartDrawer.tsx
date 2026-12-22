@@ -48,6 +48,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [preferredDate, setPreferredDate] = useState('');
+  const [pickupWindow, setPickupWindow] = useState('');
   const [notes, setNotes] = useState('');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     hasUnpriced: boolean;
     promoCode?: string;
     discountCents?: number;
+    pickupWindow?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -75,6 +77,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const preorderEvents = events.filter(
     (e) => e.status === 'published' && e.preorderEnabled
   );
+
+  const pickupWindowOptions = (siteConfig.pickupWindows || '')
+    .split(/[\n,]+/)
+    .map((slot) => slot.trim())
+    .filter(Boolean)
+    .slice(0, 12);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const activePromo = appliedPromoCode
@@ -159,6 +167,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         email,
         phone,
         preferredDate,
+        pickupWindow:
+          orderType !== 'popup_preorder' ? pickupWindow : '',
         notes,
         items,
         subtotalCents: netTotalCents,
@@ -172,11 +182,16 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         hasUnpriced: hasUnpricedItems,
         promoCode: activePromo?.code,
         discountCents: discountCents > 0 ? discountCents : undefined,
+        pickupWindow:
+          orderType !== 'popup_preorder' && pickupWindow
+            ? pickupWindow
+            : undefined,
       });
       clearCart();
       setAppliedPromoCode(null);
       setPromoInput('');
       setPromoError(null);
+      setPickupWindow('');
       setNotes('');
     } catch {
       setError('Unable to submit your order right now. Please try again.');
@@ -242,6 +257,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   {formatCurrencyCents(confirmation.discountCents)})
                 </p>
               ) : null}
+              {confirmation.pickupWindow && (
+                <p className="text-xs text-[#5C5255]">
+                  Selected pickup window:{' '}
+                  <strong className="text-[#1B1718]">
+                    {confirmation.pickupWindow}
+                  </strong>
+                </p>
+              )}
               {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   {siteConfig.stripePaymentLinkUrl && (
@@ -617,6 +640,30 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-sm tabular-nums"
                     />
                   </div>
+                  {orderType !== 'popup_preorder' &&
+                    pickupWindowOptions.length > 0 && (
+                      <div>
+                        <label
+                          htmlFor="cart-pickup-window"
+                          className="block text-xs font-semibold text-[#1B1718] mb-1"
+                        >
+                          Preferred Pickup Window (Optional)
+                        </label>
+                        <select
+                          id="cart-pickup-window"
+                          value={pickupWindow}
+                          onChange={(e) => setPickupWindow(e.target.value)}
+                          className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-xs text-[#1B1718]"
+                        >
+                          <option value="">Any available pickup window</option>
+                          {pickupWindowOptions.map((slot) => (
+                            <option key={slot} value={slot}>
+                              {slot}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   <div>
                     <label
                       htmlFor="cart-notes"

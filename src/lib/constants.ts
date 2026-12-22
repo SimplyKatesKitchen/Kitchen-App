@@ -1,4 +1,4 @@
-import type { EventType, MediaCategory, MenuCategory, SiteConfig } from '../types';
+import type { DietaryTag, EventType, MediaCategory, MenuCategory, SiteConfig } from '../types';
 
 export const AUTHORIZED_ADMIN_EMAILS = [
   'simplykatesllc@gmail.com',
@@ -243,6 +243,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   contactPhone: '',
   serviceArea: '',
   operatingHours: '',
+  pickupWindows: '',
   aboutStory:
     "Simply Kate's LLC was created around a simple philosophy: balanced food that genuinely tastes good. From fresh fruit cups and protein snacks to prepared meals and thoughtfully styled catering spreads, every offering is made with care.",
   mealPrepIntro:
@@ -286,6 +287,16 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   other: 'Community Event',
 };
 
+export const DIETARY_TAGS: DietaryTag[] = [
+  'High-Protein',
+  'Gluten-Free',
+  'Dairy-Free',
+  'Vegetarian',
+  'Vegan',
+  'Nut-Free',
+  'Low-Carb',
+];
+
 export const FUTURE_ROADMAP_MODULES = [
   { name: 'Online Meal Ordering', phase: 'Active (Phase 2)' },
   { name: 'Meal Prep Subscriptions', phase: 'Active (Phase 2)' },
@@ -301,4 +312,10 @@ export const FUTURE_ROADMAP_MODULES = [
   { name: 'Catering Proposals & Quote Tracking', phase: 'Active (Phase 5)' },
   { name: 'Saved Customer Favorites', phase: 'Active (Phase 5)' },
   { name: 'Pop-Up Event RSVPs & Calendar Invites (.ics)', phase: 'Active (Phase 5)' },
+  { name: 'Dietary Filters, Allergens & Drop Post Generator', phase: 'Active (Phase 6)' },
+  { name: 'Pickup Time Windows, SMS/Email Comms & Packing Slips', phase: 'Active (Phase 6)' },
+  { name: 'Live Ask Kate Cloudflare Worker & Cross-Agent Handoff', phase: 'Active (Phase 6)' },
+  { name: 'Private Admin-Only Staff Notes & Legacy Migration', phase: 'Active (Phase 7)' },
+  { name: 'Atomic Order Rewards Ledger (Double-Award Lock)', phase: 'Active (Phase 7)' },
+  { name: 'Separated Revenue Streams, Coverage Health & Pagination', phase: 'Active (Phase 7)' },
 ] as const;

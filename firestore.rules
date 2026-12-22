@@ -77,8 +77,9 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'category', 'description', 'priceCents', 'priceLabel',
-          'ingredients', 'nutrition', 'imageUrl', 'status', 'availability',
-          'featured', 'sortOrder', 'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
+          'ingredients', 'allergens', 'dietaryTags', 'nutrition', 'imageUrl',
+          'status', 'availability', 'featured', 'sortOrder',
+          'isDevelopmentSample', 'createdBy', 'createdAt', 'updatedAt'
         ]) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.category in ['Meals', 'Bowls & Fruit', 'Wraps', 'Snacks & Treats', 'Drinks', 'Meal Prep Bundles', 'Other'] &&
@@ -86,6 +87,12 @@ service cloud.firestore {
         (!('priceCents' in data) || data.priceCents == null || (data.priceCents is number && data.priceCents >= 0 && data.priceCents <= 1000000)) &&
         isOptionalString(data, 'priceLabel', 40) &&
         isOptionalString(data, 'ingredients', 1500) &&
+        isOptionalString(data, 'allergens', 300) &&
+        (!('dietaryTags' in data) || data.dietaryTags == null || (
+          data.dietaryTags is list &&
+          data.dietaryTags.size() <= 10 &&
+          data.dietaryTags.hasOnly(['High-Protein', 'Gluten-Free', 'Dairy-Free', 'Vegetarian', 'Vegan', 'Nut-Free', 'Low-Carb'])
+        )) &&
         (!('nutrition' in data) || data.nutrition == null || isValidNutrition(data.nutrition)) &&
         isOptionalSafeUrl(data, 'imageUrl', 500) &&
         data.status in ['draft', 'published'] &&
@@ -196,7 +203,7 @@ service cloud.firestore {
           'facebookUrl', 'websiteUrl', 'contactEmail', 'contactPhone', 'serviceArea',
           'operatingHours', 'aboutStory', 'mealPrepIntro', 'cateringIntro', 'popUpIntro',
           'policiesNote', 'venmoUrl', 'stripePaymentLinkUrl', 'paymentInstructions',
-          'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
+          'pickupWindows', 'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
           'menuFlyerUrl', 'featuredMealImageUrl', 'cateringImageUrl', 'popUpImageUrl',
           'qrCardImageUrl', 'botanicalQrImageUrl', 'askKateEnabled', 'orderingEnabled',
           'updatedBy', 'updatedAt'
@@ -220,6 +227,7 @@ service cloud.firestore {
         isOptionalSafeUrl(data, 'venmoUrl', 300) &&
         isOptionalSafeUrl(data, 'stripePaymentLinkUrl', 300) &&
         isOptionalString(data, 'paymentInstructions', 1000) &&
+        isOptionalString(data, 'pickupWindows', 500) &&
         isOptionalSafeUrl(data, 'heroImageUrl', 500) &&
         isOptionalSafeUrl(data, 'logoUrl', 500) &&
         isOptionalSafeUrl(data, 'bannerLogoUrl', 500) &&
@@ -257,9 +265,10 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'orderNumber', 'orderType', 'eventId', 'eventTitle', 'customerName',
-          'email', 'phone', 'preferredDate', 'notes', 'items', 'subtotalCents',
-          'promoCode', 'discountCents', 'hasUnpricedItems', 'status', 'paymentStatus',
-          'userId', 'adminNotes', 'pointsAwarded', 'createdAt', 'updatedAt'
+          'email', 'phone', 'preferredDate', 'pickupWindow', 'notes', 'items',
+          'subtotalCents', 'promoCode', 'discountCents', 'hasUnpricedItems',
+          'status', 'paymentStatus', 'userId', 'adminNotes', 'pointsAwarded',
+          'createdAt', 'updatedAt'
         ]) &&
         data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
         data.orderType in ['menu_pickup', 'popup_preorder', 'meal_prep'] &&
@@ -269,10 +278,14 @@ service cloud.firestore {
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
         data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 40 &&
         (!('preferredDate' in data) || data.preferredDate == null || data.preferredDate == '' || (data.preferredDate is string && data.preferredDate.size() == 10 && data.preferredDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        isOptionalString(data, 'pickupWindow', 100) &&
         isOptionalString(data, 'notes', 1000) &&
         data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
         data.items[0] is map &&
         data.items[0].keys().hasOnly(['menuItemId', 'name', 'quantity', 'unitPriceCents', 'priceLabel']) &&
+        data.items[0].quantity is number && data.items[0].quantity >= 1 && data.items[0].quantity <= 50 &&
+        data.items[data.items.size() - 1] is map &&
+        data.items[data.items.size() - 1].keys().hasOnly(['menuItemId', 'name', 'quantity', 'unitPriceCents', 'priceLabel']) &&
         data.subtotalCents is number && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
         isOptionalString(data, 'promoCode', 40) &&
         (!('discountCents' in data) || data.discountCents == null || (data.discountCents is number && data.discountCents >= 0 && data.discountCents <= 5000000)) &&
@@ -464,6 +477,36 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidStaffNote(data) {
+      return data.keys().hasAll([
+          'targetCollection', 'targetId', 'note', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'targetCollection', 'targetId', 'note', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.targetCollection in ['orders', 'cateringInquiries', 'giftCards', 'mealPrepSubscriptions'] &&
+        isValidId(data.targetId) &&
+        data.note is string && data.note.size() <= 2000 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRewardAward(data) {
+      return data.keys().hasAll([
+          'orderId', 'orderNumber', 'userId', 'points', 'awardedBy', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderId', 'orderNumber', 'userId', 'points', 'awardedBy', 'createdAt'
+        ]) &&
+        isValidId(data.orderId) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.points is number && data.points >= 1 && data.points <= 5000 &&
+        data.awardedBy is string && data.awardedBy.size() >= 1 && data.awardedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------
@@ -491,8 +534,9 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'category', 'description', 'priceCents', 'priceLabel',
-          'ingredients', 'nutrition', 'imageUrl', 'status', 'availability',
-          'featured', 'sortOrder', 'isDevelopmentSample', 'updatedAt'
+          'ingredients', 'allergens', 'dietaryTags', 'nutrition', 'imageUrl',
+          'status', 'availability', 'featured', 'sortOrder',
+          'isDevelopmentSample', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(itemId);
     }
@@ -812,6 +856,43 @@ service cloud.firestore {
       allow delete: if isValidId(rsvpId) && (
         isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
       );
+    }
+
+    // Private Admin-Only Internal Staff Notes (strictly inaccessible to guests, owners, and customers)
+    match /staffNotes/{noteId} {
+      allow get: if isAdmin() && isValidId(noteId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(noteId) &&
+        isValidStaffNote(incoming()) &&
+        noteId == incoming().targetCollection + '__' + incoming().targetId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(noteId) &&
+        isValidStaffNote(incoming()) &&
+        incoming().targetCollection == existing().targetCollection &&
+        incoming().targetId == existing().targetId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'note', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(noteId);
+    }
+
+    // Immutable Order Rewards Ledger (enforces at-most-once atomic order point awards)
+    match /rewardAwards/{awardId} {
+      allow get: if isAdmin() && isValidId(awardId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(awardId) &&
+        isValidRewardAward(incoming()) &&
+        awardId == 'order_' + incoming().orderId &&
+        incoming().awardedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        existsAfter(/databases/$(database)/documents/rewardsAccounts/$(incoming().userId));
+      allow update, delete: if false;
     }
   }
 }

@@ -34,6 +34,15 @@ export interface NutritionInfo {
   verified?: boolean;
 }
 
+export type DietaryTag =
+  | 'High-Protein'
+  | 'Gluten-Free'
+  | 'Dairy-Free'
+  | 'Vegetarian'
+  | 'Vegan'
+  | 'Nut-Free'
+  | 'Low-Carb';
+
 export interface MenuItem {
   id: string;
   name: string;
@@ -42,6 +51,8 @@ export interface MenuItem {
   priceCents?: number | null;
   priceLabel?: string | null;
   ingredients?: string | null;
+  allergens?: string | null;
+  dietaryTags?: DietaryTag[] | null;
   nutrition?: NutritionInfo | null;
   imageUrl?: string | null;
   status: PublishStatus;
@@ -142,6 +153,7 @@ export interface SiteConfig {
   contactPhone?: string | null;
   serviceArea?: string | null;
   operatingHours?: string | null;
+  pickupWindows?: string | null;
   aboutStory?: string | null;
   mealPrepIntro?: string | null;
   cateringIntro?: string | null;
@@ -223,6 +235,7 @@ export interface CustomerOrder {
   email: string;
   phone: string;
   preferredDate?: string | null;
+  pickupWindow?: string | null;
   notes?: string | null;
   items: OrderLineItem[];
   subtotalCents: number;
@@ -392,3 +405,48 @@ export interface EventRsvp {
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
+
+export type StaffNoteTarget =
+  | 'orders'
+  | 'cateringInquiries'
+  | 'giftCards'
+  | 'mealPrepSubscriptions';
+
+export interface StaffNote {
+  id: string;
+  targetCollection: StaffNoteTarget;
+  targetId: string;
+  note: string;
+  updatedBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface RewardAward {
+  id: string;
+  orderId: string;
+  orderNumber: string;
+  userId: string;
+  points: number;
+  awardedBy: string;
+  createdAt?: Timestamp | null;
+}
+
+export type AdminCollectionKey =
+  | 'orders'
+  | 'inquiries'
+  | 'customers'
+  | 'subscriptions'
+  | 'rewardsAccounts'
+  | 'giftCards'
+  | 'eventRsvps'
+  | 'staffNotes'
+  | 'rewardAwards';
+
+export interface AdminCollectionHealth {
+  loaded: number;
+  limit: number;
+  truncated: boolean;
+  error: string | null;
+}
+

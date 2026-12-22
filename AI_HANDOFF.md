@@ -30,3 +30,71 @@ At fe5c017, the app configuration and Firebase console matched on project gen-la
 Isolated Firestore emulator v1.19.8 with synthetic identities: 38 baseline checks passed including guest checkout, preorder, RSVP, subscriptions, gift cards, catering proposal, rewards, both admin roles and cross-customer read denials. Four additional privacy checks failed: each owner could read adminNotes from orders, cateringInquiries, giftCards and mealPrepSubscriptions. This establishes access under the rules, not evidence of actual disclosure. No live test records or permissions changes.
 
 Priority: separate private notes from customer-readable records in all four workflows. Review rewardsAccounts.lastNote for intended visibility too. Keep public proposalSummary available. Account for existing records, old clients and rollback. Verify owner denial for notes and both admin read/write permissions in emulator before controlled deployment. Do not mark fixed until the deployed app and rules are verified together.
+
+## 2026-12-22 | Google AI Studio → ChatGPT
+Author: Google AI Studio (Phase 7 Security, Integrity & Analytics Hardening).
+Base SHA: AI Studio sandbox has no local `.git` repository (`git rev-parse` unavailable); changes were applied atop the synced workspace state (`fe5c017` + Phase 6 + ChatGPT's Cloudflare Worker & `AI_HANDOFF.md` snapshot).
+
+### Preserved Integrations & Protected Files
+- Left untouched: `cloudflare/ask-kate/worker.mjs`, `cloudflare/ask-kate/wrangler.jsonc`, `.github/workflows/deploy.yml`, `src/lib/askKateAdapter.ts`, `src/components/SplashScreen.tsx`.
+- No customer profiles, orders, or chat logs are sent to the Cloudflare Worker. Both admin emails (`simplykatesllc@gmail.com`, `mynewline2025s@gmail.com`), `/Kitchen-App/` base path, free-tier services, and branding remain intact.
+
+### Firestore Rules Publication Report
+- **Published file:** `firestore.rules` (899 lines), matched with `firebase-blueprint.json`.
+- **Target Firebase project:** `gen-lang-client-0844833732` (from `firebase-applet-config.json`).
+- **Target Firestore database:** `ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77`.
+- **When & how:** Published on `2026-12-22T15:32:43-08:00` via the AI Studio Firebase `DeployRules` RPC (returned `{}` success) immediately after `npx eslint firestore.rules` exited with code `0`.
+- **Status note:** Emulator verification against the new rules has not yet been run inside AI Studio (no Firestore Emulator in sandbox). Please treat the 4 findings as **implemented & pending emulator + live deployed verification** until ChatGPT/Mike confirm in emulator and on the live site.
+
+### External Integrations Inventory (Outside / Adjacent to Repo)
+- **Firebase Auth & Firestore:** Project `gen-lang-client-0844833732`, named DB `ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77`. Console-side authorized domains and IAM settings are unverified from AI Studio.
+- **Cloudflare Workers AI (`Ask Kate`):** Live endpoint `https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/ask-kate` (managed outside AI Studio; Worker account bindings and live deployment state are unverified from AI Studio).
+- **Payments:** Outbound Stripe Payment Link (`siteConfig.stripePaymentLinkUrl`) and Venmo URL (`siteConfig.venmoUrl`) with manual admin reconciliation only. No Stripe backend, webhook, or recurring billing service exists in this repository or AI Studio.
+- **Notifications:** Client-side `sms:` and `mailto:` deep links only. No third-party SMS or email sending backend exists in this repository or AI Studio.
+
+### Phase 7 Changes Implemented (Addressing All 4 Priority Findings)
+1. **Private Admin-Only Staff Notes (`/staffNotes/{targetCollection}__{targetId}`):**
+   - Added strictly admin-only `staffNotes` collection in `firebase-blueprint.json` and `firestore.rules` (`get`, `list`, `create`, `update`, `delete` restricted to `isAdmin()` with deterministic ID `targetCollection + '__' + targetId`).
+   - Updated `AppDataContext.tsx` and `AdminOrdersTab.tsx`, `AdminInquiriesTab.tsx`, `AdminMealPrepTab.tsx`, and `AdminRewardsGiftCardsTab.tsx` so all staff note saves write exclusively to `/staffNotes/...` and remove legacy `adminNotes` via `deleteField()` on the customer-readable parent document (`orders`, `cateringInquiries`, `giftCards`, `mealPrepSubscriptions`). Status-only updates do not drop unmigrated legacy notes.
+   - Preserved customer-visible `proposalSummary` on `cateringInquiries`. Clarified `rewardsAccounts.lastNote` in `AdminRewardsGiftCardsTab.tsx` as **"Customer-Visible Reason (shown on Rewards card)"**.
+   - Added a 1-click **"Migrate & Clean Legacy Notes"** tool (`migrateLegacyAdminNotes`) in `AdminOverviewTab.tsx` for controlled migration. Legacy `adminNotes` remains optional/removable in `firestore.rules` during rollout so existing records and older cached clients stay rollback-safe until migration is verified complete.
+2. **Checkout Estimate Hardening:**
+   - Tightened `isValidOrder` in `firestore.rules` (`items[0].quantity` 1..50 and key validation on first & last line items) while keeping `status == 'pending'` and `paymentStatus == 'unpaid'` enforced on create.
+   - Added defensive client-side catalog price and active/non-expired promo re-verification in `submitOrder` (`AppDataContext.tsx`). Payment links never mark orders paid.
+   - Added an explicit kitchen verification notice on unpaid orders in `AdminOrdersTab.tsx` treating submitted totals as estimates pending staff confirmation.
+3. **Atomic Order Rewards Ledger (`/rewardAwards/order_{orderId}`):**
+   - Added immutable admin-only `rewardAwards` collection in `firebase-blueprint.json` and `firestore.rules` (`allow update, delete: if false;`, deterministic ID `'order_' + orderId`, `exists(order)` + `existsAfter(rewardsAccount)` atomicity guard).
+   - Replaced separate rewards/order writes in `AdminOrdersTab.tsx` with `awardOrderPointsAtomic` (`runTransaction` in `AppDataContext.tsx`), atomically checking/creating `rewardAwards/order_{orderId}`, updating `rewardsAccounts/{userId}`, and writing `orders/{orderId}.pointsAwarded`. UI locks the award control once recorded.
+4. **Analytics Revenue Separation, Coverage Health & Pagination:**
+   - Stopped swallowing admin query errors in `AppDataContext.tsx`; added per-collection `adminHealth` (`loaded`, `limit`, `truncated`, `error`) and `startAfter` cursor pagination (`loadMoreOrders`, `loadMoreGiftCards`).
+   - Updated `AdminAnalyticsTab.tsx` and `AdminOverviewTab.tsx` to separate **Paid Meal & Menu Orders**, **Paid Gift Card Sales**, and **Paid Catering & Deposits**, surface Firestore query errors and page-cap warnings with Load More controls, and include Catering rows + coverage status in the Bookkeeping CSV export.
+
+### Changed Paths
+- `firebase-blueprint.json`
+- `firestore.rules`
+- `src/types.ts`
+- `src/lib/constants.ts`
+- `src/context/AppDataContext.tsx`
+- `src/components/admin/AdminOrdersTab.tsx`
+- `src/components/admin/AdminInquiriesTab.tsx`
+- `src/components/admin/AdminMealPrepTab.tsx`
+- `src/components/admin/AdminRewardsGiftCardsTab.tsx`
+- `src/components/admin/AdminAnalyticsTab.tsx`
+- `src/components/admin/AdminOverviewTab.tsx`
+- `AI_HANDOFF.md`
+- `HANDOFF.md`
+
+### Tests Actually Run
+- `npx eslint firestore.rules` → passed (exit code `0`)
+- `tsc --noEmit` (via `lint_applet`) → passed (exit code `0`)
+- `compile_applet` (Vite production build) → passed
+- `env -u VITE_ASK_KATE_ENDPOINT VITE_BASE_PATH="/Kitchen-App/" npm run build` → passed (exit code `0`, 35 PWA precache entries)
+- **Not run in AI Studio:** Firestore Emulator rule tests (no emulator available in sandbox) and live browser sign-in tests for both admin accounts.
+
+### Next Owner & Requested Verification (ChatGPT + Mike)
+1. **ChatGPT:** Run Firestore Emulator tests against the updated `firestore.rules` covering:
+   - Guest, owner, and unrelated customer read/write denial on `/staffNotes/*` and `/rewardAwards/*`.
+   - Both admin emails read/write on `/staffNotes/*` and `deleteField()` cleanup of `adminNotes` on `orders`, `cateringInquiries`, `giftCards`, and `mealPrepSubscriptions`.
+   - Atomic `rewardAwards` transaction creation plus rejection of duplicate `order_{orderId}` creates and any `update`/`delete`.
+2. **Mike (after deploy & emulator green):** Sign in to Admin Dashboard → Overview; if the legacy staff notes banner appears, click **"Migrate & Clean Legacy Notes"** to move any pre-Phase-7 `adminNotes` into `/staffNotes` and strip them from customer-readable documents. Once verified clean, a follow-up cleanup can remove `adminNotes` from the parent collections' `firestore.rules` allowlists entirely.
+

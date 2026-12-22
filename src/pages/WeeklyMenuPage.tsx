@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Heart, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertTriangle, Check, Heart, Search, ShoppingBag, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { AUTHENTIC_MEDIA, MENU_CATEGORIES } from '../lib/constants';
+import { AUTHENTIC_MEDIA, DIETARY_TAGS, MENU_CATEGORIES } from '../lib/constants';
 import { formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
-import type { MenuCategory, MenuItem } from '../types';
+import type { DietaryTag, MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
   const { siteConfig, menuItems, loadingPublic } = useAppData();
@@ -14,6 +14,9 @@ export const WeeklyMenuPage: React.FC = () => {
   const { addItem, openCart, itemCount } = useCart();
   const [selectedCategory, setSelectedCategory] = useState<
     'All' | 'Favorites' | MenuCategory
+  >('All');
+  const [selectedDietaryTag, setSelectedDietaryTag] = useState<
+    'All' | DietaryTag
   >('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
@@ -64,6 +67,14 @@ export const WeeklyMenuPage: React.FC = () => {
     [publishedItems, favoriteIds]
   );
 
+  const availableDietaryTags = useMemo(() => {
+    const set = new Set<DietaryTag>();
+    publishedItems.forEach((item) => {
+      item.dietaryTags?.forEach((tag) => set.add(tag));
+    });
+    return DIETARY_TAGS.filter((tag) => set.has(tag));
+  }, [publishedItems]);
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return publishedItems.filter((item) => {
@@ -73,14 +84,25 @@ export const WeeklyMenuPage: React.FC = () => {
           : selectedCategory === 'Favorites'
           ? favoriteIds.has(item.id)
           : item.category === selectedCategory;
+      const dietMatch =
+        selectedDietaryTag === 'All' ||
+        Boolean(item.dietaryTags?.includes(selectedDietaryTag));
       const textMatch =
         !q ||
         item.name.toLowerCase().includes(q) ||
         item.description.toLowerCase().includes(q) ||
-        (item.ingredients ?? '').toLowerCase().includes(q);
-      return catMatch && textMatch;
+        (item.ingredients ?? '').toLowerCase().includes(q) ||
+        (item.allergens ?? '').toLowerCase().includes(q) ||
+        (item.dietaryTags ?? []).some((t) => t.toLowerCase().includes(q));
+      return catMatch && dietMatch && textMatch;
     });
-  }, [publishedItems, selectedCategory, searchQuery, favoriteIds]);
+  }, [
+    publishedItems,
+    selectedCategory,
+    selectedDietaryTag,
+    searchQuery,
+    favoriteIds,
+  ]);
 
   const categoriesWithItems = useMemo(() => {
     const set = new Set(publishedItems.map((i) => i.category));
@@ -144,64 +166,101 @@ export const WeeklyMenuPage: React.FC = () => {
 
       {/* Interactive Filter Controls */}
       {publishedItems.length > 0 && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-[#E8DFE0]">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('All')}
-              className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                selectedCategory === 'All'
-                  ? 'bg-[#1F1D1E] text-white'
-                  : 'bg-[#FDF3F5] text-[#625A5C] hover:text-[#1F1D1E]'
-              }`}
-            >
-              All Items
-            </button>
-            {user && publishedFavoriteCount > 0 && (
+        <div className="space-y-3 mb-6 pb-6 border-b border-[#E8DFE0]">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               <button
                 type="button"
-                onClick={() => setSelectedCategory('Favorites')}
-                className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
-                  selectedCategory === 'Favorites'
-                    ? 'bg-[#C91852] text-white'
-                    : 'bg-[#FDF3F5] text-[#C91852] hover:bg-[#F9E5EB]'
-                }`}
-              >
-                <Heart
-                  className={`w-3.5 h-3.5 ${
-                    selectedCategory === 'Favorites' ? 'fill-white' : 'fill-[#C91852]'
-                  }`}
-                />
-                <span>My Favorites ({publishedFavoriteCount})</span>
-              </button>
-            )}
-            {categoriesWithItems.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => setSelectedCategory('All')}
                 className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  selectedCategory === cat
+                  selectedCategory === 'All'
                     ? 'bg-[#1F1D1E] text-white'
                     : 'bg-[#FDF3F5] text-[#625A5C] hover:text-[#1F1D1E]'
                 }`}
               >
-                {cat}
+                All Items
               </button>
-            ))}
+              {user && publishedFavoriteCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('Favorites')}
+                  className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                    selectedCategory === 'Favorites'
+                      ? 'bg-[#C91852] text-white'
+                      : 'bg-[#FDF3F5] text-[#C91852] hover:bg-[#F9E5EB]'
+                  }`}
+                >
+                  <Heart
+                    className={`w-3.5 h-3.5 ${
+                      selectedCategory === 'Favorites' ? 'fill-white' : 'fill-[#C91852]'
+                    }`}
+                  />
+                  <span>My Favorites ({publishedFavoriteCount})</span>
+                </button>
+              )}
+              {categoriesWithItems.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    selectedCategory === cat
+                      ? 'bg-[#1F1D1E] text-white'
+                      : 'bg-[#FDF3F5] text-[#625A5C] hover:text-[#1F1D1E]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full md:w-64 shrink-0">
+              <Search className="w-4 h-4 text-[#625A5C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search menu…"
+                className="w-full min-h-[42px] pl-10 pr-4 rounded-full border border-[#E8DFE0] bg-white text-sm text-[#1F1D1E] placeholder:text-[#8F8588]"
+                aria-label="Search menu items"
+              />
+            </div>
           </div>
 
-          <div className="relative w-full md:w-64 shrink-0">
-            <Search className="w-4 h-4 text-[#625A5C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search menu…"
-              className="w-full min-h-[42px] pl-10 pr-4 rounded-full border border-[#E8DFE0] bg-white text-sm text-[#1F1D1E] placeholder:text-[#8F8588]"
-              aria-label="Search menu items"
-            />
-          </div>
+          {availableDietaryTags.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+              <span className="text-[11px] font-semibold text-[#625A5C] mr-1 whitespace-nowrap">
+                Dietary:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedDietaryTag('All')}
+                className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  selectedDietaryTag === 'All'
+                    ? 'bg-[#4E632B] text-white'
+                    : 'bg-white border border-[#E8DFE0] text-[#5C5255] hover:border-[#CBD6B6]'
+                }`}
+              >
+                Any
+              </button>
+              {availableDietaryTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() =>
+                    setSelectedDietaryTag((prev) => (prev === tag ? 'All' : tag))
+                  }
+                  className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    selectedDietaryTag === tag
+                      ? 'bg-[#4E632B] text-white'
+                      : 'bg-white border border-[#E8DFE0] text-[#5C5255] hover:border-[#CBD6B6]'
+                  }`}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -310,6 +369,23 @@ export const WeeklyMenuPage: React.FC = () => {
                     <p className="mt-2 text-sm text-[#625A5C] line-clamp-2 leading-relaxed">
                       {item.description}
                     </p>
+                    {item.dietaryTags && item.dietaryTags.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {item.dietaryTags.slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="px-2 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[10px] font-semibold"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                        {item.dietaryTags.length > 3 && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#FCF9F7] border border-[#E8DFE0] text-[#625A5C] text-[10px] font-medium">
+                            +{item.dietaryTags.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </button>
 
@@ -372,6 +448,7 @@ export const WeeklyMenuPage: React.FC = () => {
               type="button"
               onClick={() => {
                 setSelectedCategory('All');
+                setSelectedDietaryTag('All');
                 setSearchQuery('');
               }}
               className="mt-5 min-h-[42px] px-5 rounded-full bg-[#FDF3F5] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors"
@@ -533,6 +610,19 @@ export const WeeklyMenuPage: React.FC = () => {
                 {activeItem.description}
               </p>
 
+              {activeItem.dietaryTags && activeItem.dietaryTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeItem.dietaryTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-[#3C4D20] text-[11px] font-semibold"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {activeItem.ingredients && (
                 <div className="pt-4 border-t border-[#E8DFE0]">
                   <h3 className="font-sans text-xs font-semibold text-[#1F1D1E] mb-1.5">
@@ -541,6 +631,20 @@ export const WeeklyMenuPage: React.FC = () => {
                   <p className="text-sm text-[#625A5C] leading-relaxed">
                     {activeItem.ingredients}
                   </p>
+                </div>
+              )}
+
+              {activeItem.allergens && (
+                <div className="rounded-2xl border border-[#EBC8D3] bg-[#FDF3F5] px-4 py-3 flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[#C91852] shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="font-sans text-xs font-semibold text-[#A51141]">
+                      Allergen Notice
+                    </h3>
+                    <p className="text-xs text-[#5C5255] mt-0.5 leading-relaxed">
+                      {activeItem.allergens}
+                    </p>
+                  </div>
                 </div>
               )}
 

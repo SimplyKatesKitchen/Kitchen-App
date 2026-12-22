@@ -1,5 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Award, CheckCircle2, ShoppingBag } from 'lucide-react';
+import {
+  AlertTriangle,
+  Award,
+  CheckCircle2,
+  Lock,
+  Mail,
+  MessageSquare,
+  Printer,
+  ShieldCheck,
+  ShoppingBag,
+  X,
+} from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
 import type {
@@ -28,7 +39,18 @@ const PAYMENT_OPTIONS: Array<{ value: PaymentStatus; label: string }> = [
 ];
 
 export const AdminOrdersTab: React.FC = () => {
-  const { orders, updateOrderAdmin, adjustRewardsPoints } = useAppData();
+  const {
+    siteConfig,
+    orders,
+    rewardAwards,
+    adminHealth,
+    loadingMoreOrders,
+    loadMoreOrders,
+    getStaffNote,
+    saveStaffNote,
+    updateOrderAdmin,
+    awardOrderPointsAtomic,
+  } = useAppData();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | OrderType>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -36,6 +58,17 @@ export const AdminOrdersTab: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notesDraft, setNotesDraft] = useState<Record<string, string>>({});
   const [pointsDraft, setPointsDraft] = useState<Record<string, string>>({});
+  const [packingSlipOrder, setPackingSlipOrder] = useState<CustomerOrder | null>(
+    null
+  );
+
+  const awardsByOrderId = useMemo(() => {
+    const map = new Map<string, number>();
+    rewardAwards.forEach((a) => {
+      map.set(a.orderId, a.points);
+    });
+    return map;
+  }, [rewardAwards]);
 
   const filtered = useMemo(
     () =>
@@ -47,7 +80,7 @@ export const AdminOrdersTab: React.FC = () => {
     [orders, statusFilter, typeFilter]
   );
 
-  const handleSaveOrder = async (
+  const handleSaveOrderStatus = async (
     order: CustomerOrder,
     nextStatus: OrderStatus,
     nextPayment: PaymentStatus
@@ -59,7 +92,6 @@ export const AdminOrdersTab: React.FC = () => {
       await updateOrderAdmin(order.id, {
         status: nextStatus,
         paymentStatus: nextPayment,
-        adminNotes: notesDraft[order.id] ?? order.adminNotes ?? '',
         pointsAwarded: order.pointsAwarded ?? null,
       });
       setMessage(`Updated order ${order.orderNumber}.`);
@@ -70,9 +102,32 @@ export const AdminOrdersTab: React.FC = () => {
     }
   };
 
+  const handleSavePrivateNote = async (order: CustomerOrder) => {
+    setBusyId(order.id);
+    setError(null);
+    setMessage(null);
+    const currentNote =
+      notesDraft[order.id] ?? getStaffNote('orders', order.id, order.adminNotes);
+    try {
+      await saveStaffNote('orders', order.id, currentNote);
+      setMessage(`Saved private staff note for ${order.orderNumber}.`);
+    } catch {
+      setError(`Could not save staff note for ${order.orderNumber}.`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleAwardPoints = async (order: CustomerOrder) => {
     if (!order.userId) {
       setError('This order was placed as a guest without a linked account.');
+      return;
+    }
+    if (
+      awardsByOrderId.has(order.id) ||
+      (typeof order.pointsAwarded === 'number' && order.pointsAwarded > 0)
+    ) {
+      setError('Loyalty points have already been awarded for this order.');
       return;
     }
     const pts = Math.round(Number(pointsDraft[order.id] ?? '10'));
@@ -84,25 +139,83 @@ export const AdminOrdersTab: React.FC = () => {
     setError(null);
     setMessage(null);
     try {
-      await adjustRewardsPoints({
+      await awardOrderPointsAtomic({
+        orderId: order.id,
+        orderNumber: order.orderNumber,
         userId: order.userId,
         customerName: order.customerName,
         email: order.email,
-        deltaPoints: pts,
-        note: `Order ${order.orderNumber} reward`,
+        points: pts,
       });
-      await updateOrderAdmin(order.id, {
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-        adminNotes: notesDraft[order.id] ?? order.adminNotes ?? '',
-        pointsAwarded: (order.pointsAwarded ?? 0) + pts,
-      });
-      setMessage(`Awarded +${pts} pts to ${order.customerName} for ${order.orderNumber}.`);
-    } catch {
-      setError('Unable to award loyalty points right now.');
+      setMessage(
+        `Atomically awarded +${pts} pts to ${order.customerName} for ${order.orderNumber} (recorded in rewards ledger).`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to award loyalty points right now.'
+      );
     } finally {
       setBusyId(null);
     }
+  };
+
+  const buildSmsHref = (order: CustomerOrder): string => {
+    const digits = (order.phone || '').replace(/[^+\d]/g, '');
+    const pickupParts = [
+      order.eventTitle ? `at ${order.eventTitle}` : '',
+      order.preferredDate ? `on ${formatEventDate(order.preferredDate)}` : '',
+      order.pickupWindow ? `(${order.pickupWindow})` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const statusText =
+      order.status === 'ready'
+        ? `is ready for pickup${pickupParts ? ` ${pickupParts}` : ''}!`
+        : `has been confirmed by ${siteConfig.businessName}${
+            pickupParts ? ` for ${pickupParts}` : ''
+          }.`;
+    const body = `Hi ${order.customerName}! Your ${siteConfig.businessName} order ${order.orderNumber} ${statusText}`;
+    return `sms:${digits}?body=${encodeURIComponent(body)}`;
+  };
+
+  const buildEmailHref = (order: CustomerOrder): string => {
+    const subject = `${siteConfig.businessName} — Order ${order.orderNumber} Update`;
+    const lines: string[] = [
+      `Hi ${order.customerName},`,
+      '',
+      `Here is your update for ${siteConfig.businessName} order ${order.orderNumber} (Status: ${order.status.toUpperCase()}):`,
+      '',
+      ...order.items.map((item) => {
+        const linePrice =
+          typeof item.unitPriceCents === 'number'
+            ? formatCurrencyCents(item.unitPriceCents * item.quantity)
+            : item.priceLabel || 'TBD';
+        return `• ${item.quantity}× ${item.name} — ${linePrice}`;
+      }),
+      '',
+      `Estimated Total: ${formatCurrencyCents(order.subtotalCents)}${
+        order.hasUnpricedItems ? ' (+ TBD items)' : ''
+      }`,
+    ];
+    if (order.eventTitle) lines.push(`Event: ${order.eventTitle}`);
+    if (order.preferredDate)
+      lines.push(`Pickup Date: ${formatEventDate(order.preferredDate)}`);
+    if (order.pickupWindow) lines.push(`Pickup Window: ${order.pickupWindow}`);
+    if (siteConfig.stripePaymentLinkUrl) {
+      lines.push('', `Pay by Card (Stripe): ${siteConfig.stripePaymentLinkUrl}`);
+    }
+    if (siteConfig.venmoUrl) {
+      lines.push(`Pay via Venmo: ${siteConfig.venmoUrl}`);
+    }
+    if (siteConfig.paymentInstructions) {
+      lines.push('', siteConfig.paymentInstructions);
+    }
+    lines.push('', `Thank you!`, `— ${siteConfig.businessName}`);
+    return `mailto:${encodeURIComponent(order.email)}?subject=${encodeURIComponent(
+      subject
+    )}&body=${encodeURIComponent(lines.join('\n'))}`;
   };
 
   return (
@@ -113,8 +226,8 @@ export const AdminOrdersTab: React.FC = () => {
             Orders &amp; Pop-Up Preorders
           </h2>
           <p className="mt-1 text-sm text-[#625A5C]">
-            Confirm pickup or event preorders, track Venmo/in-person payments,
-            and award loyalty points.
+            Verify order estimates, confirm Stripe/Venmo/in-person payments, save
+            admin-only staff notes, and award loyalty points once per order.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -145,6 +258,16 @@ export const AdminOrdersTab: React.FC = () => {
         </div>
       </div>
 
+      {adminHealth.orders.error && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141] flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>Orders query issue: {adminHealth.orders.error}</span>
+        </div>
+      )}
+
       {message && (
         <div className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-xs text-[#3C4D20] flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -173,194 +296,409 @@ export const AdminOrdersTab: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          {filtered.map((order) => (
-            <article
-              key={order.id}
-              className="bg-white border border-[#E8DFE0] rounded-3xl p-6 space-y-4"
-            >
-              <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-sans text-base font-semibold text-[#1F1D1E] tabular-nums">
-                      {order.orderNumber}
-                    </h3>
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#FDF3F5] text-[#C91852] text-[11px] font-semibold capitalize">
-                      {order.orderType.replace('_', ' ')}
-                    </span>
-                    {order.eventTitle && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold">
-                        {order.eventTitle}
+          {filtered.map((order) => {
+            const ledgerPts = awardsByOrderId.get(order.id);
+            const awardedPoints =
+              ledgerPts ??
+              (typeof order.pointsAwarded === 'number' && order.pointsAwarded > 0
+                ? order.pointsAwarded
+                : 0);
+            const isAlreadyAwarded = awardedPoints > 0;
+            const currentStaffNote =
+              notesDraft[order.id] ??
+              getStaffNote('orders', order.id, order.adminNotes);
+            const hasLegacyNote =
+              typeof order.adminNotes === 'string' &&
+              order.adminNotes.trim().length > 0;
+
+            return (
+              <article
+                key={order.id}
+                className="bg-white border border-[#E8DFE0] rounded-3xl p-6 space-y-4"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-sans text-base font-semibold text-[#1F1D1E] tabular-nums">
+                        {order.orderNumber}
+                      </h3>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FDF3F5] text-[#C91852] text-[11px] font-semibold capitalize">
+                        {order.orderType.replace('_', ' ')}
                       </span>
+                      {order.eventTitle && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold">
+                          {order.eventTitle}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-[#1F1D1E]">
+                      {order.customerName}{' '}
+                      <span className="text-[#625A5C]">
+                        · {order.email} · {order.phone}
+                      </span>
+                    </p>
+                    {(order.preferredDate || order.pickupWindow) && (
+                      <p className="text-xs text-[#625A5C]">
+                        {order.preferredDate
+                          ? `Preferred pickup: ${formatEventDate(order.preferredDate)}`
+                          : ''}
+                        {order.preferredDate && order.pickupWindow ? ' · ' : ''}
+                        {order.pickupWindow ? `Window: ${order.pickupWindow}` : ''}
+                      </p>
+                    )}
+                    {order.notes && (
+                      <p className="text-xs text-[#5C5255] bg-[#FCF9F7] border border-[#E8DFE0] rounded-xl px-3 py-2 mt-2">
+                        Customer note: {order.notes}
+                      </p>
                     )}
                   </div>
-                  <p className="text-sm text-[#1F1D1E]">
-                    {order.customerName}{' '}
-                    <span className="text-[#625A5C]">
-                      · {order.email} · {order.phone}
-                    </span>
-                  </p>
-                  {order.preferredDate && (
-                    <p className="text-xs text-[#625A5C]">
-                      Preferred pickup: {formatEventDate(order.preferredDate)}
-                    </p>
-                  )}
-                  {order.notes && (
-                    <p className="text-xs text-[#5C5255] bg-[#FCF9F7] border border-[#E8DFE0] rounded-xl px-3 py-2 mt-2">
-                      Customer note: {order.notes}
-                    </p>
-                  )}
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={order.status}
-                    disabled={busyId === order.id}
-                    onChange={(e) =>
-                      handleSaveOrder(
-                        order,
-                        e.target.value as OrderStatus,
-                        order.paymentStatus
-                      )
-                    }
-                    aria-label={`Order status for ${order.orderNumber}`}
-                    className="min-h-[38px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-xs font-semibold capitalize"
-                  >
-                    {STATUS_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={order.paymentStatus}
-                    disabled={busyId === order.id}
-                    onChange={(e) =>
-                      handleSaveOrder(
-                        order,
-                        order.status,
-                        e.target.value as PaymentStatus
-                      )
-                    }
-                    aria-label={`Payment status for ${order.orderNumber}`}
-                    className="min-h-[38px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-xs font-semibold capitalize"
-                  >
-                    {PAYMENT_OPTIONS.map((pt) => (
-                      <option key={pt.value} value={pt.value}>
-                        {pt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="border-t border-[#E8DFE0] pt-4">
-                <ul className="space-y-1 text-xs text-[#5C5255]">
-                  {order.items.map((item) => (
-                    <li
-                      key={`${order.id}-${item.menuItemId}`}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <span>
-                        {item.quantity}× {item.name}
-                      </span>
-                      <span className="tabular-nums font-medium">
-                        {typeof item.unitPriceCents === 'number'
-                          ? formatCurrencyCents(item.unitPriceCents * item.quantity)
-                          : item.priceLabel || 'TBD'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 pt-2 border-t border-[#E8DFE0] text-sm font-semibold text-[#1F1D1E] tabular-nums flex flex-wrap items-center gap-2">
-                  <span>
-                    Total: {formatCurrencyCents(order.subtotalCents)}
-                    {order.hasUnpricedItems ? ' (+ TBD items)' : ''}
-                  </span>
-                  {order.promoCode && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold font-mono">
-                      Promo {order.promoCode}
-                      {typeof order.discountCents === 'number' && order.discountCents > 0
-                        ? ` (−${formatCurrencyCents(order.discountCents)})`
-                        : ''}
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-[#E8DFE0] items-end">
-                <div className="md:col-span-6">
-                  <label className="block text-[11px] font-semibold text-[#625A5C] mb-1">
-                    Internal Admin Notes
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={notesDraft[order.id] ?? order.adminNotes ?? ''}
-                      onChange={(e) =>
-                        setNotesDraft((prev) => ({
-                          ...prev,
-                          [order.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Pickup time, Venmo handle confirmed…"
-                      className="flex-1 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs"
-                    />
-                    <button
-                      type="button"
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={order.status}
                       disabled={busyId === order.id}
-                      onClick={() =>
-                        handleSaveOrder(order, order.status, order.paymentStatus)
+                      onChange={(e) =>
+                        handleSaveOrderStatus(
+                          order,
+                          e.target.value as OrderStatus,
+                          order.paymentStatus
+                        )
                       }
-                      className="min-h-[38px] px-4 rounded-xl bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+                      aria-label={`Order status for ${order.orderNumber}`}
+                      className="min-h-[38px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-xs font-semibold capitalize"
                     >
-                      Save
-                    </button>
+                      {STATUS_OPTIONS.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={order.paymentStatus}
+                      disabled={busyId === order.id}
+                      onChange={(e) =>
+                        handleSaveOrderStatus(
+                          order,
+                          order.status,
+                          e.target.value as PaymentStatus
+                        )
+                      }
+                      aria-label={`Payment status for ${order.orderNumber}`}
+                      className="min-h-[38px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-xs font-semibold capitalize"
+                    >
+                      {PAYMENT_OPTIONS.map((pt) => (
+                        <option key={pt.value} value={pt.value}>
+                          {pt.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
-                <div className="md:col-span-6">
-                  <label className="block text-[11px] font-semibold text-[#625A5C] mb-1">
-                    Loyalty Points{' '}
-                    {typeof order.pointsAwarded === 'number' &&
-                    order.pointsAwarded > 0
-                      ? `(${order.pointsAwarded} awarded)`
-                      : ''}
-                  </label>
-                  {order.userId ? (
+                {order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && (
+                  <div className="rounded-xl bg-[#FCF9F7] border border-[#E8DFE0] px-3.5 py-2 text-[11px] text-[#5C5255] flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
+                    <span>
+                      Submitted total is an estimate pending kitchen verification — confirm items, promo eligibility, and received Stripe/Venmo/cash payment before marking paid.
+                    </span>
+                  </div>
+                )}
+
+                <div className="border-t border-[#E8DFE0] pt-4">
+                  <ul className="space-y-1 text-xs text-[#5C5255]">
+                    {order.items.map((item) => (
+                      <li
+                        key={`${order.id}-${item.menuItemId}`}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span>
+                          {item.quantity}× {item.name}
+                        </span>
+                        <span className="tabular-nums font-medium">
+                          {typeof item.unitPriceCents === 'number'
+                            ? formatCurrencyCents(item.unitPriceCents * item.quantity)
+                            : item.priceLabel || 'TBD'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 pt-2 border-t border-[#E8DFE0] text-sm font-semibold text-[#1F1D1E] tabular-nums flex flex-wrap items-center gap-2">
+                    <span>
+                      {order.paymentStatus === 'unpaid' ? 'Estimated Total: ' : 'Total: '}
+                      {formatCurrencyCents(order.subtotalCents)}
+                      {order.hasUnpricedItems ? ' (+ TBD items)' : ''}
+                    </span>
+                    {order.promoCode && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold font-mono">
+                        Promo {order.promoCode}
+                        {typeof order.discountCents === 'number' && order.discountCents > 0
+                          ? ` (−${formatCurrencyCents(order.discountCents)})`
+                          : ''}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                {/* One-tap Customer Comms & Packing Slip */}
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E8DFE0]">
+                  {order.phone && (
+                    <a
+                      href={buildSmsHref(order)}
+                      className="min-h-[34px] px-3.5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-[#3C4D20] text-xs font-semibold hover:bg-[#E2EAD5] transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>
+                        {order.status === 'ready' ? 'Text Ready (SMS)' : 'Text Customer'}
+                      </span>
+                    </a>
+                  )}
+                  {order.email && (
+                    <a
+                      href={buildEmailHref(order)}
+                      className="min-h-[34px] px-3.5 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      <span>Email Confirmation</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPackingSlipOrder(order)}
+                    className="min-h-[34px] px-3.5 rounded-full border border-[#E8DFE0] bg-white text-[#1F1D1E] text-xs font-semibold hover:bg-[#FCF9F7] transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Packing Slip</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-[#E8DFE0] items-end">
+                  <div className="md:col-span-6">
+                    <label className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[#625A5C] mb-1">
+                      <Lock className="w-3 h-3 text-[#4E632B]" />
+                      <span>Private Staff Note (Admin Only)</span>
+                      {hasLegacyNote && (
+                        <span className="text-[10px] font-semibold text-[#A51141] bg-[#FDF3F5] px-2 py-0.5 rounded-full">
+                          Legacy — save to move to private vault
+                        </span>
+                      )}
+                    </label>
                     <div className="flex gap-2">
                       <input
-                        type="number"
-                        min={1}
-                        max={5000}
-                        value={pointsDraft[order.id] ?? '10'}
+                        type="text"
+                        value={currentStaffNote}
                         onChange={(e) =>
-                          setPointsDraft((prev) => ({
+                          setNotesDraft((prev) => ({
                             ...prev,
                             [order.id]: e.target.value,
                           }))
                         }
-                        aria-label={`Points to award for ${order.orderNumber}`}
-                        className="w-24 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs tabular-nums"
+                        placeholder="Pickup time, Venmo handle confirmed…"
+                        className="flex-1 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs"
                       />
                       <button
                         type="button"
                         disabled={busyId === order.id}
-                        onClick={() => handleAwardPoints(order)}
-                        className="min-h-[38px] px-4 rounded-xl bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] inline-flex items-center gap-1.5 disabled:opacity-50"
+                        onClick={() => handleSavePrivateNote(order)}
+                        className="min-h-[38px] px-4 rounded-xl bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] disabled:opacity-50"
                       >
-                        <Award className="w-3.5 h-3.5" />
-                        <span>Award Points</span>
+                        Save
                       </button>
                     </div>
-                  ) : (
-                    <p className="text-xs text-[#8F8588] py-2">
-                      Guest order (no linked account)
-                    </p>
-                  )}
+                  </div>
+
+                  <div className="md:col-span-6">
+                    <label className="block text-[11px] font-semibold text-[#625A5C] mb-1">
+                      Loyalty Points (At-Most-Once Ledger)
+                    </label>
+                    {!order.userId ? (
+                      <p className="text-xs text-[#8F8588] py-2">
+                        Guest order (no linked account)
+                      </p>
+                    ) : isAlreadyAwarded ? (
+                      <div className="min-h-[38px] px-3.5 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] text-[#3C4D20] text-xs font-semibold inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
+                        <span>
+                          Awarded +{awardedPoints} pts · Locked in Ledger
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={5000}
+                          value={pointsDraft[order.id] ?? '10'}
+                          onChange={(e) =>
+                            setPointsDraft((prev) => ({
+                              ...prev,
+                              [order.id]: e.target.value,
+                            }))
+                          }
+                          aria-label={`Points to award for ${order.orderNumber}`}
+                          className="w-24 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs tabular-nums"
+                        />
+                        <button
+                          type="button"
+                          disabled={busyId === order.id}
+                          onClick={() => handleAwardPoints(order)}
+                          className="min-h-[38px] px-4 rounded-xl bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] inline-flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Award className="w-3.5 h-3.5" />
+                          <span>Award Points</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
+              </article>
+            );
+          })}
+
+          {adminHealth.orders.truncated && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] px-5 py-4">
+              <p className="text-xs text-[#625A5C]">
+                Showing the most recent <strong className="text-[#1F1D1E]">{orders.length}</strong> orders. Load older records for full history and analytics.
+              </p>
+              <button
+                type="button"
+                disabled={loadingMoreOrders}
+                onClick={() => loadMoreOrders()}
+                className="min-h-[38px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+              >
+                {loadingMoreOrders ? 'Loading…' : 'Load More Orders'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Printable Packing Slip Modal */}
+      {packingSlipOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm print:static print:bg-white print:p-0"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Packing slip for ${packingSlipOrder.orderNumber}`}
+        >
+          <div className="w-full max-w-lg bg-white rounded-3xl border border-[#E8DFE0] p-6 sm:p-8 space-y-5 max-h-[90vh] overflow-y-auto print:border-0 print:rounded-none print:max-h-none print:shadow-none">
+            <div className="flex items-start justify-between gap-4 border-b border-[#E8DFE0] pb-4">
+              <div>
+                <p className="text-xs font-semibold text-[#C91852]">
+                  {siteConfig.businessName} · Kitchen Packing Slip
+                </p>
+                <h3 className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums">
+                  {packingSlipOrder.orderNumber}
+                </h3>
               </div>
-            </article>
-          ))}
+              <button
+                type="button"
+                onClick={() => setPackingSlipOrder(null)}
+                className="min-h-[38px] min-w-[38px] rounded-full flex items-center justify-center text-[#5C5255] hover:bg-[#FDF3F5] print:hidden"
+                aria-label="Close packing slip"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs bg-[#FCF9F7] border border-[#E8DFE0] rounded-2xl p-4">
+              <div>
+                <p className="text-[#625A5C]">Customer</p>
+                <p className="font-semibold text-[#1F1D1E] mt-0.5">
+                  {packingSlipOrder.customerName}
+                </p>
+                <p className="text-[#5C5255]">{packingSlipOrder.phone}</p>
+              </div>
+              <div>
+                <p className="text-[#625A5C]">Fulfillment</p>
+                <p className="font-semibold text-[#1F1D1E] capitalize mt-0.5">
+                  {packingSlipOrder.orderType.replace('_', ' ')}
+                </p>
+                {packingSlipOrder.eventTitle && (
+                  <p className="text-[#4E632B] font-medium">
+                    {packingSlipOrder.eventTitle}
+                  </p>
+                )}
+                {packingSlipOrder.preferredDate && (
+                  <p className="text-[#5C5255]">
+                    {formatEventDate(packingSlipOrder.preferredDate)}
+                  </p>
+                )}
+                {packingSlipOrder.pickupWindow && (
+                  <p className="text-[#5C5255] font-medium">
+                    {packingSlipOrder.pickupWindow}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-[#1F1D1E] mb-2">
+                Item Checklist
+              </p>
+              <ul className="divide-y divide-[#E8DFE0] border border-[#E8DFE0] rounded-2xl">
+                {packingSlipOrder.items.map((item) => (
+                  <li
+                    key={`slip-${item.menuItemId}`}
+                    className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="w-4 h-4 rounded border border-[#1F1D1E] inline-block shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="font-medium text-[#1F1D1E]">
+                        <strong>{item.quantity}×</strong> {item.name}
+                      </span>
+                    </div>
+                    <span className="text-xs text-[#5C5255] tabular-nums">
+                      {typeof item.unitPriceCents === 'number'
+                        ? formatCurrencyCents(item.unitPriceCents * item.quantity)
+                        : item.priceLabel || 'TBD'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {packingSlipOrder.notes && (
+              <div className="rounded-2xl border border-[#EBC8D3] bg-[#FDF3F5] p-4">
+                <p className="text-xs font-semibold text-[#A51141]">
+                  Allergies / Customer Notes
+                </p>
+                <p className="text-sm text-[#1F1D1E] mt-1">
+                  {packingSlipOrder.notes}
+                </p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between text-sm font-semibold text-[#1F1D1E] pt-2 border-t border-[#E8DFE0] tabular-nums">
+              <span>
+                Total: {formatCurrencyCents(packingSlipOrder.subtotalCents)}
+                {packingSlipOrder.hasUnpricedItems ? ' (+ TBD)' : ''}
+              </span>
+              <span className="text-xs capitalize text-[#4E632B]">
+                {packingSlipOrder.paymentStatus.replace('_', ' ')}
+              </span>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 print:hidden">
+              <button
+                type="button"
+                onClick={() => setPackingSlipOrder(null)}
+                className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] text-xs font-semibold text-[#1F1D1E]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="min-h-[42px] px-6 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-2"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Packing Slip</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

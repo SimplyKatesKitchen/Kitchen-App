@@ -1,16 +1,40 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   CheckCircle2,
+  Database,
   Download,
   Star,
   TrendingUp,
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents } from '../../lib/validation';
+import type { AdminCollectionKey } from '../../types';
+
+const COVERAGE_ITEMS: Array<{ key: AdminCollectionKey; label: string }> = [
+  { key: 'orders', label: 'Orders' },
+  { key: 'giftCards', label: 'Gift Cards' },
+  { key: 'inquiries', label: 'Catering Inquiries' },
+  { key: 'eventRsvps', label: 'Event RSVPs' },
+  { key: 'subscriptions', label: 'Meal Prep Subs' },
+];
 
 export const AdminAnalyticsTab: React.FC = () => {
-  const { orders, giftCards, subscriptions, customers, reviews } = useAppData();
+  const {
+    orders,
+    giftCards,
+    inquiries,
+    subscriptions,
+    customers,
+    reviews,
+    eventRsvps,
+    adminHealth,
+    loadingMoreOrders,
+    loadingMoreGiftCards,
+    loadMoreOrders,
+    loadMoreGiftCards,
+  } = useAppData();
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const metrics = useMemo(() => {
@@ -23,6 +47,7 @@ export const AdminAnalyticsTab: React.FC = () => {
       g.paymentStatus.startsWith('paid_')
     );
 
+    // Separate revenue streams cleanly
     const paidOrderRevenue = paidOrders.reduce(
       (sum, o) => sum + (o.subtotalCents || 0),
       0
@@ -31,8 +56,31 @@ export const AdminAnalyticsTab: React.FC = () => {
       (sum, g) => sum + (g.amountCents || 0),
       0
     );
-    const totalPaidRevenue = paidOrderRevenue + paidGiftRevenue;
-    const pendingRevenue = unpaidOrders.reduce(
+
+    const paidFullCatering = inquiries.filter(
+      (inq) =>
+        inq.paymentStatus === 'paid_stripe' ||
+        inq.paymentStatus === 'paid_venmo' ||
+        inq.paymentStatus === 'paid_cash'
+    );
+    const depositCatering = inquiries.filter(
+      (inq) => inq.paymentStatus === 'deposit_paid'
+    );
+    const paidCateringFullCents = paidFullCatering.reduce(
+      (sum, inq) => sum + (inq.quotedAmountCents || 0),
+      0
+    );
+    const cateringDepositsCents = depositCatering.reduce(
+      (sum, inq) => sum + (inq.depositAmountCents || 0),
+      0
+    );
+    const totalCateringCollectedCents =
+      paidCateringFullCents + cateringDepositsCents;
+
+    const combinedPaidCashflow =
+      paidOrderRevenue + paidGiftRevenue + totalCateringCollectedCents;
+
+    const pendingOrderEstimates = unpaidOrders.reduce(
       (sum, o) => sum + (o.subtotalCents || 0),
       0
     );
@@ -59,21 +107,29 @@ export const AdminAnalyticsTab: React.FC = () => {
       (c) => c >= 2
     ).length;
 
-    // Payment method breakdown
+    // Payment method breakdown across Orders, Gift Cards & Catering
     const paymentBreakdown: Array<{ label: string; cents: number }> = [
       { label: 'Stripe Card', cents: 0 },
       { label: 'Venmo', cents: 0 },
       { label: 'Cash', cents: 0 },
-      { label: 'Other', cents: 0 },
+      { label: 'Other / Deposit', cents: 0 },
     ];
     const addPayment = (status: string, cents: number) => {
       if (status === 'paid_stripe') paymentBreakdown[0].cents += cents;
       else if (status === 'paid_venmo') paymentBreakdown[1].cents += cents;
       else if (status === 'paid_cash') paymentBreakdown[2].cents += cents;
-      else if (status === 'paid_other') paymentBreakdown[3].cents += cents;
+      else if (status === 'paid_other' || status === 'deposit_paid') {
+        paymentBreakdown[3].cents += cents;
+      }
     };
     paidOrders.forEach((o) => addPayment(o.paymentStatus, o.subtotalCents || 0));
     paidGiftCards.forEach((g) => addPayment(g.paymentStatus, g.amountCents || 0));
+    paidFullCatering.forEach((inq) =>
+      addPayment(inq.paymentStatus || '', inq.quotedAmountCents || 0)
+    );
+    depositCatering.forEach((inq) =>
+      addPayment('deposit_paid', inq.depositAmountCents || 0)
+    );
 
     // Order Type mix
     const typeCounts = {
@@ -121,8 +177,17 @@ export const AdminAnalyticsTab: React.FC = () => {
 
     return {
       validOrderCount: validOrders.length,
-      totalPaidRevenue,
-      pendingRevenue,
+      paidOrderCount: paidOrders.length,
+      paidGiftCardCount: paidGiftCards.length,
+      paidCateringCount: paidFullCatering.length,
+      depositCateringCount: depositCatering.length,
+      paidOrderRevenue,
+      paidGiftRevenue,
+      paidCateringFullCents,
+      cateringDepositsCents,
+      totalCateringCollectedCents,
+      combinedPaidCashflow,
+      pendingOrderEstimates,
       totalDiscounts,
       avgOrderValue,
       uniqueOrderers,
@@ -134,8 +199,16 @@ export const AdminAnalyticsTab: React.FC = () => {
         .length,
       approvedReviewCount: approvedReviews.length,
       avgRating,
+      totalRsvpGuests: eventRsvps.reduce((sum, r) => sum + (r.partySize || 1), 0),
     };
-  }, [orders, giftCards, subscriptions, reviews]);
+  }, [orders, giftCards, inquiries, subscriptions, reviews, eventRsvps]);
+
+  const healthErrors = COVERAGE_ITEMS.filter(
+    (item) => Boolean(adminHealth[item.key].error)
+  );
+  const truncatedCollections = COVERAGE_ITEMS.filter(
+    (item) => adminHealth[item.key].truncated
+  );
 
   const handleExportFinancialCsv = () => {
     const esc = (v: string | number | null | undefined) =>
@@ -152,12 +225,16 @@ export const AdminAnalyticsTab: React.FC = () => {
         'Payment Status',
         'Promo Code',
         'Discount ($)',
-        'Net Total ($)',
+        'Amount ($)',
+        'Coverage Note',
       ]
         .map(esc)
         .join(','),
     ];
 
+    const orderCoverage = adminHealth.orders.truncated
+      ? `Truncated at ${orders.length} loaded`
+      : 'Complete';
     orders.forEach((o) => {
       rows.push(
         [
@@ -171,12 +248,16 @@ export const AdminAnalyticsTab: React.FC = () => {
           o.promoCode || '',
           ((o.discountCents || 0) / 100).toFixed(2),
           (o.subtotalCents / 100).toFixed(2),
+          orderCoverage,
         ]
           .map(esc)
           .join(',')
       );
     });
 
+    const gcCoverage = adminHealth.giftCards.truncated
+      ? `Truncated at ${giftCards.length} loaded`
+      : 'Complete';
     giftCards.forEach((g) => {
       rows.push(
         [
@@ -190,13 +271,52 @@ export const AdminAnalyticsTab: React.FC = () => {
           '',
           '0.00',
           (g.amountCents / 100).toFixed(2),
+          gcCoverage,
         ]
           .map(esc)
           .join(',')
       );
     });
 
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const inqCoverage = adminHealth.inquiries.truncated
+      ? `Truncated at ${inquiries.length} loaded`
+      : 'Complete';
+    inquiries
+      .filter(
+        (inq) =>
+          (inq.quotedAmountCents ?? 0) > 0 || (inq.depositAmountCents ?? 0) > 0
+      )
+      .forEach((inq) => {
+        const collectedCents =
+          inq.paymentStatus === 'deposit_paid'
+            ? inq.depositAmountCents || 0
+            : inq.paymentStatus && inq.paymentStatus.startsWith('paid_')
+              ? inq.quotedAmountCents || 0
+              : inq.quotedAmountCents || 0;
+        rows.push(
+          [
+            inq.paymentStatus === 'deposit_paid'
+              ? 'Catering Deposit'
+              : 'Catering',
+            inq.id,
+            inq.eventType,
+            inq.customerName,
+            inq.email,
+            inq.status,
+            inq.paymentStatus || 'unpaid',
+            '',
+            '0.00',
+            (collectedCents / 100).toFixed(2),
+            inqCoverage,
+          ]
+            .map(esc)
+            .join(',')
+        );
+      });
+
+    const blob = new Blob([rows.join('\n')], {
+      type: 'text/csv;charset=utf-8;',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -207,7 +327,14 @@ export const AdminAnalyticsTab: React.FC = () => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    setFeedback('Exported full financial summary CSV for bookkeeping.');
+
+    setFeedback(
+      truncatedCollections.length > 0
+        ? `Exported CSV (${orders.length} orders, ${giftCards.length} gift cards, ${inquiries.length} catering inquiries). Note: ${truncatedCollections
+            .map((c) => c.label)
+            .join(', ')} hit page limit — load more first for full historical totals.`
+        : `Exported complete bookkeeping CSV (${orders.length} orders, ${giftCards.length} gift cards, and quoted catering records).`
+    );
   };
 
   const maxDishUnits = metrics.topDishes[0]?.units || 1;
@@ -224,8 +351,8 @@ export const AdminAnalyticsTab: React.FC = () => {
             Business Insights &amp; Revenue
           </h2>
           <p className="mt-1 text-sm text-[#625A5C]">
-            Live kitchen performance computed directly from your Firestore
-            orders, gift cards, subscriptions, and approved reviews.
+            Separate revenue streams for Meal/Menu Orders, Gift Card Sales, and
+            Catering Deposits/Payments, with live Firestore query coverage.
           </p>
         </div>
 
@@ -246,21 +373,136 @@ export const AdminAnalyticsTab: React.FC = () => {
         </div>
       )}
 
-      {/* Primary KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Data Coverage & Query Health Banner */}
+      <section className="bg-[#FCF9F7] border border-[#E8DFE0] rounded-3xl p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="w-4 h-4 text-[#4E632B]" />
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1F1D1E]">
+              Firestore Data Coverage &amp; Query Health
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {adminHealth.orders.truncated && (
+              <button
+                type="button"
+                disabled={loadingMoreOrders}
+                onClick={() => loadMoreOrders()}
+                className="min-h-[32px] px-3.5 rounded-full bg-[#1F1D1E] text-white text-[11px] font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+              >
+                {loadingMoreOrders ? 'Loading Orders…' : 'Load More Orders'}
+              </button>
+            )}
+            {adminHealth.giftCards.truncated && (
+              <button
+                type="button"
+                disabled={loadingMoreGiftCards}
+                onClick={() => loadMoreGiftCards()}
+                className="min-h-[32px] px-3.5 rounded-full bg-[#1F1D1E] text-white text-[11px] font-semibold hover:bg-[#3A3537] disabled:opacity-50"
+              >
+                {loadingMoreGiftCards
+                  ? 'Loading Gift Cards…'
+                  : 'Load More Gift Cards'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          {COVERAGE_ITEMS.map((item) => {
+            const h = adminHealth[item.key];
+            return (
+              <div
+                key={item.key}
+                className={`rounded-xl border px-3 py-2 bg-white ${
+                  h.error
+                    ? 'border-[#EBC8D3] bg-[#FDF3F5]'
+                    : h.truncated
+                      ? 'border-[#E6C88C]'
+                      : 'border-[#E8DFE0]'
+                }`}
+              >
+                <p className="text-[11px] text-[#625A5C]">{item.label}</p>
+                <p className="font-semibold text-[#1F1D1E] tabular-nums mt-0.5">
+                  {h.error ? 'Error' : `${h.loaded} loaded`}
+                </p>
+                <p className="text-[10px] text-[#8F8588]">
+                  {h.error
+                    ? 'Query failed'
+                    : h.truncated
+                      ? `Cap reached (${h.limit}+)`
+                      : 'Full range loaded'}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        {healthErrors.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] px-3.5 py-2.5 text-xs text-[#A51141] space-y-1"
+          >
+            {healthErrors.map((item) => (
+              <p key={item.key} className="flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  <strong>{item.label}:</strong> {adminHealth[item.key].error}
+                </span>
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Separated Revenue Streams Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">Confirmed Paid Revenue</p>
+          <p className="text-xs font-medium text-[#625A5C]">
+            Paid Meal &amp; Menu Orders
+          </p>
           <p className="font-display text-4xl font-semibold text-[#4E632B] tabular-nums mt-1">
-            {formatCurrencyCents(metrics.totalPaidRevenue)}
+            {formatCurrencyCents(metrics.paidOrderRevenue)}
           </p>
           <p className="text-[11px] text-[#8F8588] mt-1">
-            Pending unpaid: {formatCurrencyCents(metrics.pendingRevenue)}
+            {metrics.paidOrderCount} paid orders · Unpaid estimates:{' '}
+            {formatCurrencyCents(metrics.pendingOrderEstimates)}
           </p>
         </div>
 
         <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">Average Order Value</p>
+          <p className="text-xs font-medium text-[#625A5C]">
+            Paid Gift Card Sales
+          </p>
+          <p className="font-display text-4xl font-semibold text-[#C91852] tabular-nums mt-1">
+            {formatCurrencyCents(metrics.paidGiftRevenue)}
+          </p>
+          <p className="text-[11px] text-[#8F8588] mt-1">
+            {metrics.paidGiftCardCount} paid cards (tracked separately from order sales)
+          </p>
+        </div>
+
+        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+          <p className="text-xs font-medium text-[#625A5C]">
+            Paid Catering &amp; Deposits
+          </p>
           <p className="font-display text-4xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
+            {formatCurrencyCents(metrics.totalCateringCollectedCents)}
+          </p>
+          <p className="text-[11px] text-[#8F8588] mt-1">
+            Full paid ({metrics.paidCateringCount}):{' '}
+            {formatCurrencyCents(metrics.paidCateringFullCents)} · Deposits (
+            {metrics.depositCateringCount}):{' '}
+            {formatCurrencyCents(metrics.cateringDepositsCents)}
+          </p>
+        </div>
+      </div>
+
+      {/* Customer & Operations KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+          <p className="text-xs font-medium text-[#625A5C]">Average Order Value</p>
+          <p className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
             {formatCurrencyCents(metrics.avgOrderValue)}
           </p>
           <p className="text-[11px] text-[#8F8588] mt-1">
@@ -270,7 +512,7 @@ export const AdminAnalyticsTab: React.FC = () => {
 
         <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">Repeat Customers</p>
-          <p className="font-display text-4xl font-semibold text-[#C91852] tabular-nums mt-1">
+          <p className="font-display text-3xl font-semibold text-[#C91852] tabular-nums mt-1">
             {metrics.repeatOrderers}
           </p>
           <p className="text-[11px] text-[#8F8588] mt-1">
@@ -279,8 +521,20 @@ export const AdminAnalyticsTab: React.FC = () => {
         </div>
 
         <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+          <p className="text-xs font-medium text-[#625A5C]">
+            Pop-Up RSVPs &amp; Plans
+          </p>
+          <p className="font-display text-3xl font-semibold text-[#4E632B] tabular-nums mt-1">
+            {metrics.totalRsvpGuests}
+          </p>
+          <p className="text-[11px] text-[#8F8588] mt-1">
+            RSVP guests · {metrics.activeSubscriptions} active meal prep plans
+          </p>
+        </div>
+
+        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">Community Rating</p>
-          <p className="font-display text-4xl font-semibold text-[#1F1D1E] tabular-nums mt-1 flex items-center gap-1.5">
+          <p className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums mt-1 flex items-center gap-1.5">
             {metrics.avgRating !== null ? (
               <>
                 <span>{metrics.avgRating.toFixed(1)}</span>
@@ -291,8 +545,7 @@ export const AdminAnalyticsTab: React.FC = () => {
             )}
           </p>
           <p className="text-[11px] text-[#8F8588] mt-1">
-            {metrics.approvedReviewCount} approved reviews · {metrics.activeSubscriptions}{' '}
-            active plans
+            {metrics.approvedReviewCount} approved reviews
           </p>
         </div>
       </div>
@@ -303,14 +556,14 @@ export const AdminAnalyticsTab: React.FC = () => {
           <div className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-[#4E632B]" />
             <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-              Confirmed Revenue by Channel
+              Confirmed Collections by Channel
             </h3>
           </div>
 
           <div className="space-y-3.5">
             {metrics.paymentBreakdown.map((ch) => {
               const widthPct =
-                metrics.totalPaidRevenue > 0
+                metrics.combinedPaidCashflow > 0
                   ? Math.max(4, Math.round((ch.cents / maxPaymentCents) * 100))
                   : 0;
               return (
@@ -332,14 +585,22 @@ export const AdminAnalyticsTab: React.FC = () => {
             })}
           </div>
 
-          {metrics.totalDiscounts > 0 && (
-            <p className="text-xs text-[#625A5C] pt-2 border-t border-[#E8DFE0]">
-              Total promo savings honored:{' '}
-              <strong className="text-[#4E632B] tabular-nums">
-                {formatCurrencyCents(metrics.totalDiscounts)}
+          <div className="pt-2 border-t border-[#E8DFE0] space-y-1 text-xs text-[#625A5C]">
+            <p>
+              Combined collected cashflow (Orders + Gift Cards + Catering):{' '}
+              <strong className="text-[#1F1D1E] tabular-nums">
+                {formatCurrencyCents(metrics.combinedPaidCashflow)}
               </strong>
             </p>
-          )}
+            {metrics.totalDiscounts > 0 && (
+              <p>
+                Total promo savings honored:{' '}
+                <strong className="text-[#4E632B] tabular-nums">
+                  {formatCurrencyCents(metrics.totalDiscounts)}
+                </strong>
+              </p>
+            )}
+          </div>
         </section>
 
         <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 space-y-4">
@@ -389,15 +650,22 @@ export const AdminAnalyticsTab: React.FC = () => {
 
           <div className="pt-3 border-t border-[#E8DFE0] flex flex-wrap gap-3 text-[11px] text-[#625A5C]">
             <span>
-              Pickup: <strong className="text-[#1F1D1E]">{metrics.typeCounts.menu_pickup}</strong>
+              Pickup:{' '}
+              <strong className="text-[#1F1D1E]">
+                {metrics.typeCounts.menu_pickup}
+              </strong>
             </span>
             <span>
               Pop-Up Preorders:{' '}
-              <strong className="text-[#1F1D1E]">{metrics.typeCounts.popup_preorder}</strong>
+              <strong className="text-[#1F1D1E]">
+                {metrics.typeCounts.popup_preorder}
+              </strong>
             </span>
             <span>
               Meal Prep:{' '}
-              <strong className="text-[#1F1D1E]">{metrics.typeCounts.meal_prep}</strong>
+              <strong className="text-[#1F1D1E]">
+                {metrics.typeCounts.meal_prep}
+              </strong>
             </span>
           </div>
         </section>

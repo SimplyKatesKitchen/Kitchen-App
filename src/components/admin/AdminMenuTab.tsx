@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Share2, Trash2, X } from 'lucide-react';
 import { useAppData, type MenuItemDraft } from '../../context/AppDataContext';
 import {
   DEFAULT_BRAND_MEDIA_LIBRARY,
+  DIETARY_TAGS,
   MENU_CATEGORIES,
 } from '../../lib/constants';
 import { formatPrice, validateMenuInput } from '../../lib/validation';
 import { SmartImage } from '../SmartImage';
 import type {
+  DietaryTag,
   MenuAvailability,
   MenuCategory,
   MenuItem,
@@ -21,6 +23,8 @@ const EMPTY_FORM = {
   priceDollars: '',
   priceLabel: '',
   ingredients: '',
+  allergens: '',
+  dietaryTags: [] as DietaryTag[],
   calories: '',
   proteinGrams: '',
   carbsGrams: '',
@@ -36,13 +40,20 @@ const EMPTY_FORM = {
 };
 
 export const AdminMenuTab: React.FC = () => {
-  const { menuItems, createMenuItem, updateMenuItem, deleteMenuItem } =
-    useAppData();
+  const {
+    siteConfig,
+    menuItems,
+    createMenuItem,
+    updateMenuItem,
+    deleteMenuItem,
+  } = useAppData();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [copiedDrop, setCopiedDrop] = useState(false);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   const openNew = () => {
     setEditingId(null);
@@ -63,6 +74,8 @@ export const AdminMenuTab: React.FC = () => {
           : '',
       priceLabel: item.priceLabel || '',
       ingredients: item.ingredients || '',
+      allergens: item.allergens || '',
+      dietaryTags: Array.isArray(item.dietaryTags) ? item.dietaryTags : [],
       calories:
         item.nutrition?.calories != null ? String(item.nutrition.calories) : '',
       proteinGrams:
@@ -133,6 +146,8 @@ export const AdminMenuTab: React.FC = () => {
       priceCents,
       priceLabel: form.priceLabel,
       ingredients: form.ingredients,
+      allergens: form.allergens,
+      dietaryTags: form.dietaryTags,
       nutrition: hasNutrition
         ? {
             calories: toOptNum(form.calories),
@@ -190,6 +205,84 @@ export const AdminMenuTab: React.FC = () => {
     }
   };
 
+  const handleDuplicate = async (item: MenuItem) => {
+    setDuplicatingId(item.id);
+    try {
+      await createMenuItem({
+        name: `${item.name} (Copy)`.slice(0, 120),
+        category: item.category,
+        description: item.description,
+        priceCents: item.priceCents ?? null,
+        priceLabel: item.priceLabel || '',
+        ingredients: item.ingredients || '',
+        allergens: item.allergens || '',
+        dietaryTags: Array.isArray(item.dietaryTags) ? item.dietaryTags : [],
+        nutrition: item.nutrition ?? null,
+        imageUrl: item.imageUrl || '',
+        status: 'draft',
+        availability: item.availability,
+        featured: false,
+        sortOrder: menuItems.length,
+        isDevelopmentSample: Boolean(item.isDevelopmentSample),
+      });
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
+
+  const publishedAvailable = menuItems.filter(
+    (m) => m.status === 'published' && m.availability !== 'sold_out'
+  );
+
+  const handleCopyWeeklyDropPost = async () => {
+    const lines: string[] = [
+      `✨ ${siteConfig.businessName} — This Week's Fresh Menu Drop ✨`,
+      '',
+    ];
+    publishedAvailable.forEach((item) => {
+      const priceText = formatPrice(item.priceCents, item.priceLabel);
+      const tags =
+        item.dietaryTags && item.dietaryTags.length > 0
+          ? ` [${item.dietaryTags.join(' · ')}]`
+          : '';
+      lines.push(`• ${item.name} — ${priceText}${tags}`);
+    });
+    if (siteConfig.pickupWindows?.trim()) {
+      const windows = siteConfig.pickupWindows
+        .split(/[\n,]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(' | ');
+      if (windows) {
+        lines.push('', `Pickup Windows: ${windows}`);
+      }
+    }
+    const url =
+      siteConfig.websiteUrl?.trim() ||
+      'https://simplykateskitchen.github.io/Kitchen-App/';
+    lines.push('', `Order online now: ${url}`);
+    if (siteConfig.instagramHandle?.trim()) {
+      lines.push(siteConfig.instagramHandle.trim());
+    }
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedDrop(true);
+      window.setTimeout(() => setCopiedDrop(false), 2600);
+    } catch {
+      // Clipboard blocked in restricted context
+    }
+  };
+
+  const toggleDietaryTag = (tag: DietaryTag) => {
+    setForm((prev) => ({
+      ...prev,
+      dietaryTags: prev.dietaryTags.includes(tag)
+        ? prev.dietaryTags.filter((t) => t !== tag)
+        : [...prev.dietaryTags, tag],
+    }));
+  };
+
   const photoChoices = DEFAULT_BRAND_MEDIA_LIBRARY.filter(
     (m) => !m.isVideo && m.category !== 'qr'
   );
@@ -202,10 +295,29 @@ export const AdminMenuTab: React.FC = () => {
             Weekly Menu &amp; Products
           </h2>
           <p className="mt-1 text-sm text-[#625A5C]">
-            Create, edit, publish, unpublish, and mark items as sold out.
+            Create, duplicate, tag, publish, and share weekly drops in one tap.
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          {publishedAvailable.length > 0 && (
+            <button
+              type="button"
+              onClick={handleCopyWeeklyDropPost}
+              className="min-h-[42px] px-4 rounded-full border border-[#CBD6B6] bg-[#EEF2E6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5] transition-colors inline-flex items-center gap-1.5"
+            >
+              {copiedDrop ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Drop Post Copied!</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Copy Weekly Drop Post</span>
+                </>
+              )}
+            </button>
+          )}
           {menuItems.length === 0 && (
             <button
               type="button"
@@ -288,6 +400,18 @@ export const AdminMenuTab: React.FC = () => {
                   <p className="text-xs text-[#625A5C] tabular-nums">
                     {formatPrice(item.priceCents, item.priceLabel)}
                   </p>
+                  {item.dietaryTags && item.dietaryTags.length > 0 && (
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {item.dietaryTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[10px] font-semibold"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -316,6 +440,16 @@ export const AdminMenuTab: React.FC = () => {
                   className="min-h-[38px] px-3.5 rounded-full border border-[#E8DFE0] text-xs font-medium text-[#1F1D1E] hover:bg-[#FDF3F5]"
                 >
                   {item.availability === 'sold_out' ? 'Mark Available' : 'Sold Out'}
+                </button>
+                <button
+                  type="button"
+                  disabled={duplicatingId === item.id}
+                  onClick={() => handleDuplicate(item)}
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-[#E8DFE0] text-[#5C5255] hover:bg-[#FDF3F5] hover:text-[#1F1D1E] disabled:opacity-50"
+                  aria-label={`Duplicate ${item.name}`}
+                  title="Duplicate as Draft"
+                >
+                  <Copy className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
@@ -478,6 +612,48 @@ export const AdminMenuTab: React.FC = () => {
                   }
                   className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3 text-sm"
                 />
+              </div>
+
+              <div className="space-y-3 pt-2 border-t border-[#E8DFE0]">
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5">
+                    Dietary Tags (Optional)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {DIETARY_TAGS.map((tag) => {
+                      const active = form.dietaryTags.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleDietaryTag(tag)}
+                          className={`min-h-[34px] px-3 rounded-full text-xs font-semibold border transition-colors ${
+                            active
+                              ? 'bg-[#4E632B] text-white border-[#4E632B]'
+                              : 'bg-[#FCF9F7] text-[#5C5255] border-[#E8DFE0] hover:border-[#CBD6B6]'
+                          }`}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Allergen Notice (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={300}
+                    value={form.allergens}
+                    onChange={(e) =>
+                      setForm({ ...form, allergens: e.target.value })
+                    }
+                    placeholder="e.g. Contains dairy, tree nuts, or wheat"
+                    className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+                  />
+                </div>
               </div>
 
               {/* Nutrition */}

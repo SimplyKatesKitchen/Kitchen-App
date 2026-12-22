@@ -4,23 +4,29 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { DEFAULT_SITE_CONFIG } from '../lib/constants';
+import { DEFAULT_SITE_CONFIG, DIETARY_TAGS } from '../lib/constants';
 import {
   OperationType,
   auth,
@@ -29,6 +35,8 @@ import {
 } from '../lib/firebase';
 import { clampText, generateOrderNumber, LIMITS, sanitizeId } from '../lib/validation';
 import type {
+  AdminCollectionHealth,
+  AdminCollectionKey,
   Announcement,
   AnnouncementActionRoute,
   AnnouncementCategory,
@@ -36,6 +44,7 @@ import type {
   CateringPaymentStatus,
   CustomerOrder,
   CustomerReview,
+  DietaryTag,
   EventRsvp,
   EventType,
   GiftCard,
@@ -61,12 +70,53 @@ import type {
   PublishStatus,
   ReviewCategory,
   ReviewStatus,
+  RewardAward,
   RewardsAccount,
   SiteConfig,
+  StaffNote,
+  StaffNoteTarget,
   SubscriptionStatus,
   UserProfile,
 } from '../types';
 import { useAuth } from './AuthContext';
+
+const ADMIN_LIMITS: Record<AdminCollectionKey, number> = {
+  orders: 100,
+  inquiries: 100,
+  customers: 100,
+  subscriptions: 100,
+  rewardsAccounts: 100,
+  giftCards: 100,
+  eventRsvps: 200,
+  staffNotes: 500,
+  rewardAwards: 200,
+};
+
+function createInitialAdminHealth(): Record<
+  AdminCollectionKey,
+  AdminCollectionHealth
+> {
+  return {
+    orders: { loaded: 0, limit: ADMIN_LIMITS.orders, truncated: false, error: null },
+    inquiries: { loaded: 0, limit: ADMIN_LIMITS.inquiries, truncated: false, error: null },
+    customers: { loaded: 0, limit: ADMIN_LIMITS.customers, truncated: false, error: null },
+    subscriptions: { loaded: 0, limit: ADMIN_LIMITS.subscriptions, truncated: false, error: null },
+    rewardsAccounts: { loaded: 0, limit: ADMIN_LIMITS.rewardsAccounts, truncated: false, error: null },
+    giftCards: { loaded: 0, limit: ADMIN_LIMITS.giftCards, truncated: false, error: null },
+    eventRsvps: { loaded: 0, limit: ADMIN_LIMITS.eventRsvps, truncated: false, error: null },
+    staffNotes: { loaded: 0, limit: ADMIN_LIMITS.staffNotes, truncated: false, error: null },
+    rewardAwards: { loaded: 0, limit: ADMIN_LIMITS.rewardAwards, truncated: false, error: null },
+  };
+}
+
+function getStaffNoteDocId(targetCollection: StaffNoteTarget, targetId: string): string {
+  return `${targetCollection}__${targetId}`;
+}
+
+function formatQueryError(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  return 'Query failed to load from Firestore.';
+}
 
 export interface MenuItemDraft {
   name: string;
@@ -75,6 +125,8 @@ export interface MenuItemDraft {
   priceCents?: number | null;
   priceLabel?: string;
   ingredients?: string;
+  allergens?: string;
+  dietaryTags?: DietaryTag[];
   nutrition?: NutritionInfo | null;
   imageUrl?: string;
   status: PublishStatus;
@@ -127,6 +179,7 @@ export interface OrderDraft {
   email: string;
   phone: string;
   preferredDate?: string;
+  pickupWindow?: string;
   notes?: string;
   items: OrderLineItem[];
   subtotalCents: number;
@@ -226,11 +279,38 @@ interface AppDataContextValue {
   rewardsAccounts: RewardsAccount[];
   giftCards: GiftCard[];
   eventRsvps: EventRsvp[];
+  staffNotesMap: Record<string, string>;
+  rewardAwards: RewardAward[];
+  adminHealth: Record<AdminCollectionKey, AdminCollectionHealth>;
+  legacyAdminNotesCount: number;
   loadingPublic: boolean;
   loadingAdmin: boolean;
+  loadingMoreOrders: boolean;
+  loadingMoreGiftCards: boolean;
   refreshPublicData: () => Promise<void>;
   refreshCustomerData: () => Promise<void>;
   refreshAdminData: () => Promise<void>;
+  loadMoreOrders: () => Promise<void>;
+  loadMoreGiftCards: () => Promise<void>;
+  getStaffNote: (
+    targetCollection: StaffNoteTarget,
+    targetId: string,
+    legacyFallback?: string | null
+  ) => string;
+  saveStaffNote: (
+    targetCollection: StaffNoteTarget,
+    targetId: string,
+    note: string
+  ) => Promise<void>;
+  migrateLegacyAdminNotes: () => Promise<{ migrated: number; cleaned: number }>;
+  awardOrderPointsAtomic: (params: {
+    orderId: string;
+    orderNumber: string;
+    userId: string;
+    customerName: string;
+    email: string;
+    points: number;
+  }) => Promise<void>;
   createMenuItem: (draft: MenuItemDraft) => Promise<void>;
   updateMenuItem: (id: string, draft: Partial<MenuItemDraft>) => Promise<void>;
   deleteMenuItem: (id: string) => Promise<void>;
@@ -344,8 +424,29 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [rewardsAccounts, setRewardsAccounts] = useState<RewardsAccount[]>([]);
   const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
   const [eventRsvps, setEventRsvps] = useState<EventRsvp[]>([]);
+  const [staffNotesMap, setStaffNotesMap] = useState<Record<string, string>>({});
+  const [rewardAwards, setRewardAwards] = useState<RewardAward[]>([]);
+  const [adminHealth, setAdminHealth] = useState<
+    Record<AdminCollectionKey, AdminCollectionHealth>
+  >(() => createInitialAdminHealth());
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
+  const [loadingMoreOrders, setLoadingMoreOrders] = useState(false);
+  const [loadingMoreGiftCards, setLoadingMoreGiftCards] = useState(false);
+
+  const lastOrderDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const lastGiftCardDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  const legacyAdminNotesCount = useMemo(() => {
+    const hasLegacy = (val?: string | null) =>
+      typeof val === 'string' && val.trim().length > 0;
+    return (
+      orders.filter((o) => hasLegacy(o.adminNotes)).length +
+      inquiries.filter((i) => hasLegacy(i.adminNotes)).length +
+      giftCards.filter((g) => hasLegacy(g.adminNotes)).length +
+      subscriptions.filter((s) => hasLegacy(s.adminNotes)).length
+    );
+  }, [orders, inquiries, giftCards, subscriptions]);
 
   const refreshPublicData = useCallback(async () => {
     setLoadingPublic(true);
@@ -672,102 +773,615 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setRewardsAccounts([]);
       setGiftCards([]);
       setEventRsvps([]);
+      setStaffNotesMap({});
+      setRewardAwards([]);
+      setAdminHealth(createInitialAdminHealth());
+      lastOrderDocRef.current = null;
+      lastGiftCardDocRef.current = null;
       return;
     }
     setLoadingAdmin(true);
     try {
-      const [inqSnap, userSnap, ordSnap, subSnap, rewSnap, gcSnap, rsvpSnap] =
-        await Promise.all([
+      const safeFetch = async <T,>(
+        key: AdminCollectionKey,
+        run: () => Promise<T>
+      ): Promise<{ ok: true; data: T } | { ok: false; error: string }> => {
+        try {
+          const data = await run();
+          return { ok: true, data };
+        } catch (err) {
+          console.warn(`Admin collection "${key}" query error:`, err);
+          return { ok: false, error: formatQueryError(err) };
+        }
+      };
+
+      const [
+        inqRes,
+        userRes,
+        ordRes,
+        subRes,
+        rewRes,
+        gcRes,
+        rsvpRes,
+        notesRes,
+        awardsRes,
+      ] = await Promise.all([
+        safeFetch('inquiries', () =>
           getDocs(
             query(
               collection(db, 'cateringInquiries'),
               orderBy('createdAt', 'desc'),
-              limit(100)
+              limit(ADMIN_LIMITS.inquiries)
             )
-          ),
-          getDocs(query(collection(db, 'users'), limit(100))),
+          )
+        ),
+        safeFetch('customers', () =>
+          getDocs(query(collection(db, 'users'), limit(ADMIN_LIMITS.customers)))
+        ),
+        safeFetch('orders', () =>
           getDocs(
             query(
               collection(db, 'orders'),
               orderBy('createdAt', 'desc'),
-              limit(100)
+              limit(ADMIN_LIMITS.orders)
             )
-          ).catch(() => null),
+          )
+        ),
+        safeFetch('subscriptions', () =>
           getDocs(
             query(
               collection(db, 'mealPrepSubscriptions'),
               orderBy('createdAt', 'desc'),
-              limit(100)
+              limit(ADMIN_LIMITS.subscriptions)
             )
-          ).catch(() => null),
-          getDocs(query(collection(db, 'rewardsAccounts'), limit(100))).catch(
-            () => null
-          ),
+          )
+        ),
+        safeFetch('rewardsAccounts', () =>
+          getDocs(
+            query(
+              collection(db, 'rewardsAccounts'),
+              limit(ADMIN_LIMITS.rewardsAccounts)
+            )
+          )
+        ),
+        safeFetch('giftCards', () =>
           getDocs(
             query(
               collection(db, 'giftCards'),
               orderBy('createdAt', 'desc'),
-              limit(100)
+              limit(ADMIN_LIMITS.giftCards)
             )
-          ).catch(() => null),
+          )
+        ),
+        safeFetch('eventRsvps', () =>
           getDocs(
             query(
               collection(db, 'eventRsvps'),
               orderBy('createdAt', 'desc'),
-              limit(200)
+              limit(ADMIN_LIMITS.eventRsvps)
             )
-          ).catch(() => null),
-        ]);
-      setInquiries(
-        inqSnap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CateringInquiry, 'id'>),
-        }))
-      );
-      setCustomers(userSnap.docs.map((d) => d.data() as UserProfile));
-      if (ordSnap) {
+          )
+        ),
+        safeFetch('staffNotes', () =>
+          getDocs(
+            query(collection(db, 'staffNotes'), limit(ADMIN_LIMITS.staffNotes))
+          )
+        ),
+        safeFetch('rewardAwards', () =>
+          getDocs(
+            query(
+              collection(db, 'rewardAwards'),
+              limit(ADMIN_LIMITS.rewardAwards)
+            )
+          )
+        ),
+      ]);
+
+      const nextHealth = createInitialAdminHealth();
+
+      if (inqRes.ok) {
+        setInquiries(
+          inqRes.data.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CateringInquiry, 'id'>),
+          }))
+        );
+        nextHealth.inquiries = {
+          loaded: inqRes.data.docs.length,
+          limit: ADMIN_LIMITS.inquiries,
+          truncated: inqRes.data.docs.length >= ADMIN_LIMITS.inquiries,
+          error: null,
+        };
+      } else {
+        nextHealth.inquiries.error = inqRes.error;
+      }
+
+      if (userRes.ok) {
+        setCustomers(userRes.data.docs.map((d) => d.data() as UserProfile));
+        nextHealth.customers = {
+          loaded: userRes.data.docs.length,
+          limit: ADMIN_LIMITS.customers,
+          truncated: userRes.data.docs.length >= ADMIN_LIMITS.customers,
+          error: null,
+        };
+      } else {
+        nextHealth.customers.error = userRes.error;
+      }
+
+      if (ordRes.ok) {
+        const docs = ordRes.data.docs;
+        lastOrderDocRef.current = docs.length > 0 ? docs[docs.length - 1] : null;
         setOrders(
-          ordSnap.docs.map((d) => ({
+          docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<CustomerOrder, 'id'>),
           }))
         );
+        nextHealth.orders = {
+          loaded: docs.length,
+          limit: ADMIN_LIMITS.orders,
+          truncated: docs.length >= ADMIN_LIMITS.orders,
+          error: null,
+        };
+      } else {
+        nextHealth.orders.error = ordRes.error;
       }
-      if (subSnap) {
+
+      if (subRes.ok) {
         setSubscriptions(
-          subSnap.docs.map((d) => ({
+          subRes.data.docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<MealPrepSubscription, 'id'>),
           }))
         );
+        nextHealth.subscriptions = {
+          loaded: subRes.data.docs.length,
+          limit: ADMIN_LIMITS.subscriptions,
+          truncated: subRes.data.docs.length >= ADMIN_LIMITS.subscriptions,
+          error: null,
+        };
+      } else {
+        nextHealth.subscriptions.error = subRes.error;
       }
-      if (rewSnap) {
+
+      if (rewRes.ok) {
         setRewardsAccounts(
-          rewSnap.docs.map((d) => d.data() as RewardsAccount)
+          rewRes.data.docs.map((d) => d.data() as RewardsAccount)
         );
+        nextHealth.rewardsAccounts = {
+          loaded: rewRes.data.docs.length,
+          limit: ADMIN_LIMITS.rewardsAccounts,
+          truncated: rewRes.data.docs.length >= ADMIN_LIMITS.rewardsAccounts,
+          error: null,
+        };
+      } else {
+        nextHealth.rewardsAccounts.error = rewRes.error;
       }
-      if (gcSnap) {
+
+      if (gcRes.ok) {
+        const docs = gcRes.data.docs;
+        lastGiftCardDocRef.current =
+          docs.length > 0 ? docs[docs.length - 1] : null;
         setGiftCards(
-          gcSnap.docs.map((d) => ({
+          docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<GiftCard, 'id'>),
           }))
         );
+        nextHealth.giftCards = {
+          loaded: docs.length,
+          limit: ADMIN_LIMITS.giftCards,
+          truncated: docs.length >= ADMIN_LIMITS.giftCards,
+          error: null,
+        };
+      } else {
+        nextHealth.giftCards.error = gcRes.error;
       }
-      if (rsvpSnap) {
+
+      if (rsvpRes.ok) {
         setEventRsvps(
-          rsvpSnap.docs.map((d) => ({
+          rsvpRes.data.docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<EventRsvp, 'id'>),
           }))
         );
+        nextHealth.eventRsvps = {
+          loaded: rsvpRes.data.docs.length,
+          limit: ADMIN_LIMITS.eventRsvps,
+          truncated: rsvpRes.data.docs.length >= ADMIN_LIMITS.eventRsvps,
+          error: null,
+        };
+      } else {
+        nextHealth.eventRsvps.error = rsvpRes.error;
       }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.LIST, 'admin-collections');
+
+      if (notesRes.ok) {
+        const nextMap: Record<string, string> = {};
+        notesRes.data.docs.forEach((d) => {
+          const data = d.data() as Omit<StaffNote, 'id'>;
+          if (typeof data.note === 'string') {
+            nextMap[d.id] = data.note;
+          }
+        });
+        setStaffNotesMap(nextMap);
+        nextHealth.staffNotes = {
+          loaded: notesRes.data.docs.length,
+          limit: ADMIN_LIMITS.staffNotes,
+          truncated: notesRes.data.docs.length >= ADMIN_LIMITS.staffNotes,
+          error: null,
+        };
+      } else {
+        nextHealth.staffNotes.error = notesRes.error;
+      }
+
+      if (awardsRes.ok) {
+        setRewardAwards(
+          awardsRes.data.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<RewardAward, 'id'>),
+          }))
+        );
+        nextHealth.rewardAwards = {
+          loaded: awardsRes.data.docs.length,
+          limit: ADMIN_LIMITS.rewardAwards,
+          truncated: awardsRes.data.docs.length >= ADMIN_LIMITS.rewardAwards,
+          error: null,
+        };
+      } else {
+        nextHealth.rewardAwards.error = awardsRes.error;
+      }
+
+      setAdminHealth(nextHealth);
     } finally {
       setLoadingAdmin(false);
     }
   }, [isAdmin]);
+
+  const loadMoreOrders = useCallback(async () => {
+    if (!isAdmin || !lastOrderDocRef.current || loadingMoreOrders) return;
+    setLoadingMoreOrders(true);
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'orders'),
+          orderBy('createdAt', 'desc'),
+          startAfter(lastOrderDocRef.current),
+          limit(ADMIN_LIMITS.orders)
+        )
+      );
+      const docs = snap.docs;
+      if (docs.length > 0) {
+        lastOrderDocRef.current = docs[docs.length - 1];
+      }
+      const nextItems = docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<CustomerOrder, 'id'>),
+      }));
+      let totalLoaded = orders.length;
+      setOrders((prev) => {
+        const seen = new Set(prev.map((o) => o.id));
+        const merged = [...prev];
+        nextItems.forEach((item) => {
+          if (!seen.has(item.id)) merged.push(item);
+        });
+        totalLoaded = merged.length;
+        return merged;
+      });
+      setAdminHealth((prev) => ({
+        ...prev,
+        orders: {
+          ...prev.orders,
+          loaded: totalLoaded,
+          truncated: docs.length >= ADMIN_LIMITS.orders,
+          error: null,
+        },
+      }));
+    } catch (err) {
+      setAdminHealth((prev) => ({
+        ...prev,
+        orders: { ...prev.orders, error: formatQueryError(err) },
+      }));
+    } finally {
+      setLoadingMoreOrders(false);
+    }
+  }, [isAdmin, loadingMoreOrders, orders.length]);
+
+  const loadMoreGiftCards = useCallback(async () => {
+    if (!isAdmin || !lastGiftCardDocRef.current || loadingMoreGiftCards) return;
+    setLoadingMoreGiftCards(true);
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'giftCards'),
+          orderBy('createdAt', 'desc'),
+          startAfter(lastGiftCardDocRef.current),
+          limit(ADMIN_LIMITS.giftCards)
+        )
+      );
+      const docs = snap.docs;
+      if (docs.length > 0) {
+        lastGiftCardDocRef.current = docs[docs.length - 1];
+      }
+      const nextItems = docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<GiftCard, 'id'>),
+      }));
+      let totalLoaded = giftCards.length;
+      setGiftCards((prev) => {
+        const seen = new Set(prev.map((g) => g.id));
+        const merged = [...prev];
+        nextItems.forEach((item) => {
+          if (!seen.has(item.id)) merged.push(item);
+        });
+        totalLoaded = merged.length;
+        return merged;
+      });
+      setAdminHealth((prev) => ({
+        ...prev,
+        giftCards: {
+          ...prev.giftCards,
+          loaded: totalLoaded,
+          truncated: docs.length >= ADMIN_LIMITS.giftCards,
+          error: null,
+        },
+      }));
+    } catch (err) {
+      setAdminHealth((prev) => ({
+        ...prev,
+        giftCards: { ...prev.giftCards, error: formatQueryError(err) },
+      }));
+    } finally {
+      setLoadingMoreGiftCards(false);
+    }
+  }, [isAdmin, loadingMoreGiftCards, giftCards.length]);
+
+  const getStaffNote = useCallback(
+    (
+      targetCollection: StaffNoteTarget,
+      targetId: string,
+      legacyFallback?: string | null
+    ): string => {
+      const key = getStaffNoteDocId(targetCollection, targetId);
+      if (Object.prototype.hasOwnProperty.call(staffNotesMap, key)) {
+        return staffNotesMap[key];
+      }
+      return legacyFallback ?? '';
+    },
+    [staffNotesMap]
+  );
+
+  const persistPrivateStaffNote = useCallback(
+    async (
+      targetCollection: StaffNoteTarget,
+      targetId: string,
+      rawNote: string,
+      stripLegacyParent = true
+    ) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      const noteId = getStaffNoteDocId(targetCollection, targetId);
+      const noteRef = doc(db, 'staffNotes', noteId);
+      const cleanNote = clampText(rawNote, LIMITS.adminNotes);
+
+      const existingSnap = await getDoc(noteRef);
+      if (!cleanNote) {
+        if (existingSnap.exists()) {
+          await deleteDoc(noteRef);
+        }
+        setStaffNotesMap((prev) => {
+          const next = { ...prev };
+          delete next[noteId];
+          return next;
+        });
+      } else if (existingSnap.exists()) {
+        await updateDoc(noteRef, {
+          note: cleanNote,
+          updatedBy: uid,
+          updatedAt: serverTimestamp(),
+        });
+        setStaffNotesMap((prev) => ({ ...prev, [noteId]: cleanNote }));
+      } else {
+        await setDoc(noteRef, {
+          targetCollection,
+          targetId,
+          note: cleanNote,
+          updatedBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setStaffNotesMap((prev) => ({ ...prev, [noteId]: cleanNote }));
+      }
+
+      if (stripLegacyParent) {
+        await updateDoc(doc(db, targetCollection, targetId), {
+          adminNotes: deleteField(),
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    },
+    []
+  );
+
+  const saveStaffNote = useCallback(
+    async (
+      targetCollection: StaffNoteTarget,
+      targetId: string,
+      note: string
+    ) => {
+      try {
+        await persistPrivateStaffNote(targetCollection, targetId, note, true);
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.WRITE,
+          `staffNotes/${getStaffNoteDocId(targetCollection, targetId)}`
+        );
+      }
+    },
+    [persistPrivateStaffNote, refreshAdminData]
+  );
+
+  const migrateLegacyAdminNotes = useCallback(async (): Promise<{
+    migrated: number;
+    cleaned: number;
+  }> => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error('Admin sign-in required.');
+
+    const targets: Array<{
+      col: StaffNoteTarget;
+      id: string;
+      legacyNote: string;
+    }> = [];
+
+    const collect = (
+      col: StaffNoteTarget,
+      records: Array<{ id: string; adminNotes?: string | null }>
+    ) => {
+      records.forEach((rec) => {
+        if (typeof rec.adminNotes === 'string' && rec.adminNotes.trim().length > 0) {
+          targets.push({ col, id: rec.id, legacyNote: rec.adminNotes.trim() });
+        }
+      });
+    };
+
+    collect('orders', orders);
+    collect('cateringInquiries', inquiries);
+    collect('giftCards', giftCards);
+    collect('mealPrepSubscriptions', subscriptions);
+
+    let migrated = 0;
+    let cleaned = 0;
+
+    for (const item of targets) {
+      const noteId = getStaffNoteDocId(item.col, item.id);
+      const noteRef = doc(db, 'staffNotes', noteId);
+      const existingSnap = await getDoc(noteRef);
+      if (!existingSnap.exists()) {
+        await setDoc(noteRef, {
+          targetCollection: item.col,
+          targetId: item.id,
+          note: clampText(item.legacyNote, LIMITS.adminNotes),
+          updatedBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        migrated += 1;
+      }
+      await updateDoc(doc(db, item.col, item.id), {
+        adminNotes: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+      cleaned += 1;
+    }
+
+    await refreshAdminData();
+    return { migrated, cleaned };
+  }, [orders, inquiries, giftCards, subscriptions, refreshAdminData]);
+
+  const awardOrderPointsAtomic = useCallback(
+    async (params: {
+      orderId: string;
+      orderNumber: string;
+      userId: string;
+      customerName: string;
+      email: string;
+      points: number;
+    }) => {
+      const adminUid = auth.currentUser?.uid;
+      if (!adminUid) throw new Error('Admin sign-in required.');
+      const pts = Math.max(1, Math.min(5000, Math.round(params.points)));
+      const awardId = `order_${params.orderId}`;
+      const awardRef = doc(db, 'rewardAwards', awardId);
+      const orderRef = doc(db, 'orders', params.orderId);
+      const rewardsRef = doc(db, 'rewardsAccounts', params.userId);
+
+      try {
+        await runTransaction(db, async (tx) => {
+          const [awardSnap, orderSnap, rewardsSnap] = await Promise.all([
+            tx.get(awardRef),
+            tx.get(orderRef),
+            tx.get(rewardsRef),
+          ]);
+
+          if (awardSnap.exists()) {
+            throw new Error(
+              'Loyalty points have already been awarded for this order.'
+            );
+          }
+          if (!orderSnap.exists()) {
+            throw new Error('Order record could not be found.');
+          }
+          const orderData = orderSnap.data() as Omit<CustomerOrder, 'id'>;
+          if (
+            typeof orderData.pointsAwarded === 'number' &&
+            orderData.pointsAwarded > 0
+          ) {
+            throw new Error(
+              'Loyalty points were already recorded on this order.'
+            );
+          }
+
+          const existingRewards = rewardsSnap.exists()
+            ? (rewardsSnap.data() as RewardsAccount)
+            : null;
+          const nextBalance = Math.max(
+            0,
+            (existingRewards?.pointsBalance ?? 0) + pts
+          );
+          const nextLifetime = Math.max(
+            0,
+            (existingRewards?.lifetimePoints ?? 0) + pts
+          );
+
+          tx.set(rewardsRef, {
+            userId: params.userId,
+            customerName: clampText(
+              params.customerName || existingRewards?.customerName,
+              120
+            ),
+            email: clampText(params.email || existingRewards?.email, 160),
+            pointsBalance: nextBalance,
+            lifetimePoints: nextLifetime,
+            lastNote: clampText(`Order ${params.orderNumber} reward`, 400),
+            updatedBy: adminUid,
+            updatedAt: serverTimestamp(),
+          });
+
+          tx.set(awardRef, {
+            orderId: params.orderId,
+            orderNumber: clampText(params.orderNumber, 40),
+            userId: params.userId,
+            points: pts,
+            awardedBy: adminUid,
+            createdAt: serverTimestamp(),
+          });
+
+          tx.update(orderRef, {
+            pointsAwarded: pts,
+            updatedAt: serverTimestamp(),
+          });
+        });
+
+        await refreshAdminData();
+        if (params.userId === auth.currentUser?.uid) {
+          refreshCustomerData().catch(() => {});
+        }
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          (error.message.includes('already been awarded') ||
+            error.message.includes('already recorded') ||
+            error.message.includes('could not be found'))
+        ) {
+          throw error;
+        }
+        handleFirestoreError(error, OperationType.WRITE, `rewardAwards/${awardId}`);
+      }
+    },
+    [refreshAdminData, refreshCustomerData]
+  );
 
   useEffect(() => {
     if (!authReady) return;
@@ -800,6 +1414,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             : null,
         priceLabel: clampText(draft.priceLabel, LIMITS.priceLabel),
         ingredients: clampText(draft.ingredients, LIMITS.ingredients),
+        allergens: clampText(draft.allergens, 300),
+        dietaryTags: Array.isArray(draft.dietaryTags)
+          ? Array.from(
+              new Set(
+                draft.dietaryTags.filter((tag): tag is DietaryTag =>
+                  DIETARY_TAGS.includes(tag)
+                )
+              )
+            )
+          : [],
         nutrition: draft.nutrition
           ? {
               calories: draft.nutrition.calories ?? null,
@@ -848,6 +1472,18 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updates.priceLabel = clampText(draft.priceLabel, LIMITS.priceLabel);
       if (draft.ingredients !== undefined)
         updates.ingredients = clampText(draft.ingredients, LIMITS.ingredients);
+      if (draft.allergens !== undefined)
+        updates.allergens = clampText(draft.allergens, 300);
+      if (draft.dietaryTags !== undefined)
+        updates.dietaryTags = Array.isArray(draft.dietaryTags)
+          ? Array.from(
+              new Set(
+                draft.dietaryTags.filter((tag): tag is DietaryTag =>
+                  DIETARY_TAGS.includes(tag)
+                )
+              )
+            )
+          : [];
       if (draft.nutrition !== undefined) updates.nutrition = draft.nutrition;
       if (draft.imageUrl !== undefined)
         updates.imageUrl = clampText(draft.imageUrl, LIMITS.url);
@@ -1016,9 +1652,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     ) => {
       const payload: Record<string, unknown> = {
         status: updates.status,
-        adminNotes: clampText(updates.adminNotes, LIMITS.adminNotes),
         updatedAt: serverTimestamp(),
       };
+      if (updates.adminNotes !== undefined) {
+        payload.adminNotes = deleteField();
+      }
       if (updates.quotedAmountCents !== undefined) {
         payload.quotedAmountCents =
           typeof updates.quotedAmountCents === 'number' &&
@@ -1042,6 +1680,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         payload.paymentStatus = updates.paymentStatus;
       }
       try {
+        if (updates.adminNotes !== undefined) {
+          await persistPrivateStaffNote(
+            'cateringInquiries',
+            id,
+            updates.adminNotes,
+            false
+          );
+        }
         await updateDoc(doc(db, 'cateringInquiries', id), payload);
         await refreshAdminData();
         if (user?.uid) refreshCustomerData().catch(() => {});
@@ -1053,13 +1699,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [user, refreshAdminData, refreshCustomerData]
+    [user, persistPrivateStaffNote, refreshAdminData, refreshCustomerData]
   );
 
   const deleteInquiry = useCallback(
     async (id: string) => {
       try {
         await deleteDoc(doc(db, 'cateringInquiries', id));
+        await deleteDoc(
+          doc(db, 'staffNotes', getStaffNoteDocId('cateringInquiries', id))
+        ).catch(() => {});
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(
@@ -1120,6 +1769,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           updates.operatingHours ?? siteConfig.operatingHours,
           LIMITS.operatingHours
         ),
+        pickupWindows: clampText(
+          updates.pickupWindows ?? siteConfig.pickupWindows,
+          500
+        ),
         aboutStory: clampText(
           updates.aboutStory ?? siteConfig.aboutStory,
           LIMITS.aboutStory
@@ -1169,6 +1822,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           contactPhone: merged.contactPhone,
           serviceArea: merged.serviceArea,
           operatingHours: merged.operatingHours,
+          pickupWindows: merged.pickupWindows,
           aboutStory: merged.aboutStory,
           mealPrepIntro: merged.mealPrepIntro,
           cateringIntro: merged.cateringIntro,
@@ -1241,11 +1895,95 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshPublicData]
   );
 
-  // Phase 2: Orders & Pop-Up Preorders
+  // Phase 2 & 7: Orders & Pop-Up Preorders (defensive catalog/promo estimate verification)
   const submitOrder = useCallback(
     async (draft: OrderDraft): Promise<string> => {
       const id = sanitizeId('ord');
       const orderNumber = generateOrderNumber();
+
+      // Re-resolve item prices against published catalog when present; totals remain estimates pending staff confirmation.
+      const menuById = new Map(menuItems.map((m) => [m.id, m]));
+      const verifiedItems = draft.items.slice(0, 30).map((item) => {
+        const catalogItem = menuById.get(item.menuItemId);
+        const qty = Math.max(1, Math.min(50, Math.round(item.quantity)));
+        const resolvedUnitPrice =
+          catalogItem !== undefined
+            ? typeof catalogItem.priceCents === 'number' &&
+              Number.isFinite(catalogItem.priceCents)
+              ? Math.max(0, Math.round(catalogItem.priceCents))
+              : null
+            : typeof item.unitPriceCents === 'number' &&
+                Number.isFinite(item.unitPriceCents)
+              ? Math.max(0, Math.round(item.unitPriceCents))
+              : null;
+        const resolvedLabel =
+          catalogItem !== undefined
+            ? catalogItem.priceLabel
+              ? clampText(catalogItem.priceLabel, 40)
+              : null
+            : item.priceLabel
+              ? clampText(item.priceLabel, 40)
+              : null;
+        return {
+          menuItemId: clampText(item.menuItemId, 128),
+          name: clampText(catalogItem?.name ?? item.name, 120),
+          quantity: qty,
+          unitPriceCents: resolvedUnitPrice,
+          priceLabel: resolvedLabel,
+        };
+      });
+
+      const rawSubtotalCents = verifiedItems.reduce(
+        (sum, item) =>
+          sum +
+          (typeof item.unitPriceCents === 'number'
+            ? item.unitPriceCents * item.quantity
+            : 0),
+        0
+      );
+      const computedHasUnpriced = verifiedItems.some(
+        (item) => typeof item.unitPriceCents !== 'number'
+      );
+
+      // Re-verify promo code eligibility against active promoCodes
+      let resolvedPromoCode: string | null = null;
+      let resolvedDiscountCents: number | null = null;
+      if (draft.promoCode && draft.promoCode.trim()) {
+        const normalizedCode = draft.promoCode.trim().toUpperCase();
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const matchedPromo = promoCodes.find(
+          (p) => p.active && p.code.toUpperCase() === normalizedCode
+        );
+        if (matchedPromo) {
+          const isExpired =
+            Boolean(matchedPromo.expiresAt) &&
+            matchedPromo.expiresAt! < todayIso;
+          const meetsMinimum =
+            !matchedPromo.minSubtotalCents ||
+            rawSubtotalCents >= matchedPromo.minSubtotalCents;
+          if (!isExpired && meetsMinimum && rawSubtotalCents > 0) {
+            const rawDiscount =
+              matchedPromo.discountType === 'percent'
+                ? Math.round(
+                    (rawSubtotalCents *
+                      Math.min(100, Math.max(0, matchedPromo.discountValue))) /
+                      100
+                  )
+                : Math.round(Math.max(0, matchedPromo.discountValue));
+            const clampedDiscount = Math.min(rawSubtotalCents, rawDiscount);
+            if (clampedDiscount > 0) {
+              resolvedPromoCode = clampText(matchedPromo.code.toUpperCase(), 40);
+              resolvedDiscountCents = clampedDiscount;
+            }
+          }
+        }
+      }
+
+      const estimatedNetSubtotal = Math.max(
+        0,
+        rawSubtotalCents - (resolvedDiscountCents ?? 0)
+      );
+
       const payload = {
         orderNumber,
         orderType: draft.orderType,
@@ -1255,24 +1993,13 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         email: clampText(draft.email, LIMITS.email),
         phone: clampText(draft.phone, LIMITS.phone),
         preferredDate: clampText(draft.preferredDate, 10),
+        pickupWindow: clampText(draft.pickupWindow, 100),
         notes: clampText(draft.notes, 1000),
-        items: draft.items.slice(0, 30).map((item) => ({
-          menuItemId: item.menuItemId,
-          name: clampText(item.name, 120),
-          quantity: Math.max(1, Math.min(50, Math.round(item.quantity))),
-          unitPriceCents:
-            typeof item.unitPriceCents === 'number'
-              ? Math.round(item.unitPriceCents)
-              : null,
-          priceLabel: item.priceLabel ? clampText(item.priceLabel, 40) : null,
-        })),
-        subtotalCents: Math.max(0, Math.round(draft.subtotalCents)),
-        promoCode: draft.promoCode ? clampText(draft.promoCode.toUpperCase(), 40) : null,
-        discountCents:
-          typeof draft.discountCents === 'number' && draft.discountCents > 0
-            ? Math.max(0, Math.round(draft.discountCents))
-            : null,
-        hasUnpricedItems: Boolean(draft.hasUnpricedItems),
+        items: verifiedItems,
+        subtotalCents: estimatedNetSubtotal,
+        promoCode: resolvedPromoCode,
+        discountCents: resolvedDiscountCents,
+        hasUnpricedItems: computedHasUnpriced,
         status: 'pending' as const,
         paymentStatus: 'unpaid' as const,
         userId: user?.uid ?? null,
@@ -1288,7 +2015,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
       }
     },
-    [user, isAdmin, refreshCustomerData, refreshAdminData]
+    [menuItems, promoCodes, user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
   const cancelMyOrder = useCallback(
@@ -1320,20 +2047,25 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       const payload: Record<string, unknown> = {
         status: updates.status,
         paymentStatus: updates.paymentStatus,
-        adminNotes: clampText(updates.adminNotes, LIMITS.adminNotes),
         updatedAt: serverTimestamp(),
       };
+      if (updates.adminNotes !== undefined) {
+        payload.adminNotes = deleteField();
+      }
       if (updates.pointsAwarded !== undefined && updates.pointsAwarded !== null) {
         payload.pointsAwarded = Math.max(0, Math.round(updates.pointsAwarded));
       }
       try {
+        if (updates.adminNotes !== undefined) {
+          await persistPrivateStaffNote('orders', id, updates.adminNotes, false);
+        }
         await updateDoc(doc(db, 'orders', id), payload);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
       }
     },
-    [refreshAdminData]
+    [persistPrivateStaffNote, refreshAdminData]
   );
 
   // Phase 2: Meal Prep Plans & Subscriptions
@@ -1482,12 +2214,23 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       updates: { status: SubscriptionStatus; adminNotes?: string; startDate?: string }
     ) => {
       try {
-        await updateDoc(doc(db, 'mealPrepSubscriptions', id), {
+        if (updates.adminNotes !== undefined) {
+          await persistPrivateStaffNote(
+            'mealPrepSubscriptions',
+            id,
+            updates.adminNotes,
+            false
+          );
+        }
+        const payload: Record<string, unknown> = {
           status: updates.status,
-          adminNotes: clampText(updates.adminNotes, 1000),
           startDate: clampText(updates.startDate, 10),
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (updates.adminNotes !== undefined) {
+          payload.adminNotes = deleteField();
+        }
+        await updateDoc(doc(db, 'mealPrepSubscriptions', id), payload);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(
@@ -1497,13 +2240,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [refreshAdminData]
+    [persistPrivateStaffNote, refreshAdminData]
   );
 
   const deleteSubscription = useCallback(
     async (id: string) => {
       try {
         await deleteDoc(doc(db, 'mealPrepSubscriptions', id));
+        await deleteDoc(
+          doc(db, 'staffNotes', getStaffNoteDocId('mealPrepSubscriptions', id))
+        ).catch(() => {});
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(
@@ -1603,26 +2349,40 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     ) => {
       try {
-        await updateDoc(doc(db, 'giftCards', id), {
+        if (updates.adminNotes !== undefined) {
+          await persistPrivateStaffNote(
+            'giftCards',
+            id,
+            updates.adminNotes,
+            false
+          );
+        }
+        const payload: Record<string, unknown> = {
           status: updates.status,
           paymentStatus: updates.paymentStatus,
           balanceCents: Math.max(0, Math.round(updates.balanceCents)),
           code: clampText(updates.code, 40),
-          adminNotes: clampText(updates.adminNotes, 1000),
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (updates.adminNotes !== undefined) {
+          payload.adminNotes = deleteField();
+        }
+        await updateDoc(doc(db, 'giftCards', id), payload);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `giftCards/${id}`);
       }
     },
-    [refreshAdminData]
+    [persistPrivateStaffNote, refreshAdminData]
   );
 
   const deleteGiftCard = useCallback(
     async (id: string) => {
       try {
         await deleteDoc(doc(db, 'giftCards', id));
+        await deleteDoc(
+          doc(db, 'staffNotes', getStaffNoteDocId('giftCards', id))
+        ).catch(() => {});
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `giftCards/${id}`);
@@ -1905,11 +2665,23 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       rewardsAccounts,
       giftCards,
       eventRsvps,
+      staffNotesMap,
+      rewardAwards,
+      adminHealth,
+      legacyAdminNotesCount,
       loadingPublic,
       loadingAdmin,
+      loadingMoreOrders,
+      loadingMoreGiftCards,
       refreshPublicData,
       refreshCustomerData,
       refreshAdminData,
+      loadMoreOrders,
+      loadMoreGiftCards,
+      getStaffNote,
+      saveStaffNote,
+      migrateLegacyAdminNotes,
+      awardOrderPointsAtomic,
       createMenuItem,
       updateMenuItem,
       deleteMenuItem,
@@ -1971,11 +2743,23 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       rewardsAccounts,
       giftCards,
       eventRsvps,
+      staffNotesMap,
+      rewardAwards,
+      adminHealth,
+      legacyAdminNotesCount,
       loadingPublic,
       loadingAdmin,
+      loadingMoreOrders,
+      loadingMoreGiftCards,
       refreshPublicData,
       refreshCustomerData,
       refreshAdminData,
+      loadMoreOrders,
+      loadMoreGiftCards,
+      getStaffNote,
+      saveStaffNote,
+      migrateLegacyAdminNotes,
+      awardOrderPointsAtomic,
       createMenuItem,
       updateMenuItem,
       deleteMenuItem,

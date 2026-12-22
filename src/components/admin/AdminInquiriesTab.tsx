@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronUp,
   FileText,
+  Lock,
   Mail,
   Printer,
   Trash2,
@@ -59,7 +61,14 @@ function parseDollarInput(raw: string): number | null {
 }
 
 export const AdminInquiriesTab: React.FC = () => {
-  const { siteConfig, inquiries, updateInquiry, deleteInquiry } = useAppData();
+  const {
+    siteConfig,
+    inquiries,
+    adminHealth,
+    getStaffNote,
+    updateInquiry,
+    deleteInquiry,
+  } = useAppData();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, ProposalDraft>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -73,7 +82,7 @@ export const AdminInquiriesTab: React.FC = () => {
       depositDollars: centsToDollarString(inq.depositAmountCents),
       paymentStatus: inq.paymentStatus ?? 'unpaid',
       proposalSummary: inq.proposalSummary ?? '',
-      adminNotes: inq.adminNotes ?? '',
+      adminNotes: getStaffNote('cateringInquiries', inq.id, inq.adminNotes),
     };
   };
 
@@ -168,6 +177,16 @@ export const AdminInquiriesTab: React.FC = () => {
           customer&apos;s Account page.
         </p>
       </div>
+
+      {adminHealth.inquiries.error && (
+        <div
+          role="alert"
+          className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141] flex items-center gap-2"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>Inquiries query issue: {adminHealth.inquiries.error}</span>
+        </div>
+      )}
 
       {inquiries.length === 0 ? (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 text-center">
@@ -374,8 +393,15 @@ export const AdminInquiriesTab: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
-                        Private Internal Admin Notes
+                      <label className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[#1F1D1E] mb-1">
+                        <Lock className="w-3.5 h-3.5 text-[#4E632B]" />
+                        <span>Private Staff Note (Admin Only — never shown to customer)</span>
+                        {typeof inq.adminNotes === 'string' &&
+                          inq.adminNotes.trim().length > 0 && (
+                            <span className="text-[10px] font-semibold text-[#A51141] bg-white px-2 py-0.5 rounded-full border border-[#EBC8D3]">
+                              Legacy — save to move to private vault
+                            </span>
+                          )}
                       </label>
                       <input
                         type="text"
