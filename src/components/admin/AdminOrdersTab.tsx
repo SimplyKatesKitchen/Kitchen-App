@@ -20,6 +20,7 @@ const STATUS_OPTIONS: OrderStatus[] = [
 
 const PAYMENT_OPTIONS: Array<{ value: PaymentStatus; label: string }> = [
   { value: 'unpaid', label: 'Unpaid' },
+  { value: 'paid_stripe', label: 'Paid (Stripe)' },
   { value: 'paid_venmo', label: 'Paid (Venmo)' },
   { value: 'paid_cash', label: 'Paid (Cash)' },
   { value: 'paid_other', label: 'Paid (Other)' },

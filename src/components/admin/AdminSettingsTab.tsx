@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Shield, ShoppingBag, Smartphone, Sparkles } from 'lucide-react';
+import { CreditCard, Shield, ShoppingBag, Smartphone, Sparkles } from 'lucide-react';
 import { AUTHORIZED_ADMIN_EMAILS } from '../../lib/constants';
 import { ASK_KATE_CONFIG, isAskKateConfigured } from '../../lib/askKateAdapter';
 import { useAppData } from '../../context/AppDataContext';
@@ -8,13 +8,15 @@ import { AppUpdateCheckerButton, PWAInstallButton } from '../PWAControls';
 export const AdminSettingsTab: React.FC = () => {
   const { siteConfig, saveSiteConfig } = useAppData();
   const [savingToggle, setSavingToggle] = useState(false);
+  const [savingAskKate, setSavingAskKate] = useState(false);
   const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
   const buildTime =
     typeof __BUILD_TIME__ !== 'undefined'
       ? new Date(__BUILD_TIME__).toLocaleString()
       : 'Local build';
   const basePath = import.meta.env.BASE_URL || '/Kitchen-App/';
-  const askKateReady = isAskKateConfigured();
+  const askKateWorkerReady = isAskKateConfigured();
+  const hasStripeLink = Boolean(siteConfig.stripePaymentLinkUrl?.trim());
 
   const handleToggleOrdering = async () => {
     setSavingToggle(true);
@@ -25,6 +27,15 @@ export const AdminSettingsTab: React.FC = () => {
     }
   };
 
+  const handleToggleAskKate = async () => {
+    setSavingAskKate(true);
+    try {
+      await saveSiteConfig({ askKateEnabled: !siteConfig.askKateEnabled });
+    } finally {
+      setSavingAskKate(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -32,8 +43,8 @@ export const AdminSettingsTab: React.FC = () => {
           Application Settings
         </h2>
         <p className="mt-1 text-sm text-[#625A5C]">
-          Platform configuration, app update delivery, administrator access, and
-          future AI readiness.
+          Platform toggles, Ask Kate assistant control, payment links, app
+          update delivery, and administrator access.
         </p>
       </div>
 
@@ -48,7 +59,7 @@ export const AdminSettingsTab: React.FC = () => {
           </div>
           <p className="text-sm text-[#625A5C]">
             When enabled, customers can add menu items to their bag and submit
-            pickup or pop-up preorder requests (zero online charge).
+            pickup or pop-up preorder requests.
           </p>
         </div>
         <button
@@ -67,6 +78,74 @@ export const AdminSettingsTab: React.FC = () => {
             ? 'Ordering Open (Pause)'
             : 'Ordering Paused (Open)'}
         </button>
+      </section>
+
+      {/* Ask Kate Assistant Live Toggle */}
+      <section className="bg-[#FDF3F5] border border-[#EBC8D3] rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="w-5 h-5 text-[#C91852]" />
+            <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+              Ask Kate Kitchen Assistant
+            </h3>
+          </div>
+          <p className="text-sm text-[#625A5C] leading-relaxed">
+            Floating customer helper grounded strictly in your live published
+            menu, nutrition, pop-up events, meal prep plans, and business hours.
+            Mode:{' '}
+            <strong className="text-[#1F1D1E]">
+              {!siteConfig.askKateEnabled
+                ? 'Paused (Hidden)'
+                : askKateWorkerReady
+                ? `Active (${ASK_KATE_CONFIG.provider})`
+                : 'Active (Live Kitchen Guide)'}
+            </strong>
+            .
+          </p>
+          <p className="text-xs text-[#625A5C]">
+            Optional Workers AI endpoint (
+            <code className="text-[11px] bg-white px-1.5 py-0.5 rounded border border-[#E8DFE0]">
+              VITE_ASK_KATE_ENDPOINT
+            </code>
+            ): <strong>{askKateWorkerReady ? 'Connected' : 'Using Built-In Live Guide'}</strong>.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={savingAskKate}
+          onClick={handleToggleAskKate}
+          className={`min-h-[42px] px-5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 disabled:opacity-60 ${
+            siteConfig.askKateEnabled
+              ? 'bg-[#4E632B] text-white hover:bg-[#3C4D20]'
+              : 'bg-white border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB]'
+          }`}
+        >
+          {savingAskKate
+            ? 'Saving…'
+            : siteConfig.askKateEnabled
+            ? 'Ask Kate Live (Hide)'
+            : 'Ask Kate Hidden (Enable)'}
+        </button>
+      </section>
+
+      {/* Stripe Payment Link Status */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-2">
+        <div className="flex items-center gap-2.5">
+          <CreditCard className="w-5 h-5 text-[#C91852]" />
+          <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+            Card Payments (Stripe Payment Link)
+          </h3>
+        </div>
+        <p className="text-sm text-[#625A5C] leading-relaxed">
+          Status:{' '}
+          <strong className={hasStripeLink ? 'text-[#3C4D20]' : 'text-[#625A5C]'}>
+            {hasStripeLink ? 'Configured & Live on Checkout Confirmations' : 'Not Configured Yet'}
+          </strong>
+          . Paste your hosted Stripe Payment Link in the{' '}
+          <strong className="text-[#1F1D1E]">Business</strong> tab to show a
+          &ldquo;Pay by Card (Stripe)&rdquo; button alongside Venmo on order and
+          gift card confirmations without storing private keys.
+        </p>
       </section>
 
       {/* Authorized Administrators */}
@@ -127,29 +206,6 @@ export const AdminSettingsTab: React.FC = () => {
           <PWAInstallButton />
           <AppUpdateCheckerButton />
         </div>
-      </section>
-
-      {/* Future Ask Kate AI Readiness */}
-      <section className="bg-[#FDF3F5] border border-[#EBC8D3] rounded-3xl p-6 sm:p-7 space-y-2">
-        <div className="flex items-center gap-2.5">
-          <Sparkles className="w-5 h-5 text-[#C91852]" />
-          <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-            Ask Kate Assistant (Optional / Inactive)
-          </h3>
-        </div>
-        <p className="text-sm text-[#625A5C] leading-relaxed">
-          Architecture boundary is prepared in{' '}
-          <code className="text-xs bg-white px-1.5 py-0.5 rounded border border-[#E8DFE0]">
-            src/lib/askKateAdapter.ts
-          </code>{' '}
-          to package published menu, event, and business data for{' '}
-          <strong>{ASK_KATE_CONFIG.provider}</strong> in a future phase.{' '}
-          <code className="text-xs bg-white px-1.5 py-0.5 rounded border border-[#E8DFE0]">
-            VITE_ASK_KATE_ENDPOINT
-          </code>{' '}
-          is optional and left unconfigured until the Cloudflare Worker is ready.
-          Status: <strong>{askKateReady ? 'Configured' : 'Inactive'}</strong>.
-        </p>
       </section>
 
       {/* External Configuration Reminders */}

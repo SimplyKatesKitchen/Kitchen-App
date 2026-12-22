@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  CreditCard,
   ExternalLink,
   Minus,
   Plus,
@@ -172,16 +173,37 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       confirmation.hasUnpriced ? ' + TBD items' : ''
                     }`}
               </p>
-              {siteConfig.venmoUrl && (
-                <a
-                  href={siteConfig.venmoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5]"
-                >
-                  <span>Open Venmo</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
+              {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  {siteConfig.stripePaymentLinkUrl && (
+                    <a
+                      href={siteConfig.stripePaymentLinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141]"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Pay by Card (Stripe)</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  {siteConfig.venmoUrl && (
+                    <a
+                      href={siteConfig.venmoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5]"
+                    >
+                      <span>Open Venmo</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+              )}
+              {siteConfig.paymentInstructions && (
+                <p className="text-xs text-[#5C5255] bg-white border border-[#E8DFE0] rounded-2xl px-4 py-3 text-left leading-relaxed">
+                  {siteConfig.paymentInstructions}
+                </p>
               )}
               <div className="flex flex-col gap-2.5 pt-3">
                 {user && (

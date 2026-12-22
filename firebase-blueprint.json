@@ -180,6 +180,8 @@
         "popUpIntro": { "type": "string", "maxLength": 2000 },
         "policiesNote": { "type": "string", "maxLength": 2000 },
         "venmoUrl": { "type": "string", "maxLength": 300 },
+        "stripePaymentLinkUrl": { "type": "string", "maxLength": 300 },
+        "paymentInstructions": { "type": "string", "maxLength": 1000 },
         "heroImageUrl": { "type": "string", "maxLength": 500 },
         "logoUrl": { "type": "string", "maxLength": 500 },
         "bannerLogoUrl": { "type": "string", "maxLength": 500 },
@@ -239,7 +241,7 @@
         },
         "paymentStatus": {
           "type": "string",
-          "enum": ["unpaid", "paid_venmo", "paid_cash", "paid_other", "refunded"]
+          "enum": ["unpaid", "paid_venmo", "paid_stripe", "paid_cash", "paid_other", "refunded"]
         },
         "userId": { "type": "string", "maxLength": 128 },
         "adminNotes": { "type": "string", "maxLength": 2000 },
@@ -364,7 +366,7 @@
         "message": { "type": "string", "maxLength": 500 },
         "code": { "type": "string", "maxLength": 40 },
         "status": { "type": "string", "enum": ["requested", "active", "redeemed", "cancelled"] },
-        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid_venmo", "paid_cash", "paid_other"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid_venmo", "paid_stripe", "paid_cash", "paid_other"] },
         "adminNotes": { "type": "string", "maxLength": 1000 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -378,6 +380,39 @@
         "balanceCents",
         "status",
         "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Published kitchen drop alert or customer update managed by administrators.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "category": {
+          "type": "string",
+          "enum": ["weekly_menu", "popup_event", "meal_prep", "promotion"]
+        },
+        "actionRoute": {
+          "type": "string",
+          "enum": ["none", "menu", "events", "meal-prep", "catering", "gift-cards"]
+        },
+        "pinned": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "message",
+        "category",
+        "actionRoute",
+        "pinned",
+        "status",
+        "createdBy",
         "createdAt",
         "updatedAt"
       ]
@@ -431,6 +466,10 @@
     "/giftCards/{cardId}": {
       "schema": { "$ref": "#/entities/GiftCard" },
       "description": "Private digital gift card requests and issued balances."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Kitchen drop alerts and customer announcements."
     }
   }
 }

@@ -7,6 +7,8 @@ import { formatCurrencyCents } from '../../lib/validation';
 export type AdminTabKey =
   | 'overview'
   | 'orders'
+  | 'prep'
+  | 'alerts'
   | 'menu'
   | 'plans'
   | 'events'
@@ -24,8 +26,16 @@ interface AdminOverviewTabProps {
 export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   onSelectTab,
 }) => {
-  const { menuItems, events, inquiries, customers, orders, subscriptions, giftCards } =
-    useAppData();
+  const {
+    menuItems,
+    events,
+    inquiries,
+    customers,
+    orders,
+    subscriptions,
+    giftCards,
+    announcements,
+  } = useAppData();
 
   const publishedMenuCount = menuItems.filter(
     (m) => m.status === 'published'
@@ -37,7 +47,25 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     (i) => i.status === 'new' || i.status === 'reviewed'
   ).length;
   const openOrderCount = orders.filter(
-    (o) => o.status === 'pending' || o.status === 'confirmed' || o.status === 'ready'
+    (o) =>
+      o.status === 'pending' ||
+      o.status === 'confirmed' ||
+      o.status === 'preparing' ||
+      o.status === 'ready'
+  ).length;
+  const prepItemCount = orders
+    .filter(
+      (o) =>
+        o.status === 'pending' ||
+        o.status === 'confirmed' ||
+        o.status === 'preparing'
+    )
+    .reduce(
+      (sum, o) => sum + o.items.reduce((itemSum, i) => itemSum + i.quantity, 0),
+      0
+    );
+  const liveAlertCount = announcements.filter(
+    (a) => a.status === 'published'
   ).length;
   const activeSubCount = subscriptions.filter(
     (s) => s.status === 'active' || s.status === 'requested'
@@ -64,6 +92,18 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       value: openOrderCount,
       detail: `${orders.length} total order requests`,
       tab: 'orders',
+    },
+    {
+      label: 'Kitchen Prep Queue',
+      value: prepItemCount,
+      detail: 'Dishes queued across active orders',
+      tab: 'prep',
+    },
+    {
+      label: 'Live Kitchen Alerts',
+      value: liveAlertCount,
+      detail: `${announcements.length} total announcements`,
+      tab: 'alerts',
     },
     {
       label: 'Active / Requested Plans',
@@ -143,31 +183,38 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
         <div className="flex flex-wrap gap-3 mt-4">
           <button
             type="button"
-            onClick={() => onSelectTab('menu')}
+            onClick={() => onSelectTab('prep')}
             className="min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors"
+          >
+            Open Kitchen Prep Sheet
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('alerts')}
+            className="min-h-[42px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] transition-colors"
+          >
+            Send Kitchen Alert / SMS
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('menu')}
+            className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
           >
             Manage Weekly Menu
           </button>
           <button
             type="button"
             onClick={() => onSelectTab('events')}
-            className="min-h-[42px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] transition-colors"
-          >
-            Manage Pop-Up Events
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('inquiries')}
             className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
           >
-            Review Catering Inquiries
+            Manage Pop-Up Events
           </button>
           <button
             type="button"
             onClick={() => onSelectTab('business')}
             className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
           >
-            Edit Business Info
+            Edit Business &amp; Stripe Link
           </button>
         </div>
       </div>

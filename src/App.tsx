@@ -5,6 +5,7 @@ import { CartProvider } from './context/CartContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { CartDrawer } from './components/CartDrawer';
+import { AskKateDrawer } from './components/AskKateDrawer';
 import { HomePage } from './pages/HomePage';
 import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
 import { MealPrepPage } from './pages/MealPrepPage';
@@ -159,6 +160,7 @@ function RouterShell() {
         {renderPage()}
       </Layout>
       <CartDrawer navigate={navigate} />
+      <AskKateDrawer navigate={navigate} />
       <ServiceWorkerUpdater />
     </>
   );

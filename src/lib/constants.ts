@@ -253,6 +253,8 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
     'Catch Simply Kate’s around the community at local markets, gym pop-ups, and seasonal events. Check our calendar below for upcoming dates and locations.',
   policiesNote: '',
   venmoUrl: '',
+  stripePaymentLinkUrl: '',
+  paymentInstructions: '',
   heroImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_17_PM_eab90898.webp',
   logoUrl: '/assets/aistudio/Simply_Kate_s_Pink_Brush_Logo_209ea891.png',
   bannerLogoUrl: '/assets/aistudio/Simply_Kate_s_Ivory_Brushstroke_Banner_6ffbdf99.png',
@@ -262,7 +264,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   popUpImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_25_48_PM_259f6568.webp',
   qrCardImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_35_PM_4928d3a3.webp',
   botanicalQrImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_23_PM_0254baba.png',
-  askKateEnabled: false,
+  askKateEnabled: true,
   orderingEnabled: true,
 };
 
@@ -290,7 +292,7 @@ export const FUTURE_ROADMAP_MODULES = [
   { name: 'Gym Pop-Up Preordering', phase: 'Active (Phase 2)' },
   { name: 'Rewards & Loyalty Program', phase: 'Active (Phase 2)' },
   { name: 'Digital Gift Cards & E-Cards', phase: 'Active (Phase 2)' },
-  { name: 'Ask Kate Assistant (Cloudflare Workers AI)', phase: 'Planned (Phase 3)' },
-  { name: 'Automated Card Payments (Stripe)', phase: 'Planned (Phase 3)' },
-  { name: 'SMS & Email Notifications', phase: 'Planned (Phase 3)' },
+  { name: 'Ask Kate Assistant (Workers AI Ready)', phase: 'Active (Phase 3)' },
+  { name: 'Card Payments (Stripe Link) & Prep Sheet', phase: 'Active (Phase 3)' },
+  { name: 'Customer Alerts, SMS & Email Broadcasts', phase: 'Active (Phase 3)' },
 ] as const;

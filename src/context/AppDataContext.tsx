@@ -29,6 +29,9 @@ import {
 } from '../lib/firebase';
 import { clampText, generateOrderNumber, LIMITS, sanitizeId } from '../lib/validation';
 import type {
+  Announcement,
+  AnnouncementActionRoute,
+  AnnouncementCategory,
   CateringInquiry,
   CustomerOrder,
   EventType,
@@ -156,12 +159,22 @@ export interface GiftCardDraft {
   message?: string;
 }
 
+export interface AnnouncementDraft {
+  title: string;
+  message: string;
+  category: AnnouncementCategory;
+  actionRoute: AnnouncementActionRoute;
+  pinned: boolean;
+  status: PublishStatus;
+}
+
 interface AppDataContextValue {
   siteConfig: SiteConfig;
   menuItems: MenuItem[];
   events: PopupEvent[];
   mediaAssets: MediaAsset[];
   mealPrepPlans: MealPrepPlan[];
+  announcements: Announcement[];
   myOrders: CustomerOrder[];
   mySubscriptions: MealPrepSubscription[];
   myRewards: RewardsAccount | null;
@@ -238,6 +251,9 @@ interface AppDataContextValue {
     }
   ) => Promise<void>;
   deleteGiftCard: (id: string) => Promise<void>;
+  createAnnouncement: (draft: AnnouncementDraft) => Promise<void>;
+  updateAnnouncement: (id: string, draft: Partial<AnnouncementDraft>) => Promise<void>;
+  deleteAnnouncement: (id: string) => Promise<void>;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -252,6 +268,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [events, setEvents] = useState<PopupEvent[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
   const [mealPrepPlans, setMealPrepPlans] = useState<MealPrepPlan[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
   const [mySubscriptions, setMySubscriptions] = useState<MealPrepSubscription[]>([]);
   const [myRewards, setMyRewards] = useState<RewardsAccount | null>(null);
@@ -352,6 +369,34 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       } catch (err) {
         console.warn('Meal prep plans read notice:', err);
+      }
+
+      // Kitchen Announcements
+      try {
+        const annQuery = isAdmin
+          ? query(collection(db, 'announcements'), limit(50))
+          : query(
+              collection(db, 'announcements'),
+              where('status', '==', 'published'),
+              limit(25)
+            );
+        const annSnap = await getDocs(annQuery);
+        setAnnouncements(
+          annSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<Announcement, 'id'>),
+            }))
+            .sort((a, b) => {
+              if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+              return (
+                (b.createdAt?.toMillis?.() ?? 0) -
+                (a.createdAt?.toMillis?.() ?? 0)
+              );
+            })
+        );
+      } catch (err) {
+        console.warn('Announcements read notice:', err);
       }
     } finally {
       setLoadingPublic(false);
@@ -871,7 +916,15 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           updates.venmoUrl ?? siteConfig.venmoUrl,
           LIMITS.socialUrl
         ),
-        askKateEnabled: false,
+        stripePaymentLinkUrl: clampText(
+          updates.stripePaymentLinkUrl ?? siteConfig.stripePaymentLinkUrl,
+          LIMITS.socialUrl
+        ),
+        paymentInstructions: clampText(
+          updates.paymentInstructions ?? siteConfig.paymentInstructions,
+          1000
+        ),
+        askKateEnabled: Boolean(updates.askKateEnabled ?? siteConfig.askKateEnabled),
         orderingEnabled: Boolean(updates.orderingEnabled ?? siteConfig.orderingEnabled),
         updatedBy: uid,
       };
@@ -894,6 +947,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           popUpIntro: merged.popUpIntro,
           policiesNote: merged.policiesNote,
           venmoUrl: merged.venmoUrl,
+          stripePaymentLinkUrl: merged.stripePaymentLinkUrl,
+          paymentInstructions: merged.paymentInstructions,
           heroImageUrl: clampText(merged.heroImageUrl, LIMITS.url),
           logoUrl: clampText(merged.logoUrl, LIMITS.url),
           bannerLogoUrl: clampText(merged.bannerLogoUrl, LIMITS.url),
@@ -903,7 +958,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           popUpImageUrl: clampText(merged.popUpImageUrl, LIMITS.url),
           qrCardImageUrl: clampText(merged.qrCardImageUrl, LIMITS.url),
           botanicalQrImageUrl: clampText(merged.botanicalQrImageUrl, LIMITS.url),
-          askKateEnabled: false,
+          askKateEnabled: merged.askKateEnabled,
           orderingEnabled: merged.orderingEnabled,
           updatedBy: uid,
           updatedAt: serverTimestamp(),
@@ -1343,6 +1398,77 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshAdminData]
   );
 
+  // Kitchen Announcements (Phase 3)
+  const createAnnouncement = useCallback(
+    async (draft: AnnouncementDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      const id = sanitizeId('ann');
+      try {
+        await setDoc(doc(db, 'announcements', id), {
+          title: clampText(draft.title, 140),
+          message: clampText(draft.message, 1000),
+          category: draft.category,
+          actionRoute: draft.actionRoute,
+          pinned: Boolean(draft.pinned),
+          status: draft.status,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.CREATE,
+          `announcements/${id}`
+        );
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const updateAnnouncement = useCallback(
+    async (id: string, draft: Partial<AnnouncementDraft>) => {
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (draft.title !== undefined) payload.title = clampText(draft.title, 140);
+      if (draft.message !== undefined)
+        payload.message = clampText(draft.message, 1000);
+      if (draft.category !== undefined) payload.category = draft.category;
+      if (draft.actionRoute !== undefined)
+        payload.actionRoute = draft.actionRoute;
+      if (draft.pinned !== undefined) payload.pinned = Boolean(draft.pinned);
+      if (draft.status !== undefined) payload.status = draft.status;
+      try {
+        await updateDoc(doc(db, 'announcements', id), payload);
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.UPDATE,
+          `announcements/${id}`
+        );
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const deleteAnnouncement = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'announcements', id));
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          OperationType.DELETE,
+          `announcements/${id}`
+        );
+      }
+    },
+    [refreshPublicData]
+  );
+
   const value = useMemo<AppDataContextValue>(
     () => ({
       siteConfig,
@@ -1350,6 +1476,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       events,
       mediaAssets,
       mealPrepPlans,
+      announcements,
       myOrders,
       mySubscriptions,
       myRewards,
@@ -1391,6 +1518,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       submitGiftCardRequest,
       updateGiftCardAdmin,
       deleteGiftCard,
+      createAnnouncement,
+      updateAnnouncement,
+      deleteAnnouncement,
     }),
     [
       siteConfig,
@@ -1398,6 +1528,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       events,
       mediaAssets,
       mealPrepPlans,
+      announcements,
       myOrders,
       mySubscriptions,
       myRewards,
@@ -1439,6 +1570,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       submitGiftCardRequest,
       updateGiftCardAdmin,
       deleteGiftCard,
+      createAnnouncement,
+      updateAnnouncement,
+      deleteAnnouncement,
     ]
   );
 

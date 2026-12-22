@@ -11,6 +11,7 @@ import type { GiftCard, GiftCardPaymentStatus, GiftCardStatus } from '../../type
 const GC_STATUSES: GiftCardStatus[] = ['requested', 'active', 'redeemed', 'cancelled'];
 const GC_PAYMENT: Array<{ value: GiftCardPaymentStatus; label: string }> = [
   { value: 'unpaid', label: 'Unpaid' },
+  { value: 'paid_stripe', label: 'Paid (Stripe)' },
   { value: 'paid_venmo', label: 'Paid (Venmo)' },
   { value: 'paid_cash', label: 'Paid (Cash)' },
   { value: 'paid_other', label: 'Paid (Other)' },

@@ -185,7 +185,8 @@ service cloud.firestore {
           'businessName', 'tagline', 'instagramHandle', 'instagramUrl', 'tiktokUrl',
           'facebookUrl', 'websiteUrl', 'contactEmail', 'contactPhone', 'serviceArea',
           'operatingHours', 'aboutStory', 'mealPrepIntro', 'cateringIntro', 'popUpIntro',
-          'policiesNote', 'venmoUrl', 'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
+          'policiesNote', 'venmoUrl', 'stripePaymentLinkUrl', 'paymentInstructions',
+          'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
           'menuFlyerUrl', 'featuredMealImageUrl', 'cateringImageUrl', 'popUpImageUrl',
           'qrCardImageUrl', 'botanicalQrImageUrl', 'askKateEnabled', 'orderingEnabled',
           'updatedBy', 'updatedAt'
@@ -207,6 +208,8 @@ service cloud.firestore {
         isOptionalString(data, 'popUpIntro', 2000) &&
         isOptionalString(data, 'policiesNote', 2000) &&
         isOptionalSafeUrl(data, 'venmoUrl', 300) &&
+        isOptionalSafeUrl(data, 'stripePaymentLinkUrl', 300) &&
+        isOptionalString(data, 'paymentInstructions', 1000) &&
         isOptionalSafeUrl(data, 'heroImageUrl', 500) &&
         isOptionalSafeUrl(data, 'logoUrl', 500) &&
         isOptionalSafeUrl(data, 'bannerLogoUrl', 500) &&
@@ -263,7 +266,7 @@ service cloud.firestore {
         data.subtotalCents is number && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
         data.hasUnpricedItems is bool &&
         data.status in ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] &&
-        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_cash', 'paid_other', 'refunded'] &&
+        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_stripe', 'paid_cash', 'paid_other', 'refunded'] &&
         isOptionalString(data, 'userId', 128) &&
         isOptionalString(data, 'adminNotes', 2000) &&
         (!('pointsAwarded' in data) || data.pointsAwarded == null || (data.pointsAwarded is number && data.pointsAwarded >= 0 && data.pointsAwarded <= 100000)) &&
@@ -359,8 +362,28 @@ service cloud.firestore {
         isOptionalString(data, 'message', 500) &&
         isOptionalString(data, 'code', 40) &&
         data.status in ['requested', 'active', 'redeemed', 'cancelled'] &&
-        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_cash', 'paid_other'] &&
+        data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_stripe', 'paid_cash', 'paid_other'] &&
         isOptionalString(data, 'adminNotes', 1000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'title', 'message', 'category', 'actionRoute', 'pinned',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'message', 'category', 'actionRoute', 'pinned',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+        data.category in ['weekly_menu', 'popup_event', 'meal_prep', 'promotion'] &&
+        data.actionRoute in ['none', 'menu', 'events', 'meal-prep', 'catering', 'gift-cards'] &&
+        data.pinned is bool &&
+        data.status in ['draft', 'published'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -616,6 +639,26 @@ service cloud.firestore {
           'balanceCents', 'code', 'status', 'paymentStatus', 'adminNotes', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(cardId);
+    }
+
+    // Kitchen Announcements & Customer Alerts (public published catalog, admin managed)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'category', 'actionRoute', 'pinned', 'status', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(announcementId);
     }
   }
 }

@@ -136,6 +136,8 @@ export interface SiteConfig {
   popUpIntro?: string | null;
   policiesNote?: string | null;
   venmoUrl?: string | null;
+  stripePaymentLinkUrl?: string | null;
+  paymentInstructions?: string | null;
   heroImageUrl?: string | null;
   logoUrl?: string | null;
   bannerLogoUrl?: string | null;
@@ -186,6 +188,7 @@ export type OrderStatus =
 export type PaymentStatus =
   | 'unpaid'
   | 'paid_venmo'
+  | 'paid_stripe'
   | 'paid_cash'
   | 'paid_other'
   | 'refunded';
@@ -275,6 +278,7 @@ export type GiftCardStatus = 'requested' | 'active' | 'redeemed' | 'cancelled';
 export type GiftCardPaymentStatus =
   | 'unpaid'
   | 'paid_venmo'
+  | 'paid_stripe'
   | 'paid_cash'
   | 'paid_other';
 
@@ -292,6 +296,33 @@ export interface GiftCard {
   status: GiftCardStatus;
   paymentStatus: GiftCardPaymentStatus;
   adminNotes?: string | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type AnnouncementCategory =
+  | 'weekly_menu'
+  | 'popup_event'
+  | 'meal_prep'
+  | 'promotion';
+
+export type AnnouncementActionRoute =
+  | 'none'
+  | 'menu'
+  | 'events'
+  | 'meal-prep'
+  | 'catering'
+  | 'gift-cards';
+
+export interface Announcement {
+  id: string;
+  title: string;
+  message: string;
+  category: AnnouncementCategory;
+  actionRoute: AnnouncementActionRoute;
+  pinned: boolean;
+  status: PublishStatus;
+  createdBy: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }

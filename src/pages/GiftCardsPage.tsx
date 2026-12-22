@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Gift, Heart } from 'lucide-react';
+import { CheckCircle2, CreditCard, ExternalLink, Gift, Heart } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { AUTHENTIC_MEDIA } from '../lib/constants';
@@ -14,7 +14,7 @@ interface GiftCardsPageProps {
 const PRESET_AMOUNTS_CENTS = [2500, 5000, 7500, 10000];
 
 export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
-  const { submitGiftCardRequest } = useAppData();
+  const { siteConfig, submitGiftCardRequest } = useAppData();
   const { user, profile } = useAuth();
 
   const [amountCents, setAmountCents] = useState<number>(5000);
@@ -152,6 +152,33 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
                 gift card. Kate will confirm payment details and issue the
                 active code shortly.
               </p>
+              {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
+                <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                  {siteConfig.stripePaymentLinkUrl && (
+                    <a
+                      href={siteConfig.stripePaymentLinkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30]"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>Pay by Card (Stripe)</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                  {siteConfig.venmoUrl && (
+                    <a
+                      href={siteConfig.venmoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5]"
+                    >
+                      <span>Open Venmo</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <button
                   type="button"

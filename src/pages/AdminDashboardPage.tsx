@@ -3,9 +3,11 @@ import {
   Award,
   Calendar,
   CalendarCheck,
+  ClipboardList,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
+  Megaphone,
   RefreshCw,
   Settings,
   ShieldAlert,
@@ -21,6 +23,8 @@ import {
   type AdminTabKey,
 } from '../components/admin/AdminOverviewTab';
 import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
+import { AdminProductionTab } from '../components/admin/AdminProductionTab';
+import { AdminNotificationsTab } from '../components/admin/AdminNotificationsTab';
 import { AdminMenuTab } from '../components/admin/AdminMenuTab';
 import { AdminMealPrepTab } from '../components/admin/AdminMealPrepTab';
 import { AdminEventsTab } from '../components/admin/AdminEventsTab';
@@ -43,6 +47,8 @@ const TABS: Array<{
 }> = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
   { key: 'orders', label: 'Orders', icon: ShoppingBag },
+  { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
+  { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'plans', label: 'Plans', icon: CalendarCheck },
   { key: 'events', label: 'Events', icon: Calendar },
@@ -170,6 +176,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         <AdminOverviewTab onSelectTab={setActiveTab} />
       )}
       {activeTab === 'orders' && <AdminOrdersTab />}
+      {activeTab === 'prep' && <AdminProductionTab />}
+      {activeTab === 'alerts' && <AdminNotificationsTab />}
       {activeTab === 'menu' && <AdminMenuTab />}
       {activeTab === 'plans' && <AdminMealPrepTab />}
       {activeTab === 'events' && <AdminEventsTab />}

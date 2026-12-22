@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Award,
+  Bell,
   CalendarCheck,
   CheckCircle2,
   Gift,
@@ -46,6 +47,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     saveUserProfile,
   } = useAuth();
   const {
+    announcements,
     myOrders,
     mySubscriptions,
     myRewards,
@@ -692,6 +694,58 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           </div>
         </div>
       </section>
+
+      {/* Kitchen Updates & Alerts (matched to customer preferences) */}
+      {(() => {
+        const matchedUpdates = announcements.filter((a) => {
+          if (a.status !== 'published') return false;
+          if (a.category === 'weekly_menu') return notifications.weeklyMenu;
+          if (a.category === 'popup_event') return notifications.popupEvents;
+          if (a.category === 'meal_prep') return notifications.mealPrepUpdates;
+          if (a.category === 'promotion') return notifications.promotions;
+          return true;
+        });
+        if (matchedUpdates.length === 0) return null;
+        return (
+          <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <Bell className="w-5 h-5 text-[#C91852]" />
+              <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+                Kitchen Updates for You
+              </h2>
+            </div>
+            <div className="space-y-3">
+              {matchedUpdates.slice(0, 5).map((ann) => (
+                <article
+                  key={ann.id}
+                  className="rounded-2xl border border-[#EBC8D3] bg-[#FDF3F5] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#C91852] capitalize">
+                      {ann.category.replace('_', ' ')}
+                    </p>
+                    <h3 className="text-sm font-semibold text-[#1F1D1E] mt-0.5">
+                      {ann.title}
+                    </h3>
+                    <p className="text-xs text-[#5C5255] mt-1 leading-relaxed">
+                      {ann.message}
+                    </p>
+                  </div>
+                  {ann.actionRoute !== 'none' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(ann.actionRoute as RoutePath)}
+                      className="min-h-[36px] px-4 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                    >
+                      Open
+                    </button>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* My Orders & Preorders */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">

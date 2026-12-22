@@ -178,10 +178,41 @@ export const AdminBusinessTab: React.FC = () => {
               maxLength={300}
               value={form.venmoUrl || ''}
               onChange={(e) => setForm({ ...form, venmoUrl: e.target.value })}
-              placeholder="Unset"
+              placeholder="https://venmo.com/u/…"
               className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
             />
           </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">
+              Stripe Payment Link URL (Optional)
+            </label>
+            <input
+              type="url"
+              maxLength={300}
+              value={form.stripePaymentLinkUrl || ''}
+              onChange={(e) =>
+                setForm({ ...form, stripePaymentLinkUrl: e.target.value })
+              }
+              placeholder="https://buy.stripe.com/…"
+              className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold mb-1">
+            Payment &amp; Pickup Instructions (Optional)
+          </label>
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={form.paymentInstructions || ''}
+            onChange={(e) =>
+              setForm({ ...form, paymentInstructions: e.target.value })
+            }
+            placeholder="Shown after order confirmation (e.g., include order number in Venmo/Stripe note)…"
+            className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3 text-sm"
+          />
         </div>
 
         <div>

@@ -5,6 +5,7 @@ import {
   ChefHat,
   Home,
   Instagram,
+  Megaphone,
   Menu as MenuIcon,
   Shield,
   ShoppingBag,
@@ -59,10 +60,15 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const { user, isAdmin } = useAuth();
-  const { siteConfig } = useAppData();
+  const { siteConfig, announcements } = useAppData();
   const { itemCount, openCart } = useCart();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [igBannerDismissed, setIgBannerDismissed] = useState(false);
+  const [dismissedAnnId, setDismissedAnnId] = useState<string | null>(null);
+
+  const pinnedAnnouncement = announcements.find(
+    (a) => a.status === 'published' && a.pinned && a.id !== dismissedAnnId
+  );
 
   const instagramUrl =
     siteConfig.instagramUrl || 'https://www.instagram.com/simplykates_/';
@@ -204,6 +210,42 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         </div>
       </header>
+
+      {/* Pinned Published Kitchen Announcement Banner */}
+      {pinnedAnnouncement && (
+        <div className="bg-[#FDF3F5] border-b border-[#EBC8D3] text-[#1B1718]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Megaphone className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
+              <p className="truncate sm:whitespace-normal">
+                <strong className="font-semibold text-[#1B1718]">
+                  {pinnedAnnouncement.title}:
+                </strong>{' '}
+                <span className="text-[#5C5255]">{pinnedAnnouncement.message}</span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {pinnedAnnouncement.actionRoute !== 'none' && (
+                <button
+                  type="button"
+                  onClick={() => handleNav(pinnedAnnouncement.actionRoute as RoutePath)}
+                  className="px-3 py-1 rounded-full bg-[#C91852] text-white font-semibold hover:bg-[#A51141] whitespace-nowrap"
+                >
+                  View
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDismissedAnnId(pinnedAnnouncement.id)}
+                className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-full text-[#625A5C] hover:bg-[#F9E5EB]"
+                aria-label="Dismiss announcement"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Expandable Hamburger Navigation Drawer */}
       {drawerOpen && (
