@@ -36,6 +36,7 @@ const ROUTE_OPTIONS: Array<{ value: AnnouncementActionRoute; label: string }> = 
   { value: 'events', label: 'Pop-Up Events' },
   { value: 'meal-prep', label: 'Meal Prep Plans' },
   { value: 'catering', label: 'Catering' },
+  { value: 'gallery', label: 'Photo Gallery' },
   { value: 'gift-cards', label: 'Gift Cards' },
 ];
 

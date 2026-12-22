@@ -56,6 +56,20 @@ service cloud.firestore {
         (data[field] is string && data[field].size() <= maxLen && isSafeUrl(data[field]));
     }
 
+    function isSafeSlotRef(url) {
+      return isSafeUrl(url) || url.matches('^media:[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalSafeSlotRef(data, field, maxLen) {
+      return !(field in data) || data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen && isSafeSlotRef(data[field]));
+    }
+
+    function isSafeMediaUrl(url) {
+      return (url.size() >= 1 && url.size() <= 500 && isSafeUrl(url)) ||
+        (url.size() >= 24 && url.size() <= 350000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
     // ------------------------------------------------------------------
     // Validation Blueprints
     // ------------------------------------------------------------------
@@ -94,7 +108,7 @@ service cloud.firestore {
           data.dietaryTags.hasOnly(['High-Protein', 'Gluten-Free', 'Dairy-Free', 'Vegetarian', 'Vegan', 'Nut-Free', 'Low-Carb'])
         )) &&
         (!('nutrition' in data) || data.nutrition == null || isValidNutrition(data.nutrition)) &&
-        isOptionalSafeUrl(data, 'imageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'imageUrl', 500) &&
         data.status in ['draft', 'published'] &&
         data.availability in ['available', 'sold_out', 'seasonal'] &&
         data.featured is bool &&
@@ -123,7 +137,7 @@ service cloud.firestore {
         data.locationName is string && data.locationName.size() >= 1 && data.locationName.size() <= 160 &&
         isOptionalString(data, 'locationAddress', 240) &&
         data.description is string && data.description.size() <= 1500 &&
-        isOptionalSafeUrl(data, 'imageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'imageUrl', 500) &&
         data.status in ['draft', 'published'] &&
         data.preorderEnabled is bool &&
         data.isDevelopmentSample is bool &&
@@ -205,8 +219,8 @@ service cloud.firestore {
           'policiesNote', 'venmoUrl', 'stripePaymentLinkUrl', 'paymentInstructions',
           'pickupWindows', 'heroImageUrl', 'logoUrl', 'bannerLogoUrl',
           'menuFlyerUrl', 'featuredMealImageUrl', 'cateringImageUrl', 'popUpImageUrl',
-          'qrCardImageUrl', 'botanicalQrImageUrl', 'askKateEnabled', 'orderingEnabled',
-          'updatedBy', 'updatedAt'
+          'qrCardImageUrl', 'botanicalQrImageUrl', 'hiddenMediaKeys',
+          'askKateEnabled', 'orderingEnabled', 'updatedBy', 'updatedAt'
         ]) &&
         data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
         data.tagline is string && data.tagline.size() <= 180 &&
@@ -228,15 +242,20 @@ service cloud.firestore {
         isOptionalSafeUrl(data, 'stripePaymentLinkUrl', 300) &&
         isOptionalString(data, 'paymentInstructions', 1000) &&
         isOptionalString(data, 'pickupWindows', 500) &&
-        isOptionalSafeUrl(data, 'heroImageUrl', 500) &&
-        isOptionalSafeUrl(data, 'logoUrl', 500) &&
-        isOptionalSafeUrl(data, 'bannerLogoUrl', 500) &&
-        isOptionalSafeUrl(data, 'menuFlyerUrl', 500) &&
-        isOptionalSafeUrl(data, 'featuredMealImageUrl', 500) &&
-        isOptionalSafeUrl(data, 'cateringImageUrl', 500) &&
-        isOptionalSafeUrl(data, 'popUpImageUrl', 500) &&
-        isOptionalSafeUrl(data, 'qrCardImageUrl', 500) &&
-        isOptionalSafeUrl(data, 'botanicalQrImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'heroImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'logoUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'bannerLogoUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'menuFlyerUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'featuredMealImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'cateringImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'popUpImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'qrCardImageUrl', 500) &&
+        isOptionalSafeSlotRef(data, 'botanicalQrImageUrl', 500) &&
+        (!('hiddenMediaKeys' in data) || data.hiddenMediaKeys == null || (
+          data.hiddenMediaKeys is list &&
+          data.hiddenMediaKeys.size() <= 100 &&
+          (data.hiddenMediaKeys.size() == 0 || data.hiddenMediaKeys[0] is string)
+        )) &&
         data.askKateEnabled is bool &&
         data.orderingEnabled is bool &&
         isOptionalString(data, 'updatedBy', 128) &&
@@ -245,13 +264,19 @@ service cloud.firestore {
 
     function isValidMediaAsset(data) {
       return data.keys().hasAll(['title', 'url', 'category', 'altText', 'isVideo', 'featured', 'uploadedBy', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['title', 'url', 'category', 'altText', 'isVideo', 'featured', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'url', 'category', 'altText', 'caption',
+          'isVideo', 'featured', 'showInGallery', 'uploadedBy', 'createdAt', 'updatedAt'
+        ]) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
-        data.url is string && data.url.size() >= 1 && data.url.size() <= 500 && isSafeUrl(data.url) &&
+        data.url is string && isSafeMediaUrl(data.url) &&
+        (!data.isVideo || (data.url.size() <= 500 && isSafeUrl(data.url))) &&
         data.category in ['hero', 'menu', 'catering', 'popup', 'branding', 'qr', 'video'] &&
         data.altText is string && data.altText.size() <= 240 &&
+        isOptionalString(data, 'caption', 300) &&
         data.isVideo is bool &&
         data.featured is bool &&
+        (!('showInGallery' in data) || data.showInGallery == null || data.showInGallery is bool) &&
         data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
@@ -405,7 +430,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
         data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
         data.category in ['weekly_menu', 'popup_event', 'meal_prep', 'promotion'] &&
-        data.actionRoute in ['none', 'menu', 'events', 'meal-prep', 'catering', 'gift-cards'] &&
+        data.actionRoute in ['none', 'menu', 'events', 'meal-prep', 'catering', 'gift-cards', 'gallery'] &&
         data.pinned is bool &&
         data.status in ['draft', 'published'] &&
         data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
@@ -639,7 +664,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'url', 'category', 'altText', 'isVideo', 'featured', 'updatedAt'
+          'title', 'url', 'category', 'altText', 'caption', 'isVideo', 'featured', 'showInGallery', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(assetId);
     }

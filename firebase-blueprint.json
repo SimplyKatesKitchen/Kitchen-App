@@ -202,6 +202,10 @@
         "popUpImageUrl": { "type": "string", "maxLength": 500 },
         "qrCardImageUrl": { "type": "string", "maxLength": 500 },
         "botanicalQrImageUrl": { "type": "string", "maxLength": 500 },
+        "hiddenMediaKeys": {
+          "type": "array",
+          "description": "Built-in media asset keys removed/hidden by administrators."
+        },
         "askKateEnabled": { "type": "boolean" },
         "orderingEnabled": { "type": "boolean" },
         "updatedBy": { "type": "string", "maxLength": 128 },
@@ -211,18 +215,20 @@
     },
     "MediaAsset": {
       "title": "MediaAsset",
-      "description": "Branding and food photography asset references managed by admins.",
+      "description": "Branding, gallery photography, and video asset records managed by admins.",
       "type": "object",
       "properties": {
         "title": { "type": "string", "maxLength": 120 },
-        "url": { "type": "string", "maxLength": 500 },
+        "url": { "type": "string", "maxLength": 350000 },
         "category": {
           "type": "string",
           "enum": ["hero", "menu", "catering", "popup", "branding", "qr", "video"]
         },
         "altText": { "type": "string", "maxLength": 240 },
+        "caption": { "type": "string", "maxLength": 300 },
         "isVideo": { "type": "boolean" },
         "featured": { "type": "boolean" },
+        "showInGallery": { "type": "boolean" },
         "uploadedBy": { "type": "string", "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -411,7 +417,7 @@
         },
         "actionRoute": {
           "type": "string",
-          "enum": ["none", "menu", "events", "meal-prep", "catering", "gift-cards"]
+          "enum": ["none", "menu", "events", "meal-prep", "catering", "gift-cards", "gallery"]
         },
         "pinned": { "type": "boolean" },
         "status": { "type": "string", "enum": ["draft", "published"] },

@@ -193,7 +193,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {activeTab === 'rewards' && <AdminRewardsGiftCardsTab />}
       {activeTab === 'customers' && <AdminCustomersTab />}
       {activeTab === 'business' && <AdminBusinessTab />}
-      {activeTab === 'media' && <AdminMediaTab />}
+      {activeTab === 'media' && <AdminMediaTab navigate={navigate} />}
       {activeTab === 'settings' && <AdminSettingsTab />}
     </div>
   );

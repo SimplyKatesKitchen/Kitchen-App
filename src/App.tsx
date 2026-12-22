@@ -11,6 +11,7 @@ import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
 import { MealPrepPage } from './pages/MealPrepPage';
 import { EventsPage } from './pages/EventsPage';
 import { CateringPage } from './pages/CateringPage';
+import { GalleryPage } from './pages/GalleryPage';
 import { GiftCardsPage } from './pages/GiftCardsPage';
 import { AboutPage } from './pages/AboutPage';
 import { AccountPage } from './pages/AccountPage';
@@ -41,6 +42,10 @@ function parseRouteFromHash(): RoutePath {
       return 'events';
     case 'catering':
       return 'catering';
+    case 'gallery':
+    case 'photos':
+    case 'media':
+      return 'gallery';
     case 'gift-cards':
     case 'giftcards':
     case 'gifts':
@@ -131,6 +136,8 @@ function RouterShell() {
         return <EventsPage />;
       case 'catering':
         return <CateringPage />;
+      case 'gallery':
+        return <GalleryPage navigate={navigate} />;
       case 'gift-cards':
         return <GiftCardsPage navigate={navigate} />;
       case 'about':

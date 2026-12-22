@@ -13,6 +13,7 @@ interface HomePageProps {
 
 const KITCHEN_GALLERY_PHOTOS = [
   {
+    mediaKey: 'kate-founder-portrait',
     src: AUTHENTIC_MEDIA.kateFounderPortrait,
     alt: "Kate smiling beside a wooden crate of Simply Kate's tasting boats at a live event",
     caption: 'Kate at a live event',
@@ -20,42 +21,49 @@ const KITCHEN_GALLERY_PHOTOS = [
     positionClass: 'object-[50%_70%]',
   },
   {
+    mediaKey: 'tasting-boats-crate',
     src: AUTHENTIC_MEDIA.tastingBoatsCrate,
     alt: 'Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate',
     caption: 'Lemon chicken tasting boats',
     portrait: false,
   },
   {
+    mediaKey: 'kate-serving-guest',
     src: AUTHENTIC_MEDIA.kateServingGuest,
     alt: "Kate warmly handing a tasting boat to a guest at a Simply Kate's event",
     caption: 'Serving guests live',
     portrait: true,
   },
   {
+    mediaKey: 'kate-chalkboard-table',
     src: AUTHENTIC_MEDIA.kateChalkboardTable,
     alt: "Kate arranging tasting boats beside the Simply Kate's services chalkboard",
     caption: 'Pop-up service table',
     portrait: true,
   },
   {
+    mediaKey: 'kate-plating-station',
     src: AUTHENTIC_MEDIA.katePlatingStation,
     alt: 'Kate plating warm dishes beside the warming station and fresh lemon slices',
     caption: 'Plating fresh on site',
     portrait: true,
   },
   {
+    mediaKey: 'lemon-garnish-detail',
     src: AUTHENTIC_MEDIA.lemonGarnishDetail,
     alt: 'Close-up of fresh lemon garnish being placed onto hot tasting boats',
     caption: 'Fresh lemon garnish',
     portrait: false,
   },
   {
+    mediaKey: 'kate-plating-alt',
     src: AUTHENTIC_MEDIA.katePlatingAlt,
     alt: 'Kate smiling while plating tasting boats at an event warming station',
     caption: 'Behind the warming station',
     portrait: true,
   },
   {
+    mediaKey: 'kate-chalkboard-alt',
     src: AUTHENTIC_MEDIA.kateChalkboardAlt,
     alt: "Simply Kate's services chalkboard beside freshly prepared tasting boats",
     caption: 'Weekly prep & catering',
@@ -78,6 +86,11 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
   const approvedReviews = reviews
     .filter((r) => r.status === 'approved')
     .slice(0, 3);
+
+  const hiddenMediaSet = new Set(siteConfig.hiddenMediaKeys ?? []);
+  const visibleKitchenPhotos = KITCHEN_GALLERY_PHOTOS.filter(
+    (photo) => !hiddenMediaSet.has(photo.mediaKey)
+  );
 
   return (
     <div>
@@ -436,47 +449,51 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <div className="flex flex-wrap items-center gap-3 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('about')}
+                onClick={() => navigate('gallery')}
                 className="min-h-[46px] px-6 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
               >
-                <span>Meet Kate &amp; Our Story</span>
+                <span>View Full Gallery</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
                 type="button"
-                onClick={() => navigate('catering')}
+                onClick={() => navigate('about')}
                 className="min-h-[46px] px-6 rounded-full border border-white/30 text-white text-sm font-semibold hover:bg-white hover:text-[#1B1718] transition-colors whitespace-nowrap"
               >
-                Book Catering
+                Meet Kate &amp; Our Story
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
-            {KITCHEN_GALLERY_PHOTOS.map((photo) => (
-              <figure
-                key={photo.src}
-                className="group relative rounded-2xl sm:rounded-3xl overflow-hidden border border-white/12 bg-[#262122] photo-frame-dark aspect-[4/3]"
-              >
-                <SmartImage
-                  src={photo.src}
-                  alt={photo.alt}
-                  className={`w-full h-full object-cover ${
-                    'positionClass' in photo && photo.positionClass
-                      ? photo.positionClass
-                      : photo.portrait
-                      ? 'object-top'
-                      : 'object-center'
-                  } group-hover:scale-[1.03] transition-transform duration-300`}
-                  fallbackLabel={photo.caption}
-                  eager
-                />
-                <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1718]/88 via-[#1B1718]/40 to-transparent px-3.5 sm:px-4 pt-8 pb-2.5 sm:pb-3.5 text-[11px] sm:text-xs font-medium text-[#FAF5F3]">
-                  {photo.caption}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          {visibleKitchenPhotos.length > 0 && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+              {visibleKitchenPhotos.map((photo) => (
+                <button
+                  key={photo.src}
+                  type="button"
+                  onClick={() => navigate('gallery')}
+                  className="group relative text-left rounded-2xl sm:rounded-3xl overflow-hidden border border-white/12 bg-[#262122] photo-frame-dark aspect-[4/3]"
+                >
+                  <SmartImage
+                    src={photo.src}
+                    alt={photo.alt}
+                    className={`w-full h-full object-cover ${
+                      'positionClass' in photo && photo.positionClass
+                        ? photo.positionClass
+                        : photo.portrait
+                        ? 'object-top'
+                        : 'object-center'
+                    } group-hover:scale-[1.03] transition-transform duration-300`}
+                    fallbackLabel={photo.caption}
+                    eager
+                  />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1718]/88 via-[#1B1718]/40 to-transparent px-3.5 sm:px-4 pt-8 pb-2.5 sm:pb-3.5 text-[11px] sm:text-xs font-medium text-[#FAF5F3]">
+                    {photo.caption}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

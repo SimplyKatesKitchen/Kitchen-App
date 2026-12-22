@@ -38,6 +38,7 @@ const PRIMARY_NAV: Array<{ label: string; route: RoutePath }> = [
   { label: 'Meal Prep', route: 'meal-prep' },
   { label: 'Events', route: 'events' },
   { label: 'Catering', route: 'catering' },
+  { label: 'Gallery', route: 'gallery' },
   { label: 'Gift Cards', route: 'gift-cards' },
   { label: 'About', route: 'about' },
 ];
@@ -131,7 +132,7 @@ export const Layout: React.FC<LayoutProps> = ({
           {/* Zone 2: Clean single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 text-[13px] font-medium text-[#5C5255] min-w-0"
+            className="hidden lg:flex items-center justify-center gap-3.5 xl:gap-5 text-[13px] font-medium text-[#5C5255] min-w-0"
           >
             {PRIMARY_NAV.map((item) => {
               const active = currentRoute === item.route;

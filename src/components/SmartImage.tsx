@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Utensils } from 'lucide-react';
-import { resolveAssetPath } from '../lib/constants';
+import { useResolvedMediaSrc } from '../context/AppDataContext';
 
 interface SmartImageProps {
   src?: string | null;
@@ -18,7 +18,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   eager = false,
 }) => {
   const [failed, setFailed] = useState(false);
-  const resolved = resolveAssetPath(src || '');
+  const resolved = useResolvedMediaSrc(src);
 
   useEffect(() => {
     setFailed(false);

@@ -265,6 +265,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   popUpImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_25_48_PM_259f6568.webp',
   qrCardImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_35_PM_4928d3a3.webp',
   botanicalQrImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_23_PM_0254baba.png',
+  hiddenMediaKeys: [],
   askKateEnabled: true,
   orderingEnabled: true,
 };
@@ -318,4 +319,5 @@ export const FUTURE_ROADMAP_MODULES = [
   { name: 'Private Admin-Only Staff Notes & Legacy Migration', phase: 'Active (Phase 7)' },
   { name: 'Atomic Order Rewards Ledger (Double-Award Lock)', phase: 'Active (Phase 7)' },
   { name: 'Separated Revenue Streams, Coverage Health & Pagination', phase: 'Active (Phase 7)' },
+  { name: 'Public Photo Gallery & Admin Media Uploads', phase: 'Active (Phase 8)' },
 ] as const;

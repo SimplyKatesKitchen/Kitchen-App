@@ -6,6 +6,7 @@ export type RoutePath =
   | 'meal-prep'
   | 'events'
   | 'catering'
+  | 'gallery'
   | 'gift-cards'
   | 'about'
   | 'account'
@@ -171,6 +172,7 @@ export interface SiteConfig {
   popUpImageUrl?: string | null;
   qrCardImageUrl?: string | null;
   botanicalQrImageUrl?: string | null;
+  hiddenMediaKeys?: string[] | null;
   askKateEnabled: boolean;
   orderingEnabled: boolean;
   updatedBy?: string | null;
@@ -192,8 +194,10 @@ export interface MediaAsset {
   url: string;
   category: MediaCategory;
   altText: string;
+  caption?: string | null;
   isVideo: boolean;
   featured: boolean;
+  showInGallery?: boolean | null;
   uploadedBy: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
@@ -339,7 +343,8 @@ export type AnnouncementActionRoute =
   | 'events'
   | 'meal-prep'
   | 'catering'
-  | 'gift-cards';
+  | 'gift-cards'
+  | 'gallery';
 
 export interface Announcement {
   id: string;

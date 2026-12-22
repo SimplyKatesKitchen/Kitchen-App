@@ -26,7 +26,7 @@ import {
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { DEFAULT_SITE_CONFIG, DIETARY_TAGS } from '../lib/constants';
+import { DEFAULT_SITE_CONFIG, DIETARY_TAGS, resolveAssetPath } from '../lib/constants';
 import {
   OperationType,
   auth,
@@ -167,8 +167,10 @@ export interface MediaAssetDraft {
   url: string;
   category: MediaCategory;
   altText: string;
+  caption?: string;
   isVideo: boolean;
   featured: boolean;
+  showInGallery?: boolean;
 }
 
 export interface OrderDraft {
@@ -331,8 +333,11 @@ interface AppDataContextValue {
   ) => Promise<void>;
   deleteInquiry: (id: string) => Promise<void>;
   saveSiteConfig: (config: Partial<SiteConfig>) => Promise<void>;
-  createMediaAsset: (draft: MediaAssetDraft) => Promise<void>;
+  createMediaAsset: (draft: MediaAssetDraft) => Promise<string>;
+  updateMediaAsset: (id: string, draft: Partial<MediaAssetDraft>) => Promise<void>;
   deleteMediaAsset: (id: string) => Promise<void>;
+  hideBuiltInMedia: (key: string) => Promise<void>;
+  restoreBuiltInMedia: (key: string) => Promise<void>;
   submitOrder: (draft: OrderDraft) => Promise<string>;
   cancelMyOrder: (id: string) => Promise<void>;
   updateOrderAdmin: (
@@ -506,10 +511,16 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           query(collection(db, 'mediaAssets'), limit(100))
         );
         setMediaAssets(
-          mediaSnap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<MediaAsset, 'id'>),
-          }))
+          mediaSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<MediaAsset, 'id'>),
+            }))
+            .sort(
+              (a, b) =>
+                (b.createdAt?.toMillis?.() ?? 0) -
+                (a.createdAt?.toMillis?.() ?? 0)
+            )
         );
       } catch (err) {
         console.warn('Media assets read notice:', err);
@@ -1810,6 +1821,18 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedBy: uid,
       };
       try {
+        const rawHidden =
+          updates.hiddenMediaKeys !== undefined
+            ? updates.hiddenMediaKeys
+            : siteConfig.hiddenMediaKeys ?? [];
+        const hiddenMediaKeys = Array.from(
+          new Set(
+            (Array.isArray(rawHidden) ? rawHidden : [])
+              .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+              .map((k) => k.trim().slice(0, 80))
+          )
+        ).slice(0, 100);
+
         await setDoc(doc(db, 'siteConfig', 'business'), {
           businessName: merged.businessName,
           tagline: merged.tagline,
@@ -1840,6 +1863,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           popUpImageUrl: clampText(merged.popUpImageUrl, LIMITS.url),
           qrCardImageUrl: clampText(merged.qrCardImageUrl, LIMITS.url),
           botanicalQrImageUrl: clampText(merged.botanicalQrImageUrl, LIMITS.url),
+          hiddenMediaKeys,
           askKateEnabled: merged.askKateEnabled,
           orderingEnabled: merged.orderingEnabled,
           updatedBy: uid,
@@ -1859,25 +1883,69 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Media Assets
   const createMediaAsset = useCallback(
-    async (draft: MediaAssetDraft) => {
+    async (draft: MediaAssetDraft): Promise<string> => {
       const uid = auth.currentUser?.uid;
       if (!uid) throw new Error('Admin sign-in required.');
       const id = sanitizeId('media');
+      const trimmedUrl = (draft.url ?? '').trim();
+      const safeUrl = trimmedUrl.startsWith('data:image/')
+        ? trimmedUrl.slice(0, 350000)
+        : clampText(trimmedUrl, LIMITS.url);
+
       try {
         await setDoc(doc(db, 'mediaAssets', id), {
           title: clampText(draft.title, LIMITS.assetTitle),
-          url: clampText(draft.url, LIMITS.url),
+          url: safeUrl,
           category: draft.category,
-          altText: clampText(draft.altText, LIMITS.altText),
+          altText: clampText(draft.altText || draft.title, LIMITS.altText),
+          caption: clampText(draft.caption, 300),
           isVideo: Boolean(draft.isVideo),
           featured: Boolean(draft.featured),
+          showInGallery: draft.showInGallery !== false,
           uploadedBy: uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
         await refreshPublicData();
+        return id;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `mediaAssets/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const updateMediaAsset = useCallback(
+    async (id: string, draft: Partial<MediaAssetDraft>) => {
+      const updates: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (draft.title !== undefined) {
+        updates.title = clampText(draft.title, LIMITS.assetTitle);
+      }
+      if (draft.url !== undefined) {
+        const trimmedUrl = draft.url.trim();
+        updates.url = trimmedUrl.startsWith('data:image/')
+          ? trimmedUrl.slice(0, 350000)
+          : clampText(trimmedUrl, LIMITS.url);
+      }
+      if (draft.category !== undefined) updates.category = draft.category;
+      if (draft.altText !== undefined) {
+        updates.altText = clampText(draft.altText, LIMITS.altText);
+      }
+      if (draft.caption !== undefined) {
+        updates.caption = clampText(draft.caption, 300);
+      }
+      if (draft.isVideo !== undefined) updates.isVideo = Boolean(draft.isVideo);
+      if (draft.featured !== undefined) updates.featured = Boolean(draft.featured);
+      if (draft.showInGallery !== undefined) {
+        updates.showInGallery = Boolean(draft.showInGallery);
+      }
+      try {
+        await updateDoc(doc(db, 'mediaAssets', id), updates);
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `mediaAssets/${id}`);
       }
     },
     [refreshPublicData]
@@ -1887,12 +1955,62 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     async (id: string) => {
       try {
         await deleteDoc(doc(db, 'mediaAssets', id));
-        await refreshPublicData();
+        const refToken = `media:${id}`;
+        const slotKeys: Array<keyof SiteConfig> = [
+          'heroImageUrl',
+          'logoUrl',
+          'bannerLogoUrl',
+          'menuFlyerUrl',
+          'featuredMealImageUrl',
+          'cateringImageUrl',
+          'popUpImageUrl',
+          'qrCardImageUrl',
+          'botanicalQrImageUrl',
+        ];
+        const resetPatch: Partial<SiteConfig> = {};
+        let needsSlotReset = false;
+        slotKeys.forEach((slotKey) => {
+          if (siteConfig[slotKey] === refToken) {
+            (resetPatch as Record<string, unknown>)[slotKey] =
+              DEFAULT_SITE_CONFIG[slotKey] ?? '';
+            needsSlotReset = true;
+          }
+        });
+        if (needsSlotReset) {
+          await saveSiteConfig(resetPatch);
+        } else {
+          await refreshPublicData();
+        }
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `mediaAssets/${id}`);
       }
     },
-    [refreshPublicData]
+    [siteConfig, saveSiteConfig, refreshPublicData]
+  );
+
+  const hideBuiltInMedia = useCallback(
+    async (key: string) => {
+      const cleanKey = key.trim().slice(0, 80);
+      if (!cleanKey) return;
+      const current = Array.isArray(siteConfig.hiddenMediaKeys)
+        ? siteConfig.hiddenMediaKeys
+        : [];
+      if (current.includes(cleanKey)) return;
+      await saveSiteConfig({ hiddenMediaKeys: [...current, cleanKey] });
+    },
+    [siteConfig.hiddenMediaKeys, saveSiteConfig]
+  );
+
+  const restoreBuiltInMedia = useCallback(
+    async (key: string) => {
+      const current = Array.isArray(siteConfig.hiddenMediaKeys)
+        ? siteConfig.hiddenMediaKeys
+        : [];
+      await saveSiteConfig({
+        hiddenMediaKeys: current.filter((item) => item !== key),
+      });
+    },
+    [siteConfig.hiddenMediaKeys, saveSiteConfig]
   );
 
   // Phase 2 & 7: Orders & Pop-Up Preorders (defensive catalog/promo estimate verification)
@@ -2693,7 +2811,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteInquiry,
       saveSiteConfig,
       createMediaAsset,
+      updateMediaAsset,
       deleteMediaAsset,
+      hideBuiltInMedia,
+      restoreBuiltInMedia,
       submitOrder,
       cancelMyOrder,
       updateOrderAdmin,
@@ -2771,7 +2892,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteInquiry,
       saveSiteConfig,
       createMediaAsset,
+      updateMediaAsset,
       deleteMediaAsset,
+      hideBuiltInMedia,
+      restoreBuiltInMedia,
       submitOrder,
       cancelMyOrder,
       updateOrderAdmin,
@@ -2811,4 +2935,15 @@ export function useAppData(): AppDataContextValue {
     throw new Error('useAppData must be used inside AppDataProvider');
   }
   return ctx;
+}
+
+export function useResolvedMediaSrc(src?: string | null): string {
+  const ctx = useContext(AppDataContext);
+  if (!src) return '';
+  if (src.startsWith('media:')) {
+    const assetId = src.slice('media:'.length);
+    const match = ctx?.mediaAssets.find((item) => item.id === assetId);
+    return match ? resolveAssetPath(match.url) : '';
+  }
+  return resolveAssetPath(src);
 }
