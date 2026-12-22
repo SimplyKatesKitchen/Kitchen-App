@@ -303,12 +303,16 @@ export async function askKate(
     };
   }
 
-  if (ASK_KATE_CONFIG.endpoint) {
+  // Keep catalog and operational details in the published local guide.
+  const local = /menu|price|cost|available|ingredient|allerg|event|pop[- ]?up|preorder|schedule|subscription|gift|reward|payment|pickup|hours|contact|order status/i.test(trimmed)
+    || context.publishedMenu.some(item => item.name && trimmed.toLowerCase().includes(item.name.toLowerCase()));
+  if (ASK_KATE_CONFIG.endpoint && !local) {
     try {
       const res = await fetch(ASK_KATE_CONFIG.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: trimmed, context }),
+        body: JSON.stringify({ message: trimmed }),
+        signal: AbortSignal.timeout(25000),
       });
       if (res.ok) {
         const data = (await res.json()) as { answer?: string; reply?: string };
