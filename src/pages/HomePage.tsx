@@ -17,6 +17,7 @@ const KITCHEN_GALLERY_PHOTOS = [
     alt: "Kate smiling beside a wooden crate of Simply Kate's tasting boats at a live event",
     caption: 'Kate at a live event',
     portrait: true,
+    positionClass: 'object-[50%_70%]',
   },
   {
     src: AUTHENTIC_MEDIA.tastingBoatsCrate,
@@ -145,11 +146,11 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <div className="lg:col-span-7 relative w-full min-w-0">
               <div className="grid grid-cols-2 sm:grid-cols-12 gap-3 sm:gap-4 lg:gap-5 sm:h-[440px] lg:h-[480px]">
                 {/* Dominant signature photo */}
-                <div className="col-span-2 sm:col-span-7 relative w-full min-h-0 min-w-0 aspect-[4/3] sm:aspect-auto sm:h-full rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame">
+                <div className="col-span-2 sm:col-span-7 relative w-full min-h-0 min-w-0 aspect-[4/5] sm:aspect-auto sm:h-full rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame">
                   <SmartImage
                     src={AUTHENTIC_MEDIA.kateFounderPortrait}
                     alt="Kate smiling at a Simply Kate's live catering event"
-                    className="w-full h-full object-cover object-top"
+                    className="w-full h-full object-cover object-[50%_68%]"
                     fallbackLabel="Kate — Simply Kate's LLC"
                     eager
                   />
@@ -457,7 +458,11 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   src={photo.src}
                   alt={photo.alt}
                   className={`w-full h-full object-cover ${
-                    photo.portrait ? 'object-top' : 'object-center'
+                    'positionClass' in photo && photo.positionClass
+                      ? photo.positionClass
+                      : photo.portrait
+                      ? 'object-top'
+                      : 'object-center'
                   } group-hover:scale-[1.03] transition-transform duration-300`}
                   fallbackLabel={photo.caption}
                   eager

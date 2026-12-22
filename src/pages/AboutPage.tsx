@@ -81,7 +81,7 @@ export const AboutPage: React.FC = () => {
                 <SmartImage
                   src={AUTHENTIC_MEDIA.kateFounderPortrait}
                   alt="Kate smiling in front of a crowd beside her Simply Kate's tasting boat display"
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-cover object-[50%_70%]"
                   fallbackLabel="Kate — Simply Kate's LLC"
                 />
               </div>

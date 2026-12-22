@@ -27,7 +27,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
   const mobileBgPhotos = [
     {
       src: AUTHENTIC_MEDIA.kateFounderPortrait,
-      className: 'object-cover object-top',
+      className: 'object-cover object-[50%_70%]',
     },
     {
       src: AUTHENTIC_MEDIA.tastingBoatsCrate,
@@ -113,9 +113,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
 
       {/* Centered boutique invitation tab — compact on mobile so background photos frame it */}
       <div className="relative z-10 min-h-[100dvh] w-full flex items-center justify-center px-5 py-6 sm:p-8 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="w-full max-w-[292px] sm:max-w-md rounded-[26px] sm:rounded-[34px] bg-[#FFF8FA]/82 backdrop-blur-md border border-white/85 px-5 py-6 sm:px-10 sm:py-10 text-center shadow-[0_20px_56px_-18px_rgba(146,35,76,0.3)]">
+        <div className="w-full max-w-[308px] sm:max-w-md rounded-[26px] sm:rounded-[34px] bg-[#FFF8FA]/82 backdrop-blur-md border border-white/85 px-4 py-5 sm:px-10 sm:py-10 text-center shadow-[0_20px_56px_-18px_rgba(146,35,76,0.3)]">
           {/* Authentic Pink Brush Logo */}
-          <div className="flex justify-center mb-3 sm:mb-5">
+          <div className="flex justify-center mb-2.5 sm:mb-5">
             <div className="inline-flex items-center justify-center rounded-xl sm:rounded-2xl bg-white/75 px-2.5 py-1 sm:px-3 sm:py-1.5">
               <SmartImage
                 src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
@@ -139,9 +139,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
             Fresh weekly menus, meal prep, pop-ups &amp; custom catering.
           </p>
 
-          {/* Mini photo peek shown on tablet/desktop while keeping mobile tab compact */}
-          <div className="hidden sm:grid sm:grid-cols-3 gap-2.5 mt-6">
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
+          {/* Mini 3-photo preview shown on mobile, tablet, and desktop */}
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 mt-4 sm:mt-6">
+            <div className="aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden border border-white/85 bg-[#FDF3F5] shadow-sm">
               <SmartImage
                 src={AUTHENTIC_MEDIA.loadedWaffleBowl}
                 alt="Loaded waffle and fruit bowl"
@@ -149,7 +149,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 eager
               />
             </div>
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
+            <div className="aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden border border-white/85 bg-[#FDF3F5] shadow-sm">
               <SmartImage
                 src={AUTHENTIC_MEDIA.heroFruitCup}
                 alt="Fresh fruit cup by Simply Kate's"
@@ -157,7 +157,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 eager
               />
             </div>
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5]">
+            <div className="aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden border border-white/85 bg-[#FDF3F5] shadow-sm">
               <SmartImage
                 src={AUTHENTIC_MEDIA.cateringBoard}
                 alt="Charcuterie and fruit catering board"
@@ -168,7 +168,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
           </div>
 
           {/* Primary Enter Action */}
-          <div className="mt-5 sm:mt-7 flex flex-col gap-2 sm:gap-3">
+          <div className="mt-4 sm:mt-7 flex flex-col gap-2 sm:gap-3">
             <button
               type="button"
               onClick={handleEnter}

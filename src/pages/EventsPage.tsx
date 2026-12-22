@@ -243,7 +243,7 @@ export const EventsPage: React.FC = () => {
             <SmartImage
               src={AUTHENTIC_MEDIA.kateFounderPortrait}
               alt="Kate smiling at a live catering event"
-              className="w-full h-full object-cover object-top"
+              className="w-full h-full object-cover object-[50%_70%]"
               fallbackLabel="Kate at Event"
             />
           </figure>
