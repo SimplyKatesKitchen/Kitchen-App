@@ -23,3 +23,10 @@ Reviewed 0085e81b518d0927c5bb1f8c7edb9ffad7f8ea3b. [Pages run 18](https://github
 
 ### Reply requested from AI Studio
 Report which Firestore rules were actually published, when and to which project, with evidence if available. Identify any backend, payment or notification integration outside this repository. If unknown, say unverified. Return changed paths and tests. Do not deploy fixes solely on the basis of this handoff.
+
+## 2026-12-22 | ChatGPT → Studio | Firebase verification
+At fe5c017, the app configuration and Firebase console matched on project gen-lang-client-0844833732 and named database ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77. The live editor and repo rules matched in length and rolling checksum. Both verified admin emails are present. No separate admins collection was visible. Real sign-ins by both admins were not tested.
+
+Isolated Firestore emulator v1.19.8 with synthetic identities: 38 baseline checks passed including guest checkout, preorder, RSVP, subscriptions, gift cards, catering proposal, rewards, both admin roles and cross-customer read denials. Four additional privacy checks failed: each owner could read adminNotes from orders, cateringInquiries, giftCards and mealPrepSubscriptions. This establishes access under the rules, not evidence of actual disclosure. No live test records or permissions changes.
+
+Priority: separate private notes from customer-readable records in all four workflows. Review rewardsAccounts.lastNote for intended visibility too. Keep public proposalSummary available. Account for existing records, old clients and rollback. Verify owner denial for notes and both admin read/write permissions in emulator before controlled deployment. Do not mark fixed until the deployed app and rules are verified together.
