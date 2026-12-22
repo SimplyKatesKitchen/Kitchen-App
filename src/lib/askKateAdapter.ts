@@ -3,11 +3,9 @@ import type { MenuItem, PopupEvent, SiteConfig } from '../types';
 /**
  * Phase 1 Architectural Boundary for "Ask Kate"
  *
- * Intentionally inactive during Phase 1. In a future phase, published
- * business facts, menu items, and upcoming events can be packaged via
- * buildAskKateContext() and sent to a Cloudflare Worker powered by
- * Cloudflare Workers AI — keeping all API keys and model config outside
- * the public frontend repository.
+ * Optional and intentionally inactive until a Cloudflare Worker powered by
+ * Cloudflare Workers AI is created in a later phase. The app operates cleanly
+ * when VITE_ASK_KATE_ENDPOINT is omitted or left unconfigured.
  */
 
 export interface AskKatePublicContext {
@@ -35,11 +33,26 @@ export interface AskKatePublicContext {
   }>;
 }
 
+const rawEndpoint =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? (import.meta.env.VITE_ASK_KATE_ENDPOINT as string | undefined)
+    : undefined;
+
+const normalizedEndpoint =
+  typeof rawEndpoint === 'string' && rawEndpoint.trim() !== ''
+    ? rawEndpoint.trim()
+    : null;
+
 export const ASK_KATE_CONFIG = {
   enabled: false,
   endpointEnvKey: 'VITE_ASK_KATE_ENDPOINT',
+  endpoint: normalizedEndpoint,
   provider: 'cloudflare-workers-ai' as const,
 };
+
+export function isAskKateConfigured(): boolean {
+  return Boolean(ASK_KATE_CONFIG.enabled && ASK_KATE_CONFIG.endpoint);
+}
 
 export function buildAskKateContext(
   siteConfig: SiteConfig,

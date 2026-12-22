@@ -25,17 +25,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
 
       - name: Type-check
         run: npm run lint
 
       - name: Build production bundle
         env:
-          VITE_BASE_PATH: '/'
+          # Official GitHub Pages path for SimplyKatesKitchen/Kitchen-App.
+          # When switching to a custom domain (e.g. simplykateskitchen.shop), change this to '/'.
+          VITE_BASE_PATH: '/Kitchen-App/'
+          # Optional: leave unset until the Cloudflare AI Worker is created in a later phase.
+          VITE_ASK_KATE_ENDPOINT: ''
         run: npm run build
 
       - name: Upload Pages artifact

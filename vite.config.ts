@@ -5,11 +5,24 @@ import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const basePath = process.env.VITE_BASE_PATH || '/';
+function normalizeBasePath(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
 const appVersion = process.env.npm_package_version || '1.0.0';
 const buildTimestamp = new Date().toISOString();
 
-export default defineConfig(() => {
+export default defineConfig(({ command }) => {
+  // Default production builds to the official GitHub Pages repository path.
+  // Override with VITE_BASE_PATH="/" when deploying to a custom domain.
+  const defaultBase = command === 'build' ? '/Kitchen-App/' : '/';
+  const basePath = normalizeBasePath(process.env.VITE_BASE_PATH || defaultBase);
+  const joinBase = (asset: string) =>
+    `${basePath}${asset.replace(/^\/+/, '')}`.replace(/\/+/g, '/');
+
   return {
     base: basePath,
     define: {
@@ -47,19 +60,19 @@ export default defineConfig(() => {
           scope: basePath,
           icons: [
             {
-              src: `${basePath}pwa-192x192.png`.replace(/\/+/g, '/'),
+              src: joinBase('pwa-192x192.png'),
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${basePath}pwa-512x512.png`.replace(/\/+/g, '/'),
+              src: joinBase('pwa-512x512.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: `${basePath}pwa-maskable-512x512.png`.replace(/\/+/g, '/'),
+              src: joinBase('pwa-maskable-512x512.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -69,10 +82,10 @@ export default defineConfig(() => {
             {
               name: 'Weekly Menu',
               short_name: 'Menu',
-              url: `${basePath}#/menu`.replace(/\/+#/, '/#'),
+              url: `${basePath}#/menu`,
               icons: [
                 {
-                  src: `${basePath}pwa-192x192.png`.replace(/\/+/g, '/'),
+                  src: joinBase('pwa-192x192.png'),
                   sizes: '192x192',
                 },
               ],
@@ -80,10 +93,10 @@ export default defineConfig(() => {
             {
               name: 'Pop-Up Events',
               short_name: 'Events',
-              url: `${basePath}#/events`.replace(/\/+#/, '/#'),
+              url: `${basePath}#/events`,
               icons: [
                 {
-                  src: `${basePath}pwa-192x192.png`.replace(/\/+/g, '/'),
+                  src: joinBase('pwa-192x192.png'),
                   sizes: '192x192',
                 },
               ],
@@ -91,10 +104,10 @@ export default defineConfig(() => {
             {
               name: 'Catering Inquiry',
               short_name: 'Catering',
-              url: `${basePath}#/catering`.replace(/\/+#/, '/#'),
+              url: `${basePath}#/catering`,
               icons: [
                 {
-                  src: `${basePath}pwa-192x192.png`.replace(/\/+/g, '/'),
+                  src: joinBase('pwa-192x192.png'),
                   sizes: '192x192',
                 },
               ],
@@ -106,7 +119,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallback: `${basePath}index.html`.replace(/\/+/g, '/'),
+          navigateFallback: joinBase('index.html'),
           navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
@@ -167,8 +180,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
@@ -182,7 +195,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

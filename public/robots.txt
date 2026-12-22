@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /Kitchen-App/admin
 
-Sitemap: https://simplykateskitchen.shop/sitemap.xml
+Sitemap: https://simplykateskitchen.github.io/Kitchen-App/sitemap.xml

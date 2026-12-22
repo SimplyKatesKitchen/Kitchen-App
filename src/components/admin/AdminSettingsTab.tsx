@@ -1,7 +1,7 @@
 import React from 'react';
 import { Shield, Smartphone, Sparkles } from 'lucide-react';
 import { AUTHORIZED_ADMIN_EMAILS } from '../../lib/constants';
-import { ASK_KATE_CONFIG } from '../../lib/askKateAdapter';
+import { ASK_KATE_CONFIG, isAskKateConfigured } from '../../lib/askKateAdapter';
 import { AppUpdateCheckerButton, PWAInstallButton } from '../PWAControls';
 
 export const AdminSettingsTab: React.FC = () => {
@@ -10,6 +10,8 @@ export const AdminSettingsTab: React.FC = () => {
     typeof __BUILD_TIME__ !== 'undefined'
       ? new Date(__BUILD_TIME__).toLocaleString()
       : 'Local build';
+  const basePath = import.meta.env.BASE_URL || '/Kitchen-App/';
+  const askKateReady = isAskKateConfigured();
 
   return (
     <div className="space-y-6">
@@ -56,15 +58,21 @@ export const AdminSettingsTab: React.FC = () => {
           </h3>
         </div>
         <p className="text-sm text-[#625A5C] leading-relaxed">
-          Every time updates are deployed to GitHub Pages, the service worker
-          generates a fresh build hash. Installed apps on Android, Windows, and
-          iOS automatically check for updates on launch, when returning to the
-          foreground, and every 30 minutes, prompting users with an{' '}
-          <strong>Update Now</strong> banner.
+          Every time updates are deployed to{' '}
+          <strong className="text-[#1F1D1E]">
+            SimplyKatesKitchen/Kitchen-App
+          </strong>
+          , the service worker generates a fresh build hash. Installed apps on
+          Android, Windows, and iOS automatically check for updates on launch,
+          when returning to the foreground, and every 30 minutes, prompting
+          users with an <strong>Update Now</strong> banner.
         </p>
         <div className="text-xs text-[#625A5C] space-y-1 tabular-nums">
           <p>
             Current Version: <strong className="text-[#1F1D1E]">{version}</strong>
+          </p>
+          <p>
+            Base Path: <strong className="text-[#1F1D1E]">{basePath}</strong>
           </p>
           <p>
             Build Timestamp:{' '}
@@ -82,7 +90,7 @@ export const AdminSettingsTab: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <Sparkles className="w-5 h-5 text-[#C91852]" />
           <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-            Ask Kate Assistant (Inactive in Phase 1)
+            Ask Kate Assistant (Optional / Inactive)
           </h3>
         </div>
         <p className="text-sm text-[#625A5C] leading-relaxed">
@@ -91,8 +99,12 @@ export const AdminSettingsTab: React.FC = () => {
             src/lib/askKateAdapter.ts
           </code>{' '}
           to package published menu, event, and business data for{' '}
-          <strong>{ASK_KATE_CONFIG.provider}</strong> in a future phase. Status:{' '}
-          <strong>Inactive</strong>.
+          <strong>{ASK_KATE_CONFIG.provider}</strong> in a future phase.{' '}
+          <code className="text-xs bg-white px-1.5 py-0.5 rounded border border-[#E8DFE0]">
+            VITE_ASK_KATE_ENDPOINT
+          </code>{' '}
+          is optional and left unconfigured until the Cloudflare Worker is ready.
+          Status: <strong>{askKateReady ? 'Configured' : 'Inactive'}</strong>.
         </p>
       </section>
 
@@ -103,9 +115,15 @@ export const AdminSettingsTab: React.FC = () => {
         </h3>
         <ul className="list-disc list-inside space-y-1.5 leading-relaxed">
           <li>Enable Email/Password sign-in in Firebase Console if desired alongside Google Sign-In.</li>
-          <li>Connect your GitHub repository and enable GitHub Pages with GitHub Actions.</li>
-          <li>Point <strong className="text-[#1F1D1E]">simplykateskitchen.shop</strong> DNS and add it to Firebase Authorized Domains.</li>
-          <li>Verify the site in Google Search Console and submit <code className="text-xs">/sitemap.xml</code>.</li>
+          <li>
+            Add <strong className="text-[#1F1D1E]">simplykateskitchen.github.io</strong> to Firebase Authentication Authorized Domains.
+          </li>
+          <li>
+            In GitHub repo <strong className="text-[#1F1D1E]">SimplyKatesKitchen/Kitchen-App</strong>, set Pages Source to <strong>GitHub Actions</strong>.
+          </li>
+          <li>
+            When moving to <strong className="text-[#1F1D1E]">simplykateskitchen.shop</strong>, set <code className="text-xs">VITE_BASE_PATH=&quot;/&quot;</code> and update DNS + Firebase Authorized Domains.
+          </li>
         </ul>
       </section>
     </div>

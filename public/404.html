@@ -47,14 +47,24 @@
       }
     </style>
     <script>
-      // Support GitHub Pages SPA routing for deep paths
+      // Support GitHub Pages SPA routing for both /Kitchen-App/ and future custom domain /
       (function () {
         var path = window.location.pathname;
         var search = window.location.search;
         var hash = window.location.hash;
-        if (path && path !== '/' && path.indexOf('/404.html') === -1) {
+        var repoBase = '/Kitchen-App/';
+        var isRepoSubpath =
+          path === '/Kitchen-App' || path.indexOf('/Kitchen-App/') === 0;
+        var targetBase = isRepoSubpath ? repoBase : '/';
+
+        if (
+          path &&
+          path !== targetBase &&
+          path !== targetBase.slice(0, -1) &&
+          path.indexOf('/404.html') === -1
+        ) {
           sessionStorage.setItem('sk_spa_redirect', path + search + hash);
-          window.location.replace('/');
+          window.location.replace(targetBase);
         }
       })();
     </script>
@@ -63,7 +73,15 @@
     <main class="card">
       <h1>Simply Kate's</h1>
       <p>We couldn't find that page. Head back to explore our weekly menu, upcoming pop-ups, and catering services.</p>
-      <a href="/">Return Home</a>
+      <a id="home-link" href="/Kitchen-App/">Return Home</a>
     </main>
+    <script>
+      (function () {
+        var homeLink = document.getElementById('home-link');
+        if (homeLink && window.location.pathname.indexOf('/Kitchen-App') !== 0) {
+          homeLink.setAttribute('href', '/');
+        }
+      })();
+    </script>
   </body>
 </html>
