@@ -117,6 +117,13 @@
         },
         "userId": { "type": "string", "maxLength": 128 },
         "adminNotes": { "type": "string", "maxLength": 2000 },
+        "quotedAmountCents": { "type": "number" },
+        "depositAmountCents": { "type": "number" },
+        "proposalSummary": { "type": "string", "maxLength": 2000 },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "deposit_paid", "paid_stripe", "paid_venmo", "paid_cash"]
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -145,6 +152,7 @@
         "preferredContact": { "type": "string", "enum": ["email", "sms", "phone"] },
         "dietaryNotes": { "type": "string", "maxLength": 500 },
         "notifications": { "type": "object" },
+        "favoriteMenuIds": { "type": "array" },
         "memberSince": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -234,6 +242,8 @@
         "notes": { "type": "string", "maxLength": 1000 },
         "items": { "type": "array" },
         "subtotalCents": { "type": "number" },
+        "promoCode": { "type": "string", "maxLength": 40 },
+        "discountCents": { "type": "number" },
         "hasUnpricedItems": { "type": "boolean" },
         "status": {
           "type": "string",
@@ -416,6 +426,89 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PromoCode": {
+      "title": "PromoCode",
+      "description": "Admin-managed promotional discount code validated at checkout.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9_-]{2,32}$", "maxLength": 32 },
+        "description": { "type": "string", "maxLength": 200 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minSubtotalCents": { "type": "number" },
+        "expiresAt": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "code",
+        "discountType",
+        "discountValue",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomerReview": {
+      "title": "CustomerReview",
+      "description": "Customer-submitted review moderated by admins before public display.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 80 },
+        "rating": { "type": "number" },
+        "category": {
+          "type": "string",
+          "enum": ["Weekly Menu", "Meal Prep", "Pop-Up Event", "Catering", "Overall"]
+        },
+        "comment": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "featured": { "type": "boolean" },
+        "adminReply": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "rating",
+        "category",
+        "comment",
+        "status",
+        "featured",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventRsvp": {
+      "title": "EventRsvp",
+      "description": "Customer RSVP for an upcoming pop-up or community event.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "eventTitle": { "type": "string", "maxLength": 140 },
+        "eventDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "partySize": { "type": "number" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "eventId",
+        "eventTitle",
+        "eventDate",
+        "customerName",
+        "email",
+        "partySize",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -470,6 +563,18 @@
     "/announcements/{announcementId}": {
       "schema": { "$ref": "#/entities/Announcement" },
       "description": "Kitchen drop alerts and customer announcements."
+    },
+    "/promoCodes/{promoId}": {
+      "schema": { "$ref": "#/entities/PromoCode" },
+      "description": "Active and archived promotional discount codes."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/CustomerReview" },
+      "description": "Verified customer testimonials moderated by administrators."
+    },
+    "/eventRsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/EventRsvp" },
+      "description": "Private customer RSVPs for pop-up and community events."
     }
   }
 }

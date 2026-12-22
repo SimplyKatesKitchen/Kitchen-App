@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Calendar, ChefHat, Instagram, Utensils } from 'lucide-react';
+import { ArrowRight, Calendar, ChefHat, Instagram, Star, Utensils } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { AUTHENTIC_MEDIA, EVENT_TYPE_LABELS } from '../lib/constants';
 import { formatEventDate, formatPrice } from '../lib/validation';
@@ -64,7 +64,7 @@ const KITCHEN_GALLERY_PHOTOS = [
 ] as const;
 
 export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
-  const { siteConfig, menuItems, events } = useAppData();
+  const { siteConfig, menuItems, events, reviews } = useAppData();
 
   const publishedMenu = menuItems.filter((item) => item.status === 'published');
   const featuredMeals = publishedMenu.filter((item) => item.featured).slice(0, 3);
@@ -74,6 +74,10 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
   const upcomingEvents = events
     .filter((e) => e.status === 'published')
     .slice(0, 2);
+
+  const approvedReviews = reviews
+    .filter((r) => r.status === 'approved')
+    .slice(0, 3);
 
   return (
     <div>
@@ -521,6 +525,66 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                     </p>
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Verified Customer Reviews (only rendered when admin-approved reviews exist) */}
+      {approvedReviews.length > 0 && (
+        <section className="bg-paper-ivory border-b border-[#EBDDE0]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 md:py-20">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-9">
+              <div>
+                <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-1.5">
+                  Community Love
+                </p>
+                <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
+                  Kind words from our kitchen table
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('account')}
+                className="text-sm font-semibold text-[#1B1718] hover:text-[#C91852] transition-colors whitespace-nowrap self-start sm:self-auto"
+              >
+                Leave a review
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {approvedReviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="bg-white border border-[#E8DCE0] rounded-3xl p-6 flex flex-col justify-between space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-0.5 text-[#C91852]">
+                        {Array.from({ length: rev.rating }).map((_, idx) => (
+                          <Star
+                            key={idx}
+                            className="w-4 h-4 fill-[#C91852] text-[#C91852]"
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-semibold text-[#4E632B]">
+                        {rev.category}
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#4A4144] leading-relaxed">
+                      &ldquo;{rev.comment}&rdquo;
+                    </p>
+                    {rev.adminReply && (
+                      <p className="text-xs text-[#3C4D20] bg-[#EEF2E6] border border-[#CBD6B6] rounded-xl px-3 py-2">
+                        <strong>Kate:</strong> {rev.adminReply}
+                      </p>
+                    )}
+                  </div>
+                  <p className="text-xs font-semibold text-[#1B1718] pt-3 border-t border-[#E8DFE0]">
+                    — {rev.customerName}
+                  </p>
+                </article>
               ))}
             </div>
           </div>

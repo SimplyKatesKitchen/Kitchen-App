@@ -35,6 +35,7 @@ interface CartContextValue {
   setOrderType: (type: OrderType) => void;
   setPreorderEvent: (eventId: string, eventTitle: string) => void;
   startEventPreorder: (eventId: string, eventTitle: string) => void;
+  reorderItems: (items: OrderLineItem[], orderType?: OrderType) => void;
 }
 
 const DEFAULT_STATE: StoredCartState = {
@@ -194,6 +195,45 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  const reorderItems = useCallback(
+    (incomingItems: OrderLineItem[], nextOrderType?: OrderType) => {
+      if (!incomingItems || incomingItems.length === 0) return;
+      setState((prev) => {
+        const merged = [...prev.items];
+        incomingItems.forEach((item) => {
+          const idx = merged.findIndex((i) => i.menuItemId === item.menuItemId);
+          if (idx >= 0) {
+            merged[idx] = {
+              ...merged[idx],
+              quantity: Math.min(50, merged[idx].quantity + item.quantity),
+            };
+          } else if (merged.length < 30) {
+            merged.push({
+              menuItemId: item.menuItemId,
+              name: item.name,
+              quantity: Math.max(1, Math.min(50, Math.round(item.quantity))),
+              unitPriceCents:
+                typeof item.unitPriceCents === 'number'
+                  ? Math.round(item.unitPriceCents)
+                  : null,
+              priceLabel: item.priceLabel ?? null,
+            });
+          }
+        });
+        return {
+          ...prev,
+          items: merged,
+          orderType:
+            nextOrderType && nextOrderType !== 'popup_preorder'
+              ? nextOrderType
+              : prev.orderType,
+        };
+      });
+      setIsOpen(true);
+    },
+    []
+  );
+
   const itemCount = useMemo(
     () => state.items.reduce((sum, i) => sum + i.quantity, 0),
     [state.items]
@@ -235,6 +275,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
       setOrderType,
       setPreorderEvent,
       startEventPreorder,
+      reorderItems,
     }),
     [
       state,
@@ -251,6 +292,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
       setOrderType,
       setPreorderEvent,
       startEventPreorder,
+      reorderItems,
     ]
   );
 

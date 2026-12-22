@@ -271,9 +271,19 @@ export const AdminOrdersTab: React.FC = () => {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 pt-2 border-t border-[#E8DFE0] text-sm font-semibold text-[#1F1D1E] tabular-nums">
-                  Total: {formatCurrencyCents(order.subtotalCents)}
-                  {order.hasUnpricedItems ? ' (+ TBD items)' : ''}
+                <p className="mt-2 pt-2 border-t border-[#E8DFE0] text-sm font-semibold text-[#1F1D1E] tabular-nums flex flex-wrap items-center gap-2">
+                  <span>
+                    Total: {formatCurrencyCents(order.subtotalCents)}
+                    {order.hasUnpricedItems ? ' (+ TBD items)' : ''}
+                  </span>
+                  {order.promoCode && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold font-mono">
+                      Promo {order.promoCode}
+                      {typeof order.discountCents === 'number' && order.discountCents > 0
+                        ? ` (−${formatCurrencyCents(order.discountCents)})`
+                        : ''}
+                    </span>
+                  )}
                 </p>
               </div>
 

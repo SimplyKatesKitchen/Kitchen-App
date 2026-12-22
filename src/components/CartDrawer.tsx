@@ -6,6 +6,7 @@ import {
   Minus,
   Plus,
   ShoppingBag,
+  Tag,
   Trash2,
   X,
 } from 'lucide-react';
@@ -40,7 +41,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setOrderType,
     setPreorderEvent,
   } = useCart();
-  const { siteConfig, events, submitOrder } = useAppData();
+  const { siteConfig, events, promoCodes, submitOrder } = useAppData();
   const { user, profile } = useAuth();
 
   const [customerName, setCustomerName] = useState('');
@@ -48,12 +49,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const [phone, setPhone] = useState('');
   const [preferredDate, setPreferredDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
     orderNumber: string;
     totalCents: number;
     hasUnpriced: boolean;
+    promoCode?: string;
+    discountCents?: number;
   } | null>(null);
 
   useEffect(() => {
@@ -69,6 +75,56 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const preorderEvents = events.filter(
     (e) => e.status === 'published' && e.preorderEnabled
   );
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const activePromo = appliedPromoCode
+    ? promoCodes.find(
+        (p) =>
+          p.active &&
+          p.code.toUpperCase() === appliedPromoCode.toUpperCase() &&
+          (!p.expiresAt || p.expiresAt >= todayIso) &&
+          (!p.minSubtotalCents || subtotalCents >= p.minSubtotalCents)
+      ) ?? null
+    : null;
+
+  const discountCents = activePromo
+    ? activePromo.discountType === 'percent'
+      ? Math.min(
+          subtotalCents,
+          Math.round((subtotalCents * activePromo.discountValue) / 100)
+        )
+      : Math.min(subtotalCents, activePromo.discountValue)
+    : 0;
+
+  const netTotalCents = Math.max(0, subtotalCents - discountCents);
+
+  const handleApplyPromo = () => {
+    setPromoError(null);
+    const code = promoInput.trim().toUpperCase();
+    if (!code) {
+      setPromoError('Enter a promo code first.');
+      return;
+    }
+    const match = promoCodes.find(
+      (p) => p.active && p.code.toUpperCase() === code
+    );
+    if (!match) {
+      setPromoError('Promo code not found or currently inactive.');
+      return;
+    }
+    if (match.expiresAt && match.expiresAt < todayIso) {
+      setPromoError('This promo code has expired.');
+      return;
+    }
+    if (match.minSubtotalCents && subtotalCents < match.minSubtotalCents) {
+      setPromoError(
+        `Minimum order of ${formatCurrencyCents(match.minSubtotalCents)} required for ${match.code}.`
+      );
+      return;
+    }
+    setAppliedPromoCode(match.code);
+    setPromoInput('');
+  };
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,15 +161,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         preferredDate,
         notes,
         items,
-        subtotalCents,
+        subtotalCents: netTotalCents,
+        promoCode: activePromo?.code,
+        discountCents: discountCents > 0 ? discountCents : undefined,
         hasUnpricedItems,
       });
       setConfirmation({
         orderNumber,
-        totalCents: subtotalCents,
+        totalCents: netTotalCents,
         hasUnpriced: hasUnpricedItems,
+        promoCode: activePromo?.code,
+        discountCents: discountCents > 0 ? discountCents : undefined,
       });
       clearCart();
+      setAppliedPromoCode(null);
+      setPromoInput('');
+      setPromoError(null);
       setNotes('');
     } catch {
       setError('Unable to submit your order right now. Please try again.');
@@ -173,6 +236,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       confirmation.hasUnpriced ? ' + TBD items' : ''
                     }`}
               </p>
+              {confirmation.promoCode && confirmation.discountCents ? (
+                <p className="text-xs font-semibold text-[#4E632B]">
+                  Promo {confirmation.promoCode} applied (saved{' '}
+                  {formatCurrencyCents(confirmation.discountCents)})
+                </p>
+              ) : null}
               {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   {siteConfig.stripePaymentLinkUrl && (
@@ -318,21 +387,87 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 ))}
               </div>
 
+              {/* Promo Code Input */}
+              {promoCodes.some((p) => p.active) && (
+                <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B1718]">
+                    <Tag className="w-3.5 h-3.5 text-[#C91852]" />
+                    <span>Have a promo code?</span>
+                  </div>
+                  {activePromo ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] px-3 py-2 text-xs text-[#3C4D20]">
+                      <span>
+                        <strong className="font-mono">{activePromo.code}</strong>{' '}
+                        applied (−{formatCurrencyCents(discountCents)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAppliedPromoCode(null)}
+                        className="font-semibold underline hover:text-[#1B1718]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        maxLength={32}
+                        value={promoInput}
+                        onChange={(e) => {
+                          setPromoInput(e.target.value.toUpperCase());
+                          setPromoError(null);
+                        }}
+                        placeholder="ENTER CODE"
+                        aria-label="Promo code"
+                        className="flex-1 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs font-mono uppercase"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyPromo}
+                        className="min-h-[38px] px-4 rounded-xl bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30]"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  )}
+                  {promoError && (
+                    <p className="text-[11px] text-[#A51141]">{promoError}</p>
+                  )}
+                </div>
+              )}
+
               {/* Totals */}
               <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-4 space-y-1.5 text-sm">
+                {discountCents > 0 && (
+                  <>
+                    <div className="flex items-center justify-between text-xs text-[#5C5255]">
+                      <span>Subtotal</span>
+                      <span className="tabular-nums">
+                        {formatCurrencyCents(subtotalCents)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#4E632B]">
+                      <span>Promo ({activePromo?.code})</span>
+                      <span className="tabular-nums">
+                        −{formatCurrencyCents(discountCents)}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex items-center justify-between font-semibold text-[#1B1718]">
-                  <span>Estimated Subtotal</span>
+                  <span>Estimated Total</span>
                   <span className="tabular-nums">
-                    {hasUnpricedItems && subtotalCents === 0
+                    {hasUnpricedItems && netTotalCents === 0
                       ? 'TBD'
-                      : `${formatCurrencyCents(subtotalCents)}${
+                      : `${formatCurrencyCents(netTotalCents)}${
                           hasUnpricedItems ? ' + TBD' : ''
                         }`}
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5C5255] leading-snug">
-                  No online card charge today. Pay at pickup or via Venmo after
-                  Simply Kate&apos;s confirms your order.
+                  No online card charge today. Pay at pickup, via Stripe Link, or
+                  Venmo after Simply Kate&apos;s confirms your order.
                 </p>
               </div>
 

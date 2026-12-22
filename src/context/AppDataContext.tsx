@@ -33,7 +33,10 @@ import type {
   AnnouncementActionRoute,
   AnnouncementCategory,
   CateringInquiry,
+  CateringPaymentStatus,
   CustomerOrder,
+  CustomerReview,
+  EventRsvp,
   EventType,
   GiftCard,
   GiftCardPaymentStatus,
@@ -53,7 +56,11 @@ import type {
   PaymentStatus,
   PopupEvent,
   PrepCadence,
+  PromoCode,
+  PromoDiscountType,
   PublishStatus,
+  ReviewCategory,
+  ReviewStatus,
   RewardsAccount,
   SiteConfig,
   SubscriptionStatus,
@@ -123,6 +130,8 @@ export interface OrderDraft {
   notes?: string;
   items: OrderLineItem[];
   subtotalCents: number;
+  promoCode?: string;
+  discountCents?: number;
   hasUnpricedItems: boolean;
 }
 
@@ -168,6 +177,32 @@ export interface AnnouncementDraft {
   status: PublishStatus;
 }
 
+export interface PromoCodeDraft {
+  code: string;
+  description?: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minSubtotalCents?: number | null;
+  expiresAt?: string;
+  active: boolean;
+}
+
+export interface ReviewDraft {
+  customerName: string;
+  rating: number;
+  category: ReviewCategory;
+  comment: string;
+}
+
+export interface EventRsvpDraft {
+  eventId: string;
+  eventTitle: string;
+  eventDate: string;
+  customerName: string;
+  email: string;
+  partySize: number;
+}
+
 interface AppDataContextValue {
   siteConfig: SiteConfig;
   menuItems: MenuItem[];
@@ -175,16 +210,22 @@ interface AppDataContextValue {
   mediaAssets: MediaAsset[];
   mealPrepPlans: MealPrepPlan[];
   announcements: Announcement[];
+  promoCodes: PromoCode[];
+  reviews: CustomerReview[];
   myOrders: CustomerOrder[];
   mySubscriptions: MealPrepSubscription[];
   myRewards: RewardsAccount | null;
   myGiftCards: GiftCard[];
+  myReviews: CustomerReview[];
+  myInquiries: CateringInquiry[];
+  myEventRsvps: EventRsvp[];
   inquiries: CateringInquiry[];
   customers: UserProfile[];
   orders: CustomerOrder[];
   subscriptions: MealPrepSubscription[];
   rewardsAccounts: RewardsAccount[];
   giftCards: GiftCard[];
+  eventRsvps: EventRsvp[];
   loadingPublic: boolean;
   loadingAdmin: boolean;
   refreshPublicData: () => Promise<void>;
@@ -199,7 +240,14 @@ interface AppDataContextValue {
   submitCateringInquiry: (draft: CateringInquiryDraft) => Promise<string>;
   updateInquiry: (
     id: string,
-    updates: { status: InquiryStatus; adminNotes?: string }
+    updates: {
+      status: InquiryStatus;
+      adminNotes?: string;
+      quotedAmountCents?: number | null;
+      depositAmountCents?: number | null;
+      proposalSummary?: string;
+      paymentStatus?: CateringPaymentStatus | null;
+    }
   ) => Promise<void>;
   deleteInquiry: (id: string) => Promise<void>;
   saveSiteConfig: (config: Partial<SiteConfig>) => Promise<void>;
@@ -254,6 +302,17 @@ interface AppDataContextValue {
   createAnnouncement: (draft: AnnouncementDraft) => Promise<void>;
   updateAnnouncement: (id: string, draft: Partial<AnnouncementDraft>) => Promise<void>;
   deleteAnnouncement: (id: string) => Promise<void>;
+  createPromoCode: (draft: PromoCodeDraft) => Promise<void>;
+  updatePromoCode: (id: string, draft: Partial<PromoCodeDraft>) => Promise<void>;
+  deletePromoCode: (id: string) => Promise<void>;
+  submitReview: (draft: ReviewDraft) => Promise<void>;
+  moderateReview: (
+    id: string,
+    updates: { status: ReviewStatus; featured: boolean; adminReply?: string }
+  ) => Promise<void>;
+  deleteReview: (id: string) => Promise<void>;
+  submitEventRsvp: (draft: EventRsvpDraft) => Promise<string>;
+  deleteEventRsvp: (id: string) => Promise<void>;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -269,16 +328,22 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
   const [mealPrepPlans, setMealPrepPlans] = useState<MealPrepPlan[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
+  const [reviews, setReviews] = useState<CustomerReview[]>([]);
   const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
   const [mySubscriptions, setMySubscriptions] = useState<MealPrepSubscription[]>([]);
   const [myRewards, setMyRewards] = useState<RewardsAccount | null>(null);
   const [myGiftCards, setMyGiftCards] = useState<GiftCard[]>([]);
+  const [myReviews, setMyReviews] = useState<CustomerReview[]>([]);
+  const [myInquiries, setMyInquiries] = useState<CateringInquiry[]>([]);
+  const [myEventRsvps, setMyEventRsvps] = useState<EventRsvp[]>([]);
   const [inquiries, setInquiries] = useState<CateringInquiry[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [subscriptions, setSubscriptions] = useState<MealPrepSubscription[]>([]);
   const [rewardsAccounts, setRewardsAccounts] = useState<RewardsAccount[]>([]);
   const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
+  const [eventRsvps, setEventRsvps] = useState<EventRsvp[]>([]);
   const [loadingPublic, setLoadingPublic] = useState(true);
   const [loadingAdmin, setLoadingAdmin] = useState(false);
 
@@ -398,6 +463,56 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (err) {
         console.warn('Announcements read notice:', err);
       }
+
+      // Promo Codes (active for checkout, or all for admin)
+      try {
+        const promoQuery = isAdmin
+          ? query(collection(db, 'promoCodes'), limit(50))
+          : query(
+              collection(db, 'promoCodes'),
+              where('active', '==', true),
+              limit(30)
+            );
+        const promoSnap = await getDocs(promoQuery);
+        setPromoCodes(
+          promoSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<PromoCode, 'id'>),
+            }))
+            .sort((a, b) => a.code.localeCompare(b.code))
+        );
+      } catch (err) {
+        console.warn('Promo codes read notice:', err);
+      }
+
+      // Customer Reviews (approved publicly, or all for admin)
+      try {
+        const reviewsQuery = isAdmin
+          ? query(collection(db, 'reviews'), limit(100))
+          : query(
+              collection(db, 'reviews'),
+              where('status', '==', 'approved'),
+              limit(40)
+            );
+        const revSnap = await getDocs(reviewsQuery);
+        setReviews(
+          revSnap.docs
+            .map((d) => ({
+              id: d.id,
+              ...(d.data() as Omit<CustomerReview, 'id'>),
+            }))
+            .sort((a, b) => {
+              if (a.featured !== b.featured) return a.featured ? -1 : 1;
+              return (
+                (b.createdAt?.toMillis?.() ?? 0) -
+                (a.createdAt?.toMillis?.() ?? 0)
+              );
+            })
+        );
+      } catch (err) {
+        console.warn('Reviews read notice:', err);
+      }
     } finally {
       setLoadingPublic(false);
     }
@@ -410,34 +525,59 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setMySubscriptions([]);
       setMyRewards(null);
       setMyGiftCards([]);
+      setMyReviews([]);
+      setMyInquiries([]);
+      setMyEventRsvps([]);
       return;
     }
 
     try {
-      const [ordSnap, subSnap, rewSnap, gcSnap] = await Promise.all([
-        getDocs(
-          query(
-            collection(db, 'orders'),
-            where('userId', '==', uid),
-            limit(50)
-          )
-        ).catch(() => null),
-        getDocs(
-          query(
-            collection(db, 'mealPrepSubscriptions'),
-            where('userId', '==', uid),
-            limit(25)
-          )
-        ).catch(() => null),
-        getDoc(doc(db, 'rewardsAccounts', uid)).catch(() => null),
-        getDocs(
-          query(
-            collection(db, 'giftCards'),
-            where('requestedByUid', '==', uid),
-            limit(25)
-          )
-        ).catch(() => null),
-      ]);
+      const [ordSnap, subSnap, rewSnap, gcSnap, revSnap, inqSnap, rsvpSnap] =
+        await Promise.all([
+          getDocs(
+            query(
+              collection(db, 'orders'),
+              where('userId', '==', uid),
+              limit(50)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'mealPrepSubscriptions'),
+              where('userId', '==', uid),
+              limit(25)
+            )
+          ).catch(() => null),
+          getDoc(doc(db, 'rewardsAccounts', uid)).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'giftCards'),
+              where('requestedByUid', '==', uid),
+              limit(25)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'reviews'),
+              where('userId', '==', uid),
+              limit(25)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'cateringInquiries'),
+              where('userId', '==', uid),
+              limit(25)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'eventRsvps'),
+              where('userId', '==', uid),
+              limit(40)
+            )
+          ).catch(() => null),
+        ]);
 
       if (ordSnap) {
         const list = ordSnap.docs
@@ -483,6 +623,41 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           );
         setMyGiftCards(list);
       }
+      if (revSnap) {
+        const list = revSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CustomerReview, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) -
+              (a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMyReviews(list);
+      }
+      if (inqSnap) {
+        const list = inqSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<CateringInquiry, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.createdAt?.toMillis?.() ?? 0) -
+              (a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMyInquiries(list);
+      }
+      if (rsvpSnap) {
+        const list = rsvpSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<EventRsvp, 'id'>),
+          }))
+          .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+        setMyEventRsvps(list);
+      }
     } catch (err) {
       console.warn('Customer data read notice:', err);
     }
@@ -496,11 +671,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setSubscriptions([]);
       setRewardsAccounts([]);
       setGiftCards([]);
+      setEventRsvps([]);
       return;
     }
     setLoadingAdmin(true);
     try {
-      const [inqSnap, userSnap, ordSnap, subSnap, rewSnap, gcSnap] =
+      const [inqSnap, userSnap, ordSnap, subSnap, rewSnap, gcSnap, rsvpSnap] =
         await Promise.all([
           getDocs(
             query(
@@ -532,6 +708,13 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               collection(db, 'giftCards'),
               orderBy('createdAt', 'desc'),
               limit(100)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'eventRsvps'),
+              orderBy('createdAt', 'desc'),
+              limit(200)
             )
           ).catch(() => null),
         ]);
@@ -568,6 +751,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           gcSnap.docs.map((d) => ({
             id: d.id,
             ...(d.data() as Omit<GiftCard, 'id'>),
+          }))
+        );
+      }
+      if (rsvpSnap) {
+        setEventRsvps(
+          rsvpSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<EventRsvp, 'id'>),
           }))
         );
       }
@@ -793,6 +984,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       try {
         await setDoc(doc(db, 'cateringInquiries', id), payload);
+        if (user?.uid) {
+          refreshCustomerData().catch(() => {});
+        }
         if (isAdmin) {
           refreshAdminData().catch(() => {});
         }
@@ -805,18 +999,52 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [user, isAdmin, refreshAdminData]
+    [user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
   const updateInquiry = useCallback(
-    async (id: string, updates: { status: InquiryStatus; adminNotes?: string }) => {
+    async (
+      id: string,
+      updates: {
+        status: InquiryStatus;
+        adminNotes?: string;
+        quotedAmountCents?: number | null;
+        depositAmountCents?: number | null;
+        proposalSummary?: string;
+        paymentStatus?: CateringPaymentStatus | null;
+      }
+    ) => {
+      const payload: Record<string, unknown> = {
+        status: updates.status,
+        adminNotes: clampText(updates.adminNotes, LIMITS.adminNotes),
+        updatedAt: serverTimestamp(),
+      };
+      if (updates.quotedAmountCents !== undefined) {
+        payload.quotedAmountCents =
+          typeof updates.quotedAmountCents === 'number' &&
+          Number.isFinite(updates.quotedAmountCents) &&
+          updates.quotedAmountCents >= 0
+            ? Math.min(50000000, Math.round(updates.quotedAmountCents))
+            : null;
+      }
+      if (updates.depositAmountCents !== undefined) {
+        payload.depositAmountCents =
+          typeof updates.depositAmountCents === 'number' &&
+          Number.isFinite(updates.depositAmountCents) &&
+          updates.depositAmountCents >= 0
+            ? Math.min(50000000, Math.round(updates.depositAmountCents))
+            : null;
+      }
+      if (updates.proposalSummary !== undefined) {
+        payload.proposalSummary = clampText(updates.proposalSummary, 2000);
+      }
+      if (updates.paymentStatus !== undefined) {
+        payload.paymentStatus = updates.paymentStatus;
+      }
       try {
-        await updateDoc(doc(db, 'cateringInquiries', id), {
-          status: updates.status,
-          adminNotes: clampText(updates.adminNotes, LIMITS.adminNotes),
-          updatedAt: serverTimestamp(),
-        });
+        await updateDoc(doc(db, 'cateringInquiries', id), payload);
         await refreshAdminData();
+        if (user?.uid) refreshCustomerData().catch(() => {});
       } catch (error) {
         handleFirestoreError(
           error,
@@ -825,7 +1053,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         );
       }
     },
-    [refreshAdminData]
+    [user, refreshAdminData, refreshCustomerData]
   );
 
   const deleteInquiry = useCallback(
@@ -1039,6 +1267,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           priceLabel: item.priceLabel ? clampText(item.priceLabel, 40) : null,
         })),
         subtotalCents: Math.max(0, Math.round(draft.subtotalCents)),
+        promoCode: draft.promoCode ? clampText(draft.promoCode.toUpperCase(), 40) : null,
+        discountCents:
+          typeof draft.discountCents === 'number' && draft.discountCents > 0
+            ? Math.max(0, Math.round(draft.discountCents))
+            : null,
         hasUnpricedItems: Boolean(draft.hasUnpricedItems),
         status: 'pending' as const,
         paymentStatus: 'unpaid' as const,
@@ -1469,6 +1702,185 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [refreshPublicData]
   );
 
+  // Phase 4: Promo Codes
+  const createPromoCode = useCallback(
+    async (draft: PromoCodeDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      const id = sanitizeId('promo');
+      const normalizedCode = clampText(
+        draft.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+        32
+      );
+      try {
+        await setDoc(doc(db, 'promoCodes', id), {
+          code: normalizedCode,
+          description: clampText(draft.description, 200),
+          discountType: draft.discountType,
+          discountValue: Math.round(draft.discountValue),
+          minSubtotalCents:
+            typeof draft.minSubtotalCents === 'number' && draft.minSubtotalCents > 0
+              ? Math.round(draft.minSubtotalCents)
+              : null,
+          expiresAt: clampText(draft.expiresAt, 10),
+          active: Boolean(draft.active),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `promoCodes/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const updatePromoCode = useCallback(
+    async (id: string, draft: Partial<PromoCodeDraft>) => {
+      const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+      if (draft.code !== undefined) {
+        payload.code = clampText(
+          draft.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, ''),
+          32
+        );
+      }
+      if (draft.description !== undefined)
+        payload.description = clampText(draft.description, 200);
+      if (draft.discountType !== undefined)
+        payload.discountType = draft.discountType;
+      if (draft.discountValue !== undefined)
+        payload.discountValue = Math.round(draft.discountValue);
+      if (draft.minSubtotalCents !== undefined)
+        payload.minSubtotalCents =
+          typeof draft.minSubtotalCents === 'number' && draft.minSubtotalCents > 0
+            ? Math.round(draft.minSubtotalCents)
+            : null;
+      if (draft.expiresAt !== undefined)
+        payload.expiresAt = clampText(draft.expiresAt, 10);
+      if (draft.active !== undefined) payload.active = Boolean(draft.active);
+      try {
+        await updateDoc(doc(db, 'promoCodes', id), payload);
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `promoCodes/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  const deletePromoCode = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'promoCodes', id));
+        await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `promoCodes/${id}`);
+      }
+    },
+    [refreshPublicData]
+  );
+
+  // Phase 4: Verified Customer Reviews
+  const submitReview = useCallback(
+    async (draft: ReviewDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Sign in required to submit a review.');
+      const id = sanitizeId('rev');
+      try {
+        await setDoc(doc(db, 'reviews', id), {
+          userId: uid,
+          customerName: clampText(draft.customerName, 80),
+          rating: Math.max(1, Math.min(5, Math.round(draft.rating))),
+          category: draft.category,
+          comment: clampText(draft.comment, 800),
+          status: 'pending' as const,
+          featured: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshCustomerData();
+        if (isAdmin) await refreshPublicData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `reviews/${id}`);
+      }
+    },
+    [isAdmin, refreshCustomerData, refreshPublicData]
+  );
+
+  const moderateReview = useCallback(
+    async (
+      id: string,
+      updates: { status: ReviewStatus; featured: boolean; adminReply?: string }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'reviews', id), {
+          status: updates.status,
+          featured: Boolean(updates.featured),
+          adminReply: clampText(updates.adminReply, 500),
+          updatedAt: serverTimestamp(),
+        });
+        await refreshPublicData();
+        if (user?.uid) await refreshCustomerData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `reviews/${id}`);
+      }
+    },
+    [user, refreshPublicData, refreshCustomerData]
+  );
+
+  const deleteReview = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'reviews', id));
+        await refreshPublicData();
+        if (user?.uid) await refreshCustomerData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `reviews/${id}`);
+      }
+    },
+    [user, refreshPublicData, refreshCustomerData]
+  );
+
+  // Phase 5: Pop-Up Event RSVPs
+  const submitEventRsvp = useCallback(
+    async (draft: EventRsvpDraft): Promise<string> => {
+      const id = sanitizeId('rsvp');
+      try {
+        await setDoc(doc(db, 'eventRsvps', id), {
+          eventId: clampText(draft.eventId, 128),
+          eventTitle: clampText(draft.eventTitle, 140),
+          eventDate: clampText(draft.eventDate, 10),
+          customerName: clampText(draft.customerName, 120),
+          email: clampText(draft.email, 160),
+          partySize: Math.max(1, Math.min(10, Math.round(draft.partySize))),
+          userId: user?.uid ?? null,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        if (user?.uid) refreshCustomerData().catch(() => {});
+        if (isAdmin) refreshAdminData().catch(() => {});
+        return id;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, `eventRsvps/${id}`);
+      }
+    },
+    [user, isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
+  const deleteEventRsvp = useCallback(
+    async (id: string) => {
+      try {
+        await deleteDoc(doc(db, 'eventRsvps', id));
+        if (user?.uid) refreshCustomerData().catch(() => {});
+        if (isAdmin) refreshAdminData().catch(() => {});
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `eventRsvps/${id}`);
+      }
+    },
+    [user, isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
   const value = useMemo<AppDataContextValue>(
     () => ({
       siteConfig,
@@ -1477,16 +1889,22 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       mediaAssets,
       mealPrepPlans,
       announcements,
+      promoCodes,
+      reviews,
       myOrders,
       mySubscriptions,
       myRewards,
       myGiftCards,
+      myReviews,
+      myInquiries,
+      myEventRsvps,
       inquiries,
       customers,
       orders,
       subscriptions,
       rewardsAccounts,
       giftCards,
+      eventRsvps,
       loadingPublic,
       loadingAdmin,
       refreshPublicData,
@@ -1521,6 +1939,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       createAnnouncement,
       updateAnnouncement,
       deleteAnnouncement,
+      createPromoCode,
+      updatePromoCode,
+      deletePromoCode,
+      submitReview,
+      moderateReview,
+      deleteReview,
+      submitEventRsvp,
+      deleteEventRsvp,
     }),
     [
       siteConfig,
@@ -1529,16 +1955,22 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       mediaAssets,
       mealPrepPlans,
       announcements,
+      promoCodes,
+      reviews,
       myOrders,
       mySubscriptions,
       myRewards,
       myGiftCards,
+      myReviews,
+      myInquiries,
+      myEventRsvps,
       inquiries,
       customers,
       orders,
       subscriptions,
       rewardsAccounts,
       giftCards,
+      eventRsvps,
       loadingPublic,
       loadingAdmin,
       refreshPublicData,
@@ -1573,6 +2005,14 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       createAnnouncement,
       updateAnnouncement,
       deleteAnnouncement,
+      createPromoCode,
+      updatePromoCode,
+      deletePromoCode,
+      submitReview,
+      moderateReview,
+      deleteReview,
+      submitEventRsvp,
+      deleteEventRsvp,
     ]
   );
 

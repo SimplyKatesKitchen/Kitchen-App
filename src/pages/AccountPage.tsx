@@ -1,28 +1,53 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
   Bell,
   CalendarCheck,
   CheckCircle2,
+  CreditCard,
+  ExternalLink,
+  FileText,
   Gift,
+  Heart,
   LogOut,
   Mail,
+  RotateCcw,
   Shield,
   ShoppingBag,
   Smartphone,
+  Star,
+  Trash2,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
+import { useCart } from '../context/CartContext';
+import { AUTHENTIC_MEDIA } from '../lib/constants';
 import {
   formatCurrencyCents,
   formatEventDate,
+  formatPrice,
   getRewardsTier,
 } from '../lib/validation';
+import { SmartImage } from '../components/SmartImage';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
 } from '../components/PWAControls';
-import type { NotificationPrefs, RoutePath } from '../types';
+import type {
+  CateringPaymentStatus,
+  NotificationPrefs,
+  ReviewCategory,
+  RoutePath,
+} from '../types';
+
+const CATERING_PAYMENT_LABELS: Record<CateringPaymentStatus, string> = {
+  unpaid: 'Balance Due',
+  deposit_paid: 'Deposit Paid',
+  paid_stripe: 'Paid (Card)',
+  paid_venmo: 'Paid (Venmo)',
+  paid_cash: 'Paid (Cash)',
+};
 
 interface AccountPageProps {
   navigate: (route: RoutePath) => void;
@@ -45,19 +70,47 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     resendVerificationEmail,
     signOut,
     saveUserProfile,
+    toggleFavoriteMenuItem,
   } = useAuth();
   const {
+    siteConfig,
+    menuItems,
     announcements,
     myOrders,
     mySubscriptions,
     myRewards,
     myGiftCards,
+    myReviews,
+    myInquiries,
+    myEventRsvps,
     cancelMyOrder,
     updateMySubscription,
+    submitReview,
+    deleteReview,
+    deleteEventRsvp,
   } = useAppData();
+  const { addItem, openCart, reorderItems } = useCart();
+
+  const savedFavoriteItems = useMemo(() => {
+    const ids = new Set(
+      Array.isArray(profile?.favoriteMenuIds) ? profile.favoriteMenuIds : []
+    );
+    if (ids.size === 0) return [];
+    return menuItems.filter(
+      (item) => item.status === 'published' && ids.has(item.id)
+    );
+  }, [menuItems, profile?.favoriteMenuIds]);
 
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  // Review form state
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewCategory, setReviewCategory] = useState<ReviewCategory>('Weekly Menu');
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   // Auth form state
   const [mode, setMode] = useState<AuthMode>('signin');
@@ -835,32 +888,49 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                   <p className="text-xs font-semibold text-[#1F1D1E] tabular-nums">
                     Estimated Total: {formatCurrencyCents(order.subtotalCents)}
                     {order.hasUnpricedItems ? ' + TBD items' : ''}
+                    {order.promoCode && (
+                      <span className="ml-2 text-[#4E632B] font-mono">
+                        ({order.promoCode})
+                      </span>
+                    )}
                     {typeof order.pointsAwarded === 'number' && order.pointsAwarded > 0 && (
                       <span className="ml-2 text-[#4E632B]">
                         (+{order.pointsAwarded} pts earned)
                       </span>
                     )}
                   </p>
-                  {order.status === 'pending' && (
-                    <button
-                      type="button"
-                      disabled={actionBusyId === order.id}
-                      onClick={async () => {
-                        setActionError(null);
-                        setActionBusyId(order.id);
-                        try {
-                          await cancelMyOrder(order.id);
-                        } catch {
-                          setActionError('Unable to cancel this order right now.');
-                        } finally {
-                          setActionBusyId(null);
-                        }
-                      }}
-                      className="min-h-[34px] px-3.5 rounded-full border border-[#EBC8D3] bg-white text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] disabled:opacity-50"
-                    >
-                      {actionBusyId === order.id ? 'Cancelling…' : 'Cancel Order'}
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {siteConfig.orderingEnabled && order.items.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => reorderItems(order.items, order.orderType)}
+                        className="min-h-[34px] px-3.5 rounded-full bg-[#1F1D1E] text-white text-[11px] font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Reorder Again</span>
+                      </button>
+                    )}
+                    {order.status === 'pending' && (
+                      <button
+                        type="button"
+                        disabled={actionBusyId === order.id}
+                        onClick={async () => {
+                          setActionError(null);
+                          setActionBusyId(order.id);
+                          try {
+                            await cancelMyOrder(order.id);
+                          } catch {
+                            setActionError('Unable to cancel this order right now.');
+                          } finally {
+                            setActionBusyId(null);
+                          }
+                        }}
+                        className="min-h-[34px] px-3.5 rounded-full border border-[#EBC8D3] bg-white text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] disabled:opacity-50"
+                      >
+                        {actionBusyId === order.id ? 'Cancelling…' : 'Cancel Order'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}
@@ -1046,6 +1116,460 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                 <p className="text-[11px] text-[#5C5255] tabular-nums">
                   Remaining balance: {formatCurrencyCents(gc.balanceCents)}
                 </p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Saved Menu Favorites */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Heart className="w-5 h-5 text-[#C91852] fill-[#C91852]" />
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              Saved Favorites
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('menu')}
+            className="text-xs font-semibold text-[#C91852] hover:underline"
+          >
+            Browse Weekly Menu
+          </button>
+        </div>
+
+        {savedFavoriteItems.length === 0 ? (
+          <p className="text-sm text-[#625A5C]">
+            Tap the heart icon on any Weekly Menu dish to save it here for quick
+            one-tap ordering.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {savedFavoriteItems.map((item) => (
+              <article
+                key={item.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-3.5 flex items-center gap-3.5"
+              >
+                <div className="w-16 h-16 rounded-xl overflow-hidden bg-[#FDF3F5] border border-[#E8DFE0] shrink-0">
+                  <SmartImage
+                    src={item.imageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
+                    alt={item.name}
+                    className="w-full h-full object-cover"
+                    fallbackLabel={item.name}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-semibold text-[#1F1D1E] truncate">
+                    {item.name}
+                  </h3>
+                  <p className="text-xs text-[#625A5C] tabular-nums">
+                    {formatPrice(item.priceCents, item.priceLabel)}
+                    {item.availability === 'sold_out' ? ' · Sold Out' : ''}
+                  </p>
+                  <div className="mt-2 flex items-center gap-2">
+                    {siteConfig.orderingEnabled && item.availability !== 'sold_out' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addItem(item, 1);
+                          openCart();
+                        }}
+                        className="min-h-[30px] px-3 rounded-full bg-[#C91852] text-white text-[11px] font-semibold hover:bg-[#A51141] inline-flex items-center gap-1"
+                      >
+                        <ShoppingBag className="w-3 h-3" />
+                        <span>Add to Bag</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteMenuItem(item.id)}
+                      className="min-h-[30px] px-2.5 rounded-full border border-[#E8DFE0] bg-white text-[11px] font-medium text-[#625A5C] hover:text-[#C91852]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* My Catering Inquiries & Proposals */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <FileText className="w-5 h-5 text-[#C91852]" />
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              My Catering Inquiries &amp; Proposals
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('catering')}
+            className="text-xs font-semibold text-[#C91852] hover:underline"
+          >
+            New Catering Request
+          </button>
+        </div>
+
+        {myInquiries.length === 0 ? (
+          <p className="text-sm text-[#625A5C]">
+            No catering inquiries submitted under this account yet. Planning a
+            brunch, bridal shower, or team gathering? Start a request anytime.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {myInquiries.map((inq) => {
+              const hasProposal =
+                (typeof inq.quotedAmountCents === 'number' &&
+                  inq.quotedAmountCents > 0) ||
+                Boolean(inq.proposalSummary?.trim());
+              const isPaid =
+                inq.paymentStatus === 'paid_stripe' ||
+                inq.paymentStatus === 'paid_venmo' ||
+                inq.paymentStatus === 'paid_cash';
+              return (
+                <article
+                  key={inq.id}
+                  className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#1F1D1E]">
+                        {inq.eventType} · {inq.guestCount} guests
+                      </h3>
+                      <p className="text-xs text-[#625A5C]">
+                        {formatEventDate(inq.eventDate)} · {inq.eventLocation}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E8DFE0] text-[11px] font-semibold capitalize text-[#1F1D1E]">
+                        {inq.status}
+                      </span>
+                      {inq.paymentStatus && (
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                            isPaid
+                              ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                              : 'bg-[#FDF3F5] text-[#C91852]'
+                          }`}
+                        >
+                          {CATERING_PAYMENT_LABELS[inq.paymentStatus]}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {hasProposal && (
+                    <div className="rounded-2xl bg-white border border-[#EED9DF] p-4 space-y-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-[#C91852]">
+                          Official Proposal from {siteConfig.businessName}
+                        </p>
+                        {typeof inq.quotedAmountCents === 'number' &&
+                          inq.quotedAmountCents > 0 && (
+                            <p className="font-display text-2xl font-semibold text-[#1F1D1E] tabular-nums">
+                              {formatCurrencyCents(inq.quotedAmountCents)}
+                            </p>
+                          )}
+                      </div>
+
+                      {typeof inq.depositAmountCents === 'number' &&
+                        inq.depositAmountCents > 0 && (
+                          <p className="text-xs text-[#4E632B] font-medium tabular-nums">
+                            Booking deposit requested:{' '}
+                            {formatCurrencyCents(inq.depositAmountCents)}
+                          </p>
+                        )}
+
+                      {inq.proposalSummary && (
+                        <p className="text-xs text-[#5C5255] leading-relaxed whitespace-pre-line">
+                          {inq.proposalSummary}
+                        </p>
+                      )}
+
+                      {!isPaid &&
+                        (siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
+                          <div className="pt-2 flex flex-wrap gap-2">
+                            {siteConfig.stripePaymentLinkUrl && (
+                              <a
+                                href={siteConfig.stripePaymentLinkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-h-[38px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] inline-flex items-center gap-1.5"
+                              >
+                                <CreditCard className="w-3.5 h-3.5" />
+                                <span>Pay by Card (Stripe)</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                            {siteConfig.venmoUrl && (
+                              <a
+                                href={siteConfig.venmoUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-h-[38px] px-4 rounded-full bg-[#FDF3F5] border border-[#EED9DF] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] inline-flex items-center gap-1.5"
+                              >
+                                <span>Open Venmo</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* My Pop-Up Event RSVPs */}
+      {myEventRsvps.length > 0 && (
+        <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Users className="w-5 h-5 text-[#4E632B]" />
+              <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+                My Pop-Up RSVPs
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('events')}
+              className="text-xs font-semibold text-[#C91852] hover:underline"
+            >
+              View All Events
+            </button>
+          </div>
+          <div className="space-y-3">
+            {myEventRsvps.map((rsvp) => (
+              <article
+                key={rsvp.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div>
+                  <h3 className="text-sm font-semibold text-[#1F1D1E]">
+                    {rsvp.eventTitle}
+                  </h3>
+                  <p className="text-xs text-[#625A5C]">
+                    {formatEventDate(rsvp.eventDate)} · Party of {rsvp.partySize}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={actionBusyId === rsvp.id}
+                  onClick={async () => {
+                    setActionBusyId(rsvp.id);
+                    try {
+                      await deleteEventRsvp(rsvp.id);
+                    } finally {
+                      setActionBusyId(null);
+                    }
+                  }}
+                  className="min-h-[34px] px-3.5 rounded-full border border-[#EBC8D3] bg-white text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] disabled:opacity-50"
+                >
+                  Cancel RSVP
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Share a Review & My Reviews */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <Star className="w-5 h-5 text-[#C91852]" />
+          <div>
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              Share a Review
+            </h2>
+            <p className="text-xs text-[#625A5C] mt-0.5">
+              Loved a weekly drop, pop-up stop, or catering spread? Approved
+              reviews appear on the Simply Kate&apos;s home page.
+            </p>
+          </div>
+        </div>
+
+        {reviewMessage && (
+          <div className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-xs text-[#3C4D20] flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{reviewMessage}</span>
+          </div>
+        )}
+        {reviewError && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-xs text-[#A51141]"
+          >
+            {reviewError}
+          </div>
+        )}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setReviewError(null);
+            setReviewMessage(null);
+            if (reviewComment.trim().length < 5) {
+              setReviewError('Please write at least a short sentence (5+ characters).');
+              return;
+            }
+            setReviewBusy(true);
+            try {
+              await submitReview({
+                customerName:
+                  displayName.trim() ||
+                  profile?.displayName ||
+                  user.displayName ||
+                  'Simply Kate’s Guest',
+                rating: reviewRating,
+                category: reviewCategory,
+                comment: reviewComment.trim(),
+              });
+              setReviewComment('');
+              setReviewRating(5);
+              setReviewMessage(
+                'Thank you! Your review has been sent to Kate for approval.'
+              );
+            } catch {
+              setReviewError('Unable to submit your review right now.');
+            } finally {
+              setReviewBusy(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1.5">
+                Your Rating
+              </label>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setReviewRating(star)}
+                    aria-label={`Rate ${star} out of 5 stars`}
+                    className="min-h-[38px] min-w-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] flex items-center justify-center hover:border-[#C91852]"
+                  >
+                    <Star
+                      className={`w-4 h-4 ${
+                        star <= reviewRating
+                          ? 'fill-[#C91852] text-[#C91852]'
+                          : 'text-[#C4B7BA]'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label
+                htmlFor="review-category"
+                className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+              >
+                What did you try?
+              </label>
+              <select
+                id="review-category"
+                value={reviewCategory}
+                onChange={(e) =>
+                  setReviewCategory(e.target.value as ReviewCategory)
+                }
+                className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+              >
+                <option value="Weekly Menu">Weekly Menu</option>
+                <option value="Meal Prep">Meal Prep</option>
+                <option value="Pop-Up Event">Pop-Up Event</option>
+                <option value="Catering">Catering</option>
+                <option value="Overall">Overall Experience</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="review-comment"
+              className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+            >
+              Your Note
+            </label>
+            <textarea
+              id="review-comment"
+              rows={3}
+              maxLength={800}
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              placeholder="Tell others what stood out—favorite dishes, flavors, or hospitality…"
+              className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3.5 text-sm"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={reviewBusy}
+            className="min-h-[44px] px-6 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] disabled:opacity-60"
+          >
+            {reviewBusy ? 'Submitting…' : 'Submit Review'}
+          </button>
+        </form>
+
+        {myReviews.length > 0 && (
+          <div className="pt-4 border-t border-[#E8DFE0] space-y-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8F8588]">
+              Your Submitted Reviews
+            </h3>
+            {myReviews.map((rev) => (
+              <article
+                key={rev.id}
+                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-0.5 text-[#C91852]">
+                      {Array.from({ length: rev.rating }).map((_, idx) => (
+                        <Star key={idx} className="w-3.5 h-3.5 fill-[#C91852]" />
+                      ))}
+                    </span>
+                    <span className="text-xs font-semibold text-[#1F1D1E]">
+                      {rev.category}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
+                        rev.status === 'approved'
+                          ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                          : rev.status === 'rejected'
+                          ? 'bg-[#FDF3F5] text-[#A51141]'
+                          : 'bg-white border border-[#E8DFE0] text-[#5C5255]'
+                      }`}
+                    >
+                      {rev.status === 'pending' ? 'Pending Approval' : rev.status}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteReview(rev.id)}
+                    aria-label="Delete your review"
+                    className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded-full text-[#8F8588] hover:text-[#C91852]"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <p className="text-xs text-[#5C5255] leading-relaxed">
+                  &ldquo;{rev.comment}&rdquo;
+                </p>
+                {rev.adminReply && (
+                  <p className="text-xs text-[#3C4D20] bg-[#EEF2E6] border border-[#CBD6B6] rounded-xl px-3 py-2">
+                    <strong>Kate replied:</strong> {rev.adminReply}
+                  </p>
+                )}
               </article>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Search, ShoppingBag, X } from 'lucide-react';
+import { Check, Heart, Search, ShoppingBag, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, MENU_CATEGORIES } from '../lib/constants';
 import { formatPrice } from '../lib/validation';
@@ -9,11 +10,41 @@ import type { MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
   const { siteConfig, menuItems, loadingPublic } = useAppData();
+  const { user, profile, toggleFavoriteMenuItem } = useAuth();
   const { addItem, openCart, itemCount } = useCart();
-  const [selectedCategory, setSelectedCategory] = useState<'All' | MenuCategory>('All');
+  const [selectedCategory, setSelectedCategory] = useState<
+    'All' | 'Favorites' | MenuCategory
+  >('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
   const [addedItemId, setAddedItemId] = useState<string | null>(null);
+  const [favNotice, setFavNotice] = useState<string | null>(null);
+
+  const favoriteIds = useMemo(
+    () =>
+      new Set(
+        Array.isArray(profile?.favoriteMenuIds) ? profile.favoriteMenuIds : []
+      ),
+    [profile?.favoriteMenuIds]
+  );
+
+  const handleToggleFavorite = async (
+    e: React.MouseEvent,
+    itemId: string
+  ) => {
+    e.stopPropagation();
+    if (!user) {
+      setFavNotice('Sign in from your Account page to save favorite menu items.');
+      window.setTimeout(() => setFavNotice(null), 3500);
+      return;
+    }
+    try {
+      await toggleFavoriteMenuItem(itemId);
+    } catch {
+      setFavNotice('Could not update favorites right now. Please try again.');
+      window.setTimeout(() => setFavNotice(null), 3500);
+    }
+  };
 
   const handleAddToBag = (item: MenuItem) => {
     addItem(item, 1);
@@ -28,11 +59,20 @@ export const WeeklyMenuPage: React.FC = () => {
     [menuItems]
   );
 
+  const publishedFavoriteCount = useMemo(
+    () => publishedItems.filter((item) => favoriteIds.has(item.id)).length,
+    [publishedItems, favoriteIds]
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return publishedItems.filter((item) => {
       const catMatch =
-        selectedCategory === 'All' || item.category === selectedCategory;
+        selectedCategory === 'All'
+          ? true
+          : selectedCategory === 'Favorites'
+          ? favoriteIds.has(item.id)
+          : item.category === selectedCategory;
       const textMatch =
         !q ||
         item.name.toLowerCase().includes(q) ||
@@ -40,7 +80,7 @@ export const WeeklyMenuPage: React.FC = () => {
         (item.ingredients ?? '').toLowerCase().includes(q);
       return catMatch && textMatch;
     });
-  }, [publishedItems, selectedCategory, searchQuery]);
+  }, [publishedItems, selectedCategory, searchQuery, favoriteIds]);
 
   const categoriesWithItems = useMemo(() => {
     const set = new Set(publishedItems.map((i) => i.category));
@@ -104,7 +144,7 @@ export const WeeklyMenuPage: React.FC = () => {
 
       {/* Interactive Filter Controls */}
       {publishedItems.length > 0 && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-[#E8DFE0]">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-[#E8DFE0]">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
@@ -117,6 +157,24 @@ export const WeeklyMenuPage: React.FC = () => {
             >
               All Items
             </button>
+            {user && publishedFavoriteCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('Favorites')}
+                className={`min-h-[40px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 ${
+                  selectedCategory === 'Favorites'
+                    ? 'bg-[#C91852] text-white'
+                    : 'bg-[#FDF3F5] text-[#C91852] hover:bg-[#F9E5EB]'
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 ${
+                    selectedCategory === 'Favorites' ? 'fill-white' : 'fill-[#C91852]'
+                  }`}
+                />
+                <span>My Favorites ({publishedFavoriteCount})</span>
+              </button>
+            )}
             {categoriesWithItems.map((cat) => (
               <button
                 key={cat}
@@ -147,6 +205,23 @@ export const WeeklyMenuPage: React.FC = () => {
         </div>
       )}
 
+      {favNotice && (
+        <div
+          role="status"
+          className="mb-6 rounded-2xl border border-[#F0D5DC] bg-[#FDF3F5] px-4 py-3 text-xs font-medium text-[#1F1D1E] flex items-center justify-between gap-3"
+        >
+          <span>{favNotice}</span>
+          <button
+            type="button"
+            onClick={() => setFavNotice(null)}
+            className="text-[#625A5C] hover:text-[#1F1D1E]"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Dynamic Published Menu Grid */}
       {loadingPublic ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -163,11 +238,31 @@ export const WeeklyMenuPage: React.FC = () => {
             const canOrder =
               siteConfig.orderingEnabled && item.availability !== 'sold_out';
             const justAdded = addedItemId === item.id;
+            const isFav = favoriteIds.has(item.id);
             return (
               <article
                 key={item.id}
-                className="group bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden flex flex-col card-lift"
+                className="group relative bg-white border border-[#E8DFE0] rounded-3xl overflow-hidden flex flex-col card-lift"
               >
+                <button
+                  type="button"
+                  onClick={(e) => handleToggleFavorite(e, item.id)}
+                  className={`absolute top-3.5 right-3.5 z-10 min-h-[38px] min-w-[38px] rounded-full flex items-center justify-center shadow-sm transition-colors ${
+                    isFav
+                      ? 'bg-[#C91852] text-white'
+                      : 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                  }`}
+                  aria-label={
+                    isFav
+                      ? `Remove ${item.name} from favorites`
+                      : `Save ${item.name} to favorites`
+                  }
+                  aria-pressed={isFav}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isFav ? 'fill-white' : ''}`}
+                  />
+                </button>
                 <button
                   type="button"
                   onClick={() => setActiveItem(item)}
@@ -375,14 +470,36 @@ export const WeeklyMenuPage: React.FC = () => {
                 className="w-full h-full object-cover"
                 fallbackLabel={activeItem.name}
               />
-              <button
-                type="button"
-                onClick={() => setActiveItem(null)}
-                className="absolute top-4 right-4 min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full bg-white/95 text-[#1F1D1E] hover:bg-white shadow-sm"
-                aria-label="Close item details"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="absolute top-4 right-4 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={(e) => handleToggleFavorite(e, activeItem.id)}
+                  className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full shadow-sm transition-colors ${
+                    favoriteIds.has(activeItem.id)
+                      ? 'bg-[#C91852] text-white'
+                      : 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                  }`}
+                  aria-label={
+                    favoriteIds.has(activeItem.id)
+                      ? `Remove ${activeItem.name} from favorites`
+                      : `Save ${activeItem.name} to favorites`
+                  }
+                >
+                  <Heart
+                    className={`w-4 h-4 ${
+                      favoriteIds.has(activeItem.id) ? 'fill-white' : ''
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveItem(null)}
+                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full bg-white/95 text-[#1F1D1E] hover:bg-white shadow-sm"
+                  aria-label="Close item details"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
             <div className="p-6 sm:p-7 space-y-5">
               <div>

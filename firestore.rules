@@ -133,7 +133,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'customerName', 'email', 'phone', 'eventType', 'eventDate',
           'guestCount', 'eventLocation', 'additionalRequests', 'status',
-          'userId', 'adminNotes', 'createdAt', 'updatedAt'
+          'userId', 'adminNotes', 'quotedAmountCents', 'depositAmountCents',
+          'proposalSummary', 'paymentStatus', 'createdAt', 'updatedAt'
         ]) &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
@@ -146,6 +147,10 @@ service cloud.firestore {
         data.status in ['new', 'reviewed', 'contacted', 'archived'] &&
         isOptionalString(data, 'userId', 128) &&
         isOptionalString(data, 'adminNotes', 2000) &&
+        (!('quotedAmountCents' in data) || data.quotedAmountCents == null || (data.quotedAmountCents is number && data.quotedAmountCents >= 0 && data.quotedAmountCents <= 50000000)) &&
+        (!('depositAmountCents' in data) || data.depositAmountCents == null || (data.depositAmountCents is number && data.depositAmountCents >= 0 && data.depositAmountCents <= 50000000)) &&
+        isOptionalString(data, 'proposalSummary', 2000) &&
+        (!('paymentStatus' in data) || data.paymentStatus == null || data.paymentStatus in ['unpaid', 'deposit_paid', 'paid_stripe', 'paid_venmo', 'paid_cash']) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -166,7 +171,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'uid', 'displayName', 'email', 'phone', 'preferredContact',
-          'dietaryNotes', 'notifications', 'memberSince', 'updatedAt'
+          'dietaryNotes', 'notifications', 'favoriteMenuIds', 'memberSince', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId &&
         data.displayName is string && data.displayName.size() <= 120 &&
@@ -175,6 +180,11 @@ service cloud.firestore {
         data.preferredContact in ['email', 'sms', 'phone'] &&
         isOptionalString(data, 'dietaryNotes', 500) &&
         isValidNotifications(data.notifications) &&
+        (!('favoriteMenuIds' in data) || data.favoriteMenuIds == null || (
+          data.favoriteMenuIds is list &&
+          data.favoriteMenuIds.size() <= 50 &&
+          (data.favoriteMenuIds.size() == 0 || data.favoriteMenuIds[0] is string)
+        )) &&
         data.memberSince is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -248,8 +258,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'orderNumber', 'orderType', 'eventId', 'eventTitle', 'customerName',
           'email', 'phone', 'preferredDate', 'notes', 'items', 'subtotalCents',
-          'hasUnpricedItems', 'status', 'paymentStatus', 'userId', 'adminNotes',
-          'pointsAwarded', 'createdAt', 'updatedAt'
+          'promoCode', 'discountCents', 'hasUnpricedItems', 'status', 'paymentStatus',
+          'userId', 'adminNotes', 'pointsAwarded', 'createdAt', 'updatedAt'
         ]) &&
         data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
         data.orderType in ['menu_pickup', 'popup_preorder', 'meal_prep'] &&
@@ -264,6 +274,8 @@ service cloud.firestore {
         data.items[0] is map &&
         data.items[0].keys().hasOnly(['menuItemId', 'name', 'quantity', 'unitPriceCents', 'priceLabel']) &&
         data.subtotalCents is number && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
+        isOptionalString(data, 'promoCode', 40) &&
+        (!('discountCents' in data) || data.discountCents == null || (data.discountCents is number && data.discountCents >= 0 && data.discountCents <= 5000000)) &&
         data.hasUnpricedItems is bool &&
         data.status in ['pending', 'confirmed', 'preparing', 'ready', 'completed', 'cancelled'] &&
         data.paymentStatus in ['unpaid', 'paid_venmo', 'paid_stripe', 'paid_cash', 'paid_other', 'refunded'] &&
@@ -388,6 +400,70 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPromoCode(data) {
+      return data.keys().hasAll([
+          'code', 'discountType', 'discountValue', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code', 'description', 'discountType', 'discountValue', 'minSubtotalCents',
+          'expiresAt', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9_\\-]+$') &&
+        isOptionalString(data, 'description', 200) &&
+        data.discountType in ['percent', 'fixed'] &&
+        data.discountValue is number && (
+          (data.discountType == 'percent' && data.discountValue >= 1 && data.discountValue <= 100) ||
+          (data.discountType == 'fixed' && data.discountValue >= 100 && data.discountValue <= 500000)
+        ) &&
+        (!('minSubtotalCents' in data) || data.minSubtotalCents == null || (data.minSubtotalCents is number && data.minSubtotalCents >= 0 && data.minSubtotalCents <= 5000000)) &&
+        (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt == '' || (data.expiresAt is string && data.expiresAt.size() == 10 && data.expiresAt.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'userId', 'customerName', 'rating', 'category', 'comment',
+          'status', 'featured', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'customerName', 'rating', 'category', 'comment',
+          'status', 'featured', 'adminReply', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.category in ['Weekly Menu', 'Meal Prep', 'Pop-Up Event', 'Catering', 'Overall'] &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 800 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.featured is bool &&
+        isOptionalString(data, 'adminReply', 500) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEventRsvp(data) {
+      return data.keys().hasAll([
+          'eventId', 'eventTitle', 'eventDate', 'customerName', 'email',
+          'partySize', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'eventId', 'eventTitle', 'eventDate', 'customerName', 'email',
+          'partySize', 'userId', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.eventId) &&
+        data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 140 &&
+        data.eventDate is string && data.eventDate.size() == 10 && data.eventDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.partySize is number && data.partySize >= 1 && data.partySize <= 10 &&
+        isOptionalString(data, 'userId', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // ------------------------------------------------------------------
     // Collection Rules
     // ------------------------------------------------------------------
@@ -454,6 +530,10 @@ service cloud.firestore {
         isValidCateringInquiry(incoming()) &&
         incoming().status == 'new' &&
         !('adminNotes' in incoming()) &&
+        !('quotedAmountCents' in incoming()) &&
+        !('depositAmountCents' in incoming()) &&
+        !('proposalSummary' in incoming()) &&
+        !('paymentStatus' in incoming()) &&
         (!('userId' in incoming()) || incoming().userId == null || (isSignedIn() && incoming().userId == request.auth.uid)) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -461,7 +541,10 @@ service cloud.firestore {
         isValidCateringInquiry(incoming()) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNotes', 'quotedAmountCents', 'depositAmountCents',
+          'proposalSummary', 'paymentStatus', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(inquiryId);
     }
 
@@ -482,7 +565,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'email', 'phone', 'preferredContact',
-          'dietaryNotes', 'notifications', 'updatedAt'
+          'dietaryNotes', 'notifications', 'favoriteMenuIds', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(userId);
     }
@@ -659,6 +742,76 @@ service cloud.firestore {
           'title', 'message', 'category', 'actionRoute', 'pinned', 'status', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // Promotional Discount Codes (active codes readable for checkout, strictly admin-managed)
+    match /promoCodes/{promoId} {
+      allow get: if isValidId(promoId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(promoId) &&
+        isValidPromoCode(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(promoId) &&
+        isValidPromoCode(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'description', 'discountType', 'discountValue',
+          'minSubtotalCents', 'expiresAt', 'active', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(promoId);
+    }
+
+    // Verified Customer Reviews (signed-in submit as pending, approved public, admin moderated)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if resource.data.status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().featured == false &&
+        !('adminReply' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'featured', 'adminReply', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reviewId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+    }
+
+    // Pop-Up Event RSVPs (public or signed-in submit, strictly private read for owner or admin)
+    match /eventRsvps/{rsvpId} {
+      allow get: if isValidId(rsvpId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(rsvpId) &&
+        isValidEventRsvp(incoming()) &&
+        exists(/databases/$(database)/documents/events/$(incoming().eventId)) &&
+        (!('userId' in incoming()) || incoming().userId == null || (isSignedIn() && incoming().userId == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(rsvpId) && (
+        isAdmin() || (isSignedIn() && existing().userId == request.auth.uid)
+      );
     }
   }
 }

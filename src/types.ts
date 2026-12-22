@@ -82,6 +82,13 @@ export interface PopupEvent {
 
 export type InquiryStatus = 'new' | 'reviewed' | 'contacted' | 'archived';
 
+export type CateringPaymentStatus =
+  | 'unpaid'
+  | 'deposit_paid'
+  | 'paid_stripe'
+  | 'paid_venmo'
+  | 'paid_cash';
+
 export interface CateringInquiry {
   id: string;
   customerName: string;
@@ -95,6 +102,10 @@ export interface CateringInquiry {
   status: InquiryStatus;
   userId?: string | null;
   adminNotes?: string | null;
+  quotedAmountCents?: number | null;
+  depositAmountCents?: number | null;
+  proposalSummary?: string | null;
+  paymentStatus?: CateringPaymentStatus | null;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -114,6 +125,7 @@ export interface UserProfile {
   preferredContact: 'email' | 'sms' | 'phone';
   dietaryNotes?: string | null;
   notifications: NotificationPrefs;
+  favoriteMenuIds?: string[] | null;
   memberSince?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -214,6 +226,8 @@ export interface CustomerOrder {
   notes?: string | null;
   items: OrderLineItem[];
   subtotalCents: number;
+  promoCode?: string | null;
+  discountCents?: number | null;
   hasUnpricedItems: boolean;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -323,6 +337,58 @@ export interface Announcement {
   pinned: boolean;
   status: PublishStatus;
   createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type PromoDiscountType = 'percent' | 'fixed';
+
+export interface PromoCode {
+  id: string;
+  code: string;
+  description?: string | null;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minSubtotalCents?: number | null;
+  expiresAt?: string | null;
+  active: boolean;
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type ReviewCategory =
+  | 'Weekly Menu'
+  | 'Meal Prep'
+  | 'Pop-Up Event'
+  | 'Catering'
+  | 'Overall';
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export interface CustomerReview {
+  id: string;
+  userId: string;
+  customerName: string;
+  rating: number;
+  category: ReviewCategory;
+  comment: string;
+  status: ReviewStatus;
+  featured: boolean;
+  adminReply?: string | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface EventRsvp {
+  id: string;
+  eventId: string;
+  eventTitle: string;
+  eventDate: string;
+  customerName: string;
+  email: string;
+  partySize: number;
+  userId?: string | null;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }

@@ -1,5 +1,15 @@
-import React, { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import {
   DEFAULT_BRAND_MEDIA_LIBRARY,
@@ -7,7 +17,7 @@ import {
 } from '../../lib/constants';
 import { formatEventDate, validateEventInput } from '../../lib/validation';
 import { SmartImage } from '../SmartImage';
-import type { EventType, PopupEvent, PublishStatus } from '../../types';
+import type { EventRsvp, EventType, PopupEvent, PublishStatus } from '../../types';
 
 const EMPTY_EVENT = {
   title: '',
@@ -25,12 +35,48 @@ const EMPTY_EVENT = {
 };
 
 export const AdminEventsTab: React.FC = () => {
-  const { events, createEvent, updateEvent, deleteEvent } = useAppData();
+  const {
+    events,
+    eventRsvps,
+    createEvent,
+    updateEvent,
+    deleteEvent,
+    deleteEventRsvp,
+  } = useAppData();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(EMPTY_EVENT);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [expandedRsvpEventId, setExpandedRsvpEventId] = useState<string | null>(
+    null
+  );
+  const [copiedEventId, setCopiedEventId] = useState<string | null>(null);
+
+  const rsvpsByEvent = useMemo(() => {
+    const map: Record<string, EventRsvp[]> = {};
+    for (const r of eventRsvps) {
+      if (!map[r.eventId]) map[r.eventId] = [];
+      map[r.eventId].push(r);
+    }
+    return map;
+  }, [eventRsvps]);
+
+  const handleCopyRsvpEmails = async (eventId: string, list: EventRsvp[]) => {
+    const emails = Array.from(
+      new Set(list.map((r) => r.email.trim()).filter(Boolean))
+    ).join(', ');
+    if (!emails) return;
+    try {
+      await navigator.clipboard.writeText(emails);
+      setCopiedEventId(eventId);
+      window.setTimeout(() => {
+        setCopiedEventId((prev) => (prev === eventId ? null : prev));
+      }, 2000);
+    } catch {
+      // Clipboard blocked in non-secure context; ignore silently
+    }
+  };
 
   const openNew = () => {
     setEditingId(null);
@@ -126,68 +172,167 @@ export const AdminEventsTab: React.FC = () => {
         </div>
       ) : (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl divide-y divide-[#E8DFE0]">
-          {events.map((evt) => (
-            <div
-              key={evt.id}
-              className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1">
-                  <span className="tabular-nums font-medium text-[#1F1D1E]">
-                    {formatEventDate(evt.date)}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{EVENT_TYPE_LABELS[evt.eventType]}</span>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    className={
-                      evt.status === 'published'
-                        ? 'text-[#4E632B] font-semibold'
-                        : 'text-[#8F8588]'
-                    }
-                  >
-                    {evt.status === 'published' ? 'Published' : 'Draft'}
-                  </span>
+          {events.map((evt) => {
+            const evtRsvps = rsvpsByEvent[evt.id] || [];
+            const totalGuests = evtRsvps.reduce(
+              (sum, r) => sum + (r.partySize || 1),
+              0
+            );
+            const rsvpExpanded = expandedRsvpEventId === evt.id;
+            return (
+              <div key={evt.id} className="p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1">
+                      <span className="tabular-nums font-medium text-[#1F1D1E]">
+                        {formatEventDate(evt.date)}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{EVENT_TYPE_LABELS[evt.eventType]}</span>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className={
+                          evt.status === 'published'
+                            ? 'text-[#4E632B] font-semibold'
+                            : 'text-[#8F8588]'
+                        }
+                      >
+                        {evt.status === 'published' ? 'Published' : 'Draft'}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-[#1F1D1E] truncate">
+                      {evt.title}
+                    </p>
+                    <p className="text-xs text-[#625A5C] truncate">
+                      {evt.locationName}
+                      {evt.startTime ? ` · ${evt.startTime}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedRsvpEventId((prev) =>
+                          prev === evt.id ? null : evt.id
+                        )
+                      }
+                      className={`min-h-[38px] px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                        totalGuests > 0
+                          ? 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
+                          : 'bg-[#FCF9F7] border-[#E8DFE0] text-[#625A5C]'
+                      }`}
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">
+                        {totalGuests} {totalGuests === 1 ? 'guest' : 'guests'} ({evtRsvps.length})
+                      </span>
+                      {rsvpExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateEvent(evt.id, {
+                          status:
+                            evt.status === 'published' ? 'draft' : 'published',
+                        })
+                      }
+                      className="min-h-[38px] px-3.5 rounded-full border border-[#E8DFE0] text-xs font-medium hover:bg-[#FDF3F5]"
+                    >
+                      {evt.status === 'published' ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(evt)}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-[#E8DFE0] hover:bg-[#FDF3F5]"
+                      aria-label={`Edit ${evt.title}`}
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent(evt.id)}
+                      className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-[#E8DFE0] text-[#C91852] hover:bg-[#FDF3F5]"
+                      aria-label={`Delete ${evt.title}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <p className="font-semibold text-[#1F1D1E] truncate">
-                  {evt.title}
-                </p>
-                <p className="text-xs text-[#625A5C] truncate">
-                  {evt.locationName}
-                  {evt.startTime ? ` · ${evt.startTime}` : ''}
-                </p>
+
+                {rsvpExpanded && (
+                  <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#1F1D1E]">
+                        Pop-Up RSVP Guest List ({totalGuests} total{' '}
+                        {totalGuests === 1 ? 'attendee' : 'attendees'})
+                      </p>
+                      {evtRsvps.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyRsvpEmails(evt.id, evtRsvps)}
+                          className="min-h-[32px] px-3 rounded-full bg-white border border-[#E8DFE0] text-[11px] font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] inline-flex items-center gap-1.5"
+                        >
+                          {copiedEventId === evt.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#4E632B]" />
+                              <span>Copied Emails</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5 text-[#C91852]" />
+                              <span>Copy RSVP Emails</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {evtRsvps.length === 0 ? (
+                      <p className="text-xs text-[#625A5C]">
+                        No RSVPs yet for this event. Guests can RSVP from the
+                        Pop-Up Events page.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-[#E8DFE0] bg-white rounded-xl border border-[#E8DFE0]">
+                        {evtRsvps.map((r) => (
+                          <div
+                            key={r.id}
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[#1F1D1E]">
+                                {r.customerName}
+                              </span>
+                              <span className="text-[#625A5C] ml-2">
+                                {r.email}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2 py-0.5 rounded-full bg-[#FDF3F5] text-[#C91852] font-semibold tabular-nums">
+                                Party of {r.partySize}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => deleteEventRsvp(r.id)}
+                                aria-label={`Remove RSVP from ${r.customerName}`}
+                                className="min-h-[28px] min-w-[28px] flex items-center justify-center rounded-full text-[#8F8588] hover:text-[#C91852]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateEvent(evt.id, {
-                      status: evt.status === 'published' ? 'draft' : 'published',
-                    })
-                  }
-                  className="min-h-[38px] px-3.5 rounded-full border border-[#E8DFE0] text-xs font-medium hover:bg-[#FDF3F5]"
-                >
-                  {evt.status === 'published' ? 'Unpublish' : 'Publish'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEdit(evt)}
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-[#E8DFE0] hover:bg-[#FDF3F5]"
-                  aria-label={`Edit ${evt.title}`}
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteEvent(evt.id)}
-                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full border border-[#E8DFE0] text-[#C91852] hover:bg-[#FDF3F5]"
-                  aria-label={`Delete ${evt.title}`}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

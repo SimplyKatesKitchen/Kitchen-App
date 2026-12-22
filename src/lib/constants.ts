@@ -295,4 +295,10 @@ export const FUTURE_ROADMAP_MODULES = [
   { name: 'Ask Kate Assistant (Workers AI Ready)', phase: 'Active (Phase 3)' },
   { name: 'Card Payments (Stripe Link) & Prep Sheet', phase: 'Active (Phase 3)' },
   { name: 'Customer Alerts, SMS & Email Broadcasts', phase: 'Active (Phase 3)' },
+  { name: 'Promo Codes & Checkout Discounts', phase: 'Active (Phase 4)' },
+  { name: 'Verified Customer Reviews & One-Tap Reorder', phase: 'Active (Phase 4)' },
+  { name: 'Business Insights & Revenue CSV Exports', phase: 'Active (Phase 4)' },
+  { name: 'Catering Proposals & Quote Tracking', phase: 'Active (Phase 5)' },
+  { name: 'Saved Customer Favorites', phase: 'Active (Phase 5)' },
+  { name: 'Pop-Up Event RSVPs & Calendar Invites (.ics)', phase: 'Active (Phase 5)' },
 ] as const;

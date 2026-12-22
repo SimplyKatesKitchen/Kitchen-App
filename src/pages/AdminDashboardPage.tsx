@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Award,
+  BarChart3,
   Calendar,
   CalendarCheck,
   ClipboardList,
@@ -13,6 +14,7 @@ import {
   ShieldAlert,
   ShoppingBag,
   Store,
+  Tag,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -25,6 +27,8 @@ import {
 import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
 import { AdminProductionTab } from '../components/admin/AdminProductionTab';
 import { AdminNotificationsTab } from '../components/admin/AdminNotificationsTab';
+import { AdminPromosReviewsTab } from '../components/admin/AdminPromosReviewsTab';
+import { AdminAnalyticsTab } from '../components/admin/AdminAnalyticsTab';
 import { AdminMenuTab } from '../components/admin/AdminMenuTab';
 import { AdminMealPrepTab } from '../components/admin/AdminMealPrepTab';
 import { AdminEventsTab } from '../components/admin/AdminEventsTab';
@@ -49,6 +53,8 @@ const TABS: Array<{
   { key: 'orders', label: 'Orders', icon: ShoppingBag },
   { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
+  { key: 'promos', label: 'Promos & Reviews', icon: Tag },
+  { key: 'insights', label: 'Insights', icon: BarChart3 },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'plans', label: 'Plans', icon: CalendarCheck },
   { key: 'events', label: 'Events', icon: Calendar },
@@ -178,6 +184,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {activeTab === 'orders' && <AdminOrdersTab />}
       {activeTab === 'prep' && <AdminProductionTab />}
       {activeTab === 'alerts' && <AdminNotificationsTab />}
+      {activeTab === 'promos' && <AdminPromosReviewsTab />}
+      {activeTab === 'insights' && <AdminAnalyticsTab />}
       {activeTab === 'menu' && <AdminMenuTab />}
       {activeTab === 'plans' && <AdminMealPrepTab />}
       {activeTab === 'events' && <AdminEventsTab />}

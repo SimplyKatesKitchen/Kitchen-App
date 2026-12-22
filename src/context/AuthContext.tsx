@@ -54,6 +54,7 @@ interface AuthContextValue {
     dietaryNotes?: string;
     notifications: NotificationPrefs;
   }) => Promise<void>;
+  toggleFavoriteMenuItem: (menuItemId: string) => Promise<void>;
 }
 
 const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
@@ -294,6 +295,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  const toggleFavoriteMenuItem = useCallback(
+    async (menuItemId: string) => {
+      if (!auth.currentUser) {
+        throw new Error('Please sign in to save favorite menu items.');
+      }
+      const uid = auth.currentUser.uid;
+      const currentList = Array.isArray(profile?.favoriteMenuIds)
+        ? profile.favoriteMenuIds.filter((id): id is string => typeof id === 'string')
+        : [];
+      const exists = currentList.includes(menuItemId);
+      const nextList = exists
+        ? currentList.filter((id) => id !== menuItemId)
+        : [menuItemId, ...currentList].slice(0, 50);
+
+      // Optimistic local update
+      setProfile((prev) =>
+        prev ? { ...prev, favoriteMenuIds: nextList } : prev
+      );
+
+      const ref = doc(db, 'users', uid);
+      try {
+        await updateDoc(ref, {
+          favoriteMenuIds: nextList,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        // Revert optimistic update on failure
+        setProfile((prev) =>
+          prev ? { ...prev, favoriteMenuIds: currentList } : prev
+        );
+        handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      }
+    },
+    [profile?.favoriteMenuIds]
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -309,6 +346,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      toggleFavoriteMenuItem,
     }),
     [
       user,
@@ -324,6 +362,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      toggleFavoriteMenuItem,
     ]
   );
 

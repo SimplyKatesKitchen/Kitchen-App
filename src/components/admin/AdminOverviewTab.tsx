@@ -9,6 +9,8 @@ export type AdminTabKey =
   | 'orders'
   | 'prep'
   | 'alerts'
+  | 'promos'
+  | 'insights'
   | 'menu'
   | 'plans'
   | 'events'
@@ -35,6 +37,8 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     subscriptions,
     giftCards,
     announcements,
+    promoCodes,
+    reviews,
   } = useAppData();
 
   const publishedMenuCount = menuItems.filter(
@@ -67,6 +71,8 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const liveAlertCount = announcements.filter(
     (a) => a.status === 'published'
   ).length;
+  const activePromoCount = promoCodes.filter((p) => p.active).length;
+  const pendingReviewCount = reviews.filter((r) => r.status === 'pending').length;
   const activeSubCount = subscriptions.filter(
     (s) => s.status === 'active' || s.status === 'requested'
   ).length;
@@ -106,6 +112,12 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       tab: 'alerts',
     },
     {
+      label: 'Active Promos & Reviews',
+      value: activePromoCount,
+      detail: `${pendingReviewCount} reviews awaiting approval`,
+      tab: 'promos',
+    },
+    {
       label: 'Active / Requested Plans',
       value: activeSubCount,
       detail: `${subscriptions.length} total subscriptions`,
@@ -115,7 +127,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       label: 'Confirmed Paid Revenue',
       value: formatCurrencyCents(paidRevenueCents),
       detail: `${pendingGiftCardCount} pending gift cards`,
-      tab: 'rewards',
+      tab: 'insights',
     },
     {
       label: 'Published Menu Items',
@@ -194,6 +206,20 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
             className="min-h-[42px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#3A3537] transition-colors"
           >
             Send Kitchen Alert / SMS
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('promos')}
+            className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
+          >
+            Promos &amp; Reviews
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('insights')}
+            className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
+          >
+            Business Insights &amp; CSV
           </button>
           <button
             type="button"

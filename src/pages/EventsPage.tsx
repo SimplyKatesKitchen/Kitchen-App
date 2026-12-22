@@ -1,16 +1,84 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Clock, Instagram, MapPin, ShoppingBag } from 'lucide-react';
+import {
+  Calendar,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  Instagram,
+  MapPin,
+  ShoppingBag,
+  Users,
+} from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { downloadEventIcs } from '../lib/calendarExport';
 import { AUTHENTIC_MEDIA, EVENT_TYPE_LABELS } from '../lib/constants';
-import { formatEventDate } from '../lib/validation';
+import { EMAIL_REGEX, formatEventDate } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
-import type { EventType } from '../types';
+import type { EventType, PopupEvent } from '../types';
 
 export const EventsPage: React.FC = () => {
-  const { siteConfig, events, loadingPublic } = useAppData();
+  const { siteConfig, events, myEventRsvps, submitEventRsvp, loadingPublic } =
+    useAppData();
+  const { user, profile } = useAuth();
   const { startEventPreorder } = useCart();
   const [filterType, setFilterType] = useState<'all' | EventType>('all');
+  const [openRsvpEventId, setOpenRsvpEventId] = useState<string | null>(null);
+  const [rsvpName, setRsvpName] = useState('');
+  const [rsvpEmail, setRsvpEmail] = useState('');
+  const [rsvpPartySize, setRsvpPartySize] = useState(1);
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [rsvpError, setRsvpError] = useState<string | null>(null);
+  const [sessionRsvpedIds, setSessionRsvpedIds] = useState<Record<string, boolean>>({});
+
+  const myRsvpedEventIds = useMemo(() => {
+    const map: Record<string, boolean> = { ...sessionRsvpedIds };
+    for (const r of myEventRsvps) {
+      map[r.eventId] = true;
+    }
+    return map;
+  }, [myEventRsvps, sessionRsvpedIds]);
+
+  const openRsvpFor = (eventId: string) => {
+    setOpenRsvpEventId((prev) => (prev === eventId ? null : eventId));
+    setRsvpError(null);
+    setRsvpName((prev) => prev || profile?.displayName || user?.displayName || '');
+    setRsvpEmail((prev) => prev || profile?.email || user?.email || '');
+    setRsvpPartySize(1);
+  };
+
+  const handleRsvpSubmit = async (e: React.FormEvent, event: PopupEvent) => {
+    e.preventDefault();
+    setRsvpError(null);
+    if (!rsvpName.trim()) {
+      setRsvpError('Please enter your name.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(rsvpEmail.trim())) {
+      setRsvpError('Please enter a valid email address.');
+      return;
+    }
+    setRsvpBusy(true);
+    try {
+      await submitEventRsvp({
+        eventId: event.id,
+        eventTitle: event.title,
+        eventDate: event.date,
+        customerName: rsvpName.trim(),
+        email: rsvpEmail.trim(),
+        partySize: rsvpPartySize,
+      });
+      setSessionRsvpedIds((prev) => ({ ...prev, [event.id]: true }));
+      setOpenRsvpEventId(null);
+    } catch (err) {
+      setRsvpError(
+        err instanceof Error ? err.message : 'Could not save RSVP right now.'
+      );
+    } finally {
+      setRsvpBusy(false);
+    }
+  };
 
   const publishedEvents = useMemo(
     () =>
@@ -197,17 +265,103 @@ export const EventsPage: React.FC = () => {
                       {event.locationAddress ? `, ${event.locationAddress}` : ''}
                     </span>
                   </p>
-                  {event.preorderEnabled && siteConfig.orderingEnabled && (
-                    <div className="pt-3">
+                  <div className="pt-3 flex flex-wrap items-center gap-2">
+                    {event.preorderEnabled && siteConfig.orderingEnabled && (
                       <button
                         type="button"
                         onClick={() => startEventPreorder(event.id, event.title)}
-                        className="w-full sm:w-auto min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-2"
+                        className="min-h-[40px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center justify-center gap-1.5"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
-                        <span>Preorder for This Event</span>
+                        <span>Preorder</span>
                       </button>
-                    </div>
+                    )}
+                    {myRsvpedEventIds[event.id] ? (
+                      <span className="min-h-[40px] px-4 rounded-full bg-[#EEF3E4] text-[#4E632B] text-xs font-semibold inline-flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>RSVP Confirmed</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openRsvpFor(event.id)}
+                        className="min-h-[40px] px-4 rounded-full bg-[#FDF3F5] border border-[#EED9DF] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        <span>
+                          {openRsvpEventId === event.id
+                            ? 'Close RSVP'
+                            : 'RSVP / Count Me In'}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadEventIcs(event, siteConfig.businessName)
+                      }
+                      className="min-h-[40px] px-4 rounded-full border border-[#E8DFE0] bg-white text-[#1F1D1E] text-xs font-medium hover:bg-[#FAF6F7] transition-colors inline-flex items-center gap-1.5"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 text-[#4E632B]" />
+                      <span>Add to Calendar</span>
+                    </button>
+                  </div>
+
+                  {openRsvpEventId === event.id && (
+                    <form
+                      onSubmit={(e) => handleRsvpSubmit(e, event)}
+                      className="mt-3 p-4 rounded-2xl bg-[#FDF3F5] border border-[#EED9DF] space-y-3"
+                    >
+                      <p className="text-xs font-semibold text-[#1F1D1E]">
+                        Let Kate know you&apos;re stopping by (helps us prep enough!)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="text"
+                          required
+                          value={rsvpName}
+                          onChange={(e) => setRsvpName(e.target.value)}
+                          placeholder="Your name"
+                          className="min-h-[40px] px-3.5 rounded-xl border border-[#E8DFE0] bg-white text-xs text-[#1F1D1E]"
+                        />
+                        <input
+                          type="email"
+                          required
+                          value={rsvpEmail}
+                          onChange={(e) => setRsvpEmail(e.target.value)}
+                          placeholder="Email address"
+                          className="min-h-[40px] px-3.5 rounded-xl border border-[#E8DFE0] bg-white text-xs text-[#1F1D1E]"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <label className="inline-flex items-center gap-2 text-xs text-[#625A5C]">
+                          <span>Guests coming:</span>
+                          <select
+                            value={rsvpPartySize}
+                            onChange={(e) =>
+                              setRsvpPartySize(Number(e.target.value))
+                            }
+                            className="min-h-[36px] px-2.5 rounded-lg border border-[#E8DFE0] bg-white text-xs font-semibold text-[#1F1D1E]"
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                              <option key={n} value={n}>
+                                {n} {n === 1 ? 'person' : 'people'}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={rsvpBusy}
+                          className="min-h-[38px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] disabled:opacity-50 transition-colors"
+                        >
+                          {rsvpBusy ? 'Saving…' : 'Confirm RSVP'}
+                        </button>
+                      </div>
+                      {rsvpError && (
+                        <p className="text-xs text-[#C91852]">{rsvpError}</p>
+                      )}
+                    </form>
                   )}
                 </div>
               </div>
