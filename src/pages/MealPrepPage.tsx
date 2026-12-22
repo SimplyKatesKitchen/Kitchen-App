@@ -81,6 +81,8 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
           <div className="col-span-2 rounded-3xl overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/10]">
             <video
               src={AUTHENTIC_MEDIA.mealPrepVideo}
+              autoPlay
+              loop
               controls
               playsInline
               muted

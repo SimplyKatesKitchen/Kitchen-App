@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Utensils } from 'lucide-react';
 import { resolveAssetPath } from '../lib/constants';
 
@@ -7,6 +7,7 @@ interface SmartImageProps {
   alt: string;
   className?: string;
   fallbackLabel?: string;
+  eager?: boolean;
 }
 
 export const SmartImage: React.FC<SmartImageProps> = ({
@@ -14,9 +15,14 @@ export const SmartImage: React.FC<SmartImageProps> = ({
   alt,
   className = '',
   fallbackLabel,
+  eager = false,
 }) => {
   const [failed, setFailed] = useState(false);
   const resolved = resolveAssetPath(src || '');
+
+  useEffect(() => {
+    setFailed(false);
+  }, [resolved]);
 
   if (!resolved || failed) {
     return (
@@ -40,7 +46,7 @@ export const SmartImage: React.FC<SmartImageProps> = ({
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={className}
-      loading="lazy"
+      loading={eager ? 'eager' : 'lazy'}
     />
   );
 };

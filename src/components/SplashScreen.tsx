@@ -98,6 +98,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 src={AUTHENTIC_MEDIA.loadedWaffleBowl}
                 alt="Loaded waffle and fruit bowl"
                 className="w-full h-full object-cover"
+                eager
               />
             </div>
             <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#EBC8D3]/70 bg-[#FDF3F5]">
@@ -105,6 +106,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 src={AUTHENTIC_MEDIA.tastingBoatsCrate}
                 alt="Lemon chicken tasting boats display"
                 className="w-full h-full object-cover"
+                eager
               />
             </div>
             <div className="aspect-[4/3] rounded-2xl overflow-hidden border border-[#EBC8D3]/70 bg-[#FDF3F5]">
@@ -112,6 +114,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
                 src={AUTHENTIC_MEDIA.cateringBoard}
                 alt="Charcuterie and fruit catering board"
                 className="w-full h-full object-cover"
+                eager
               />
             </div>
           </div>

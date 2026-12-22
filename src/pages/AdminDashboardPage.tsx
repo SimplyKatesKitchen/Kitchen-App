@@ -40,8 +40,8 @@ const TABS: Array<{
   { key: 'events', label: 'Events', icon: Calendar },
   { key: 'inquiries', label: 'Catering', icon: Inbox },
   { key: 'customers', label: 'Customers', icon: Users },
-  { key: 'business', label: 'Business Info', icon: Store },
-  { key: 'media', label: 'Branding & Photos', icon: ImageIcon },
+  { key: 'business', label: 'Business', icon: Store },
+  { key: 'media', label: 'Photos', icon: ImageIcon },
   { key: 'settings', label: 'Settings', icon: Settings },
 ];
 
@@ -127,11 +127,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </button>
       </div>
 
-      {/* Expandable Horizontal Tab Bar */}
+      {/* Horizontal Tab Bar — guaranteed single-line, ordered, no overlap */}
       <div
         role="tablist"
         aria-label="Admin sections"
-        className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-8 border-b border-[#E8DFE0]"
+        className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-3 mb-8 border-b border-[#E8DFE0]"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -145,11 +145,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               onClick={() => setActiveTab(tab.key)}
               className={`min-h-[42px] px-4 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-colors ${
                 active
-                  ? 'bg-[#1F1D1E] text-white'
-                  : 'bg-[#FDF3F5] text-[#625A5C] hover:text-[#1F1D1E]'
+                  ? 'bg-[#1B1718] text-white'
+                  : 'bg-[#FDF3F5] border border-[#EBC8D3]/70 text-[#5C5255] hover:text-[#1B1718] hover:bg-[#F9E5EB]'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 shrink-0" />
               <span>{tab.label}</span>
             </button>
           );

@@ -31,7 +31,7 @@ interface LayoutProps {
 
 const PRIMARY_NAV: Array<{ label: string; route: RoutePath }> = [
   { label: 'Home', route: 'home' },
-  { label: 'Weekly Menu', route: 'menu' },
+  { label: 'Menu', route: 'menu' },
   { label: 'Meal Prep', route: 'meal-prep' },
   { label: 'Events', route: 'events' },
   { label: 'Catering', route: 'catering' },
@@ -100,8 +100,8 @@ export const Layout: React.FC<LayoutProps> = ({
       )}
 
       {/* Top Navigation Bar (52px on mobile, 70px on desktop) */}
-      <header className="sticky top-0 z-40 h-[52px] md:h-[70px] bg-[#FCF7F6]/88 backdrop-blur-md border-b border-[#E8D5DA]/90 pt-safe">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-40 h-[52px] md:h-[70px] bg-[#FCF7F6]/94 backdrop-blur-md border-b border-[#E8D5DA]/90 pt-safe">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 lg:gap-8">
           {/* Zone 1: Brand wordmark / authentic pink brush logo */}
           <button
             type="button"
@@ -112,15 +112,16 @@ export const Layout: React.FC<LayoutProps> = ({
             <SmartImage
               src={siteConfig.logoUrl || AUTHENTIC_MEDIA.logoPinkBrush}
               alt={siteConfig.businessName}
-              className="h-9 md:h-11 w-auto object-contain logo-multiply"
+              className="h-8 sm:h-9 md:h-10 w-auto object-contain logo-multiply"
               fallbackLabel={siteConfig.businessName}
+              eager
             />
           </button>
 
           {/* Zone 2: Clean single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#625A5C]"
+            className="hidden lg:flex items-center justify-center gap-5 xl:gap-7 text-[13px] xl:text-sm font-medium text-[#5C5255] min-w-0"
           >
             {PRIMARY_NAV.map((item) => {
               const active = currentRoute === item.route;
@@ -131,53 +132,53 @@ export const Layout: React.FC<LayoutProps> = ({
                   onClick={() => handleNav(item.route)}
                   className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
                     active
-                      ? 'text-[#1F1D1E] font-semibold'
+                      ? 'text-[#1B1718] font-semibold'
                       : 'hover:text-[#C91852]'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute left-0 right-0 -bottom-0.5 h-[1.5px] bg-[#C91852]" />
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#C91852] rounded-full" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Primary Account Action + Expandable Menu Trigger */}
+          {/* Zone 3: Primary Account Action + Mobile Menu Trigger */}
           <div className="flex items-center gap-2 shrink-0">
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => handleNav('admin')}
-                className={`hidden md:inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-3.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   currentRoute === 'admin'
                     ? 'bg-[#C91852] text-white'
                     : 'bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB]'
                 }`}
               >
-                <Shield className="w-3.5 h-3.5" />
-                Admin
+                <Shield className="w-3.5 h-3.5 shrink-0" />
+                <span>Admin</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => handleNav('account')}
-              className={`hidden md:inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 currentRoute === 'account'
-                  ? 'bg-[#1F1D1E] text-white'
-                  : 'border border-[#1F1D1E] text-[#1F1D1E] hover:bg-[#1F1D1E] hover:text-white'
+                  ? 'bg-[#1B1718] text-white'
+                  : 'border border-[#1B1718] text-[#1B1718] hover:bg-[#1B1718] hover:text-white'
               }`}
             >
-              <User className="w-3.5 h-3.5" />
-              <span>{user ? 'My Account' : 'Sign In'}</span>
+              <User className="w-3.5 h-3.5 shrink-0" />
+              <span>{user ? 'Account' : 'Sign In'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#1F1D1E] hover:bg-[#FDF3F5] transition-colors"
+              className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-[#1B1718] hover:bg-[#FDF3F5] transition-colors shrink-0"
               aria-label="Open navigation menu"
             >
               <MenuIcon className="w-5 h-5" />

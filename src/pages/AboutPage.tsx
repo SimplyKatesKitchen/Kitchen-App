@@ -31,6 +31,16 @@ const GALLERY_MOMENTS = [
     caption: 'Attention to every detail',
   },
   {
+    src: AUTHENTIC_MEDIA.katePlatingAlt,
+    alt: 'Kate preparing tasting boats at the warming station',
+    caption: 'Behind the warming station',
+  },
+  {
+    src: AUTHENTIC_MEDIA.kateChalkboardAlt,
+    alt: "Simply Kate's services chalkboard next to freshly prepared tasting boats",
+    caption: 'Weekly prep & event catering',
+  },
+  {
     src: AUTHENTIC_MEDIA.popupSetup,
     alt: "Simply Kate's outdoor pop-up booth with branded banners",
     caption: 'Community pop-up setup',
@@ -92,7 +102,7 @@ export const AboutPage: React.FC = () => {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {GALLERY_MOMENTS.map((item) => (
               <figure
                 key={item.src}

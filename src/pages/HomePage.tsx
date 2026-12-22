@@ -100,6 +100,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                     alt="Fresh fruit cup crafted by Simply Kate's"
                     className="w-full h-full object-cover"
                     fallbackLabel="Simply Kate's Fresh Fruit Cup"
+                    eager
                   />
                 </div>
 
@@ -111,6 +112,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                       alt="Kate smiling at a Simply Kate's live catering event"
                       className="w-full h-full object-cover object-top"
                       fallbackLabel="Kate — Founder"
+                      eager
                     />
                   </div>
                   <div className="rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
@@ -119,6 +121,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                       alt="Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate"
                       className="w-full h-full object-cover"
                       fallbackLabel="Tasting Boats"
+                      eager
                     />
                   </div>
                 </div>

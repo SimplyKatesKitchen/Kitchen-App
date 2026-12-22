@@ -81,9 +81,9 @@ export const CateringPage: React.FC = () => {
 
   return (
     <div className="bg-hero-blush">
-      {/* Top Auto-Playing Looping Catering Video Banner */}
+      {/* Top Auto-Playing Looping Catering Video (completely unobstructed) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
-        <div className="relative rounded-[32px] overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/9] sm:aspect-[21/9] max-h-[460px] w-full">
+        <div className="rounded-[28px] overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/9] sm:aspect-[21/9] max-h-[480px] w-full">
           <video
             src={AUTHENTIC_MEDIA.cateringVideo}
             autoPlay
@@ -91,35 +91,36 @@ export const CateringPage: React.FC = () => {
             loop
             playsInline
             controls
+            preload="auto"
             poster={AUTHENTIC_MEDIA.cateringBoard}
             className="w-full h-full object-cover"
             aria-label="Simply Kate's brunch catering spread reel"
           />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1B1718]/85 via-[#1B1718]/35 to-transparent px-5 sm:px-8 pt-16 pb-14 sm:pb-16">
-            <p className="rule-hairline text-xs font-semibold text-[#F7C7D6] mb-1">
-              Simply Kate&apos;s Catering
-            </p>
-            <h1 className="font-display text-3xl sm:text-5xl font-semibold text-white leading-[1.05]">
-              Custom spreads styled for memorable gatherings
-            </h1>
-          </div>
+        </div>
+        <div className="mt-6 max-w-3xl">
+          <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-2">
+            Simply Kate&apos;s Catering
+          </p>
+          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.05]">
+            Custom spreads styled for memorable gatherings
+          </h1>
+          <p className="mt-3 text-base text-[#5C5255] leading-relaxed">
+            {siteConfig.cateringIntro}
+          </p>
         </div>
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Left Editorial Column */}
-          <div className="lg:col-span-5 space-y-6">
-            <p className="text-base text-[#5C5255] leading-relaxed">
-              {siteConfig.cateringIntro}
-            </p>
-
+          {/* Left Editorial Photo Column */}
+          <div className="lg:col-span-5 space-y-4">
             <div className="rounded-3xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
               <SmartImage
                 src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
                 alt="Artisanal grazing board catering spread"
                 className="w-full h-full object-cover"
                 fallbackLabel="Catering Board"
+                eager
               />
             </div>
 
@@ -138,6 +139,22 @@ export const CateringPage: React.FC = () => {
                   alt="Kate handing a tasting boat to a guest at a catered event"
                   className="w-full h-full object-cover object-top"
                   fallbackLabel="Event Service"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.katePlatingStation}
+                  alt="Kate plating dishes beside the warming station and fresh lemons"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Live Plating"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.lemonGarnishDetail}
+                  alt="Fresh lemon garnish being placed onto hot tasting boats"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="Fresh Garnish"
                 />
               </div>
             </div>
