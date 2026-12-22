@@ -81,38 +81,45 @@ export const CateringPage: React.FC = () => {
 
   return (
     <div className="bg-hero-blush">
-      {/* Top Auto-Playing Looping Catering Video (completely unobstructed) */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
-        <div className="rounded-[28px] overflow-hidden border border-white/80 bg-[#1B1718] photo-frame aspect-[16/9] sm:aspect-[21/9] max-h-[480px] w-full">
-          <video
-            src={AUTHENTIC_MEDIA.cateringVideo}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-            preload="auto"
-            poster={AUTHENTIC_MEDIA.cateringBoard}
-            className="w-full h-full object-cover"
-            aria-label="Simply Kate's brunch catering spread reel"
-          />
-        </div>
-        <div className="mt-6 max-w-3xl">
-          <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-2">
-            Simply Kate&apos;s Catering
-          </p>
-          <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718] leading-[1.05]">
-            Custom spreads styled for memorable gatherings
-          </h1>
-          <p className="mt-3 text-base text-[#5C5255] leading-relaxed">
-            {siteConfig.cateringIntro}
-          </p>
+      {/* Top Auto-Playing Looping Catering Video Hero with Text Overlay */}
+      <section className="relative w-full min-h-[380px] sm:min-h-[440px] lg:min-h-[500px] overflow-hidden bg-[#1B1718] border-b border-[#E8D5DA]">
+        <video
+          src={AUTHENTIC_MEDIA.cateringVideo}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          poster={AUTHENTIC_MEDIA.cateringBoard}
+          className="absolute inset-0 w-full h-full object-cover"
+          aria-label="Simply Kate's brunch catering spread reel"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(27,23,24,0.28) 0%, rgba(27,23,24,0.52) 48%, rgba(27,23,24,0.84) 100%), linear-gradient(90deg, rgba(27,23,24,0.68) 0%, rgba(27,23,24,0.24) 65%, rgba(27,23,24,0.12) 100%)',
+          }}
+        />
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[380px] sm:min-h-[440px] lg:min-h-[500px] flex flex-col justify-end py-10 sm:py-14">
+          <div className="max-w-2xl space-y-3 sm:space-y-4">
+            <p className="rule-hairline text-xs font-semibold text-[#F7B9CC] tracking-wide">
+              Simply Kate&apos;s Catering
+            </p>
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-semibold text-white leading-[1.04]">
+              Custom spreads styled for memorable gatherings
+            </h1>
+            <p className="text-sm sm:text-base text-[#F2E6EA] leading-relaxed max-w-xl">
+              {siteConfig.cateringIntro}
+            </p>
+          </div>
         </div>
       </section>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Left Editorial Photo Column */}
+          {/* Left Editorial Photo Column showcasing authentic catering & live event photos */}
           <div className="lg:col-span-5 space-y-4">
             <div className="rounded-3xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
               <SmartImage
@@ -124,13 +131,14 @@ export const CateringPage: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
                 <SmartImage
                   src={AUTHENTIC_MEDIA.tastingBoatsCrate}
                   alt="Lemon chicken, roasted broccoli, and rice tasting boats on wooden crate"
                   className="w-full h-full object-cover"
                   fallbackLabel="Tasting Boats"
+                  eager
                 />
               </div>
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
@@ -139,6 +147,7 @@ export const CateringPage: React.FC = () => {
                   alt="Kate handing a tasting boat to a guest at a catered event"
                   className="w-full h-full object-cover object-top"
                   fallbackLabel="Event Service"
+                  eager
                 />
               </div>
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
@@ -155,6 +164,22 @@ export const CateringPage: React.FC = () => {
                   alt="Fresh lemon garnish being placed onto hot tasting boats"
                   className="w-full h-full object-cover"
                   fallbackLabel="Fresh Garnish"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.katePlatingAlt}
+                  alt="Kate smiling while plating tasting boats at the warming station"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Warming Station"
+                />
+              </div>
+              <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+                <SmartImage
+                  src={AUTHENTIC_MEDIA.kateChalkboardAlt}
+                  alt="Simply Kate's services chalkboard beside freshly styled tasting boats"
+                  className="w-full h-full object-cover object-top"
+                  fallbackLabel="Event Table"
                 />
               </div>
             </div>

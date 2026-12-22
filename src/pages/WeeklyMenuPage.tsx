@@ -227,6 +227,52 @@ export const WeeklyMenuPage: React.FC = () => {
         </div>
       )}
 
+      {/* Fresh from Our Kitchen — Authentic Photo Strip */}
+      <section className="pt-4 pb-10">
+        <div className="mb-5">
+          <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-1">
+            From Our Kitchen
+          </p>
+          <h2 className="font-display text-3xl font-semibold text-[#1B1718]">
+            Prepared fresh for weekly drops &amp; events
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+              alt="Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate"
+              className="w-full h-full object-cover"
+              fallbackLabel="Tasting Boats"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.lemonGarnishDetail}
+              alt="Fresh lemon garnish being placed onto hot tasting boats"
+              className="w-full h-full object-cover"
+              fallbackLabel="Fresh Garnish"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.katePlatingStation}
+              alt="Kate plating dishes beside the warming station and fresh lemons"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Plating Station"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.kateServingGuest}
+              alt="Kate serving a tasting boat to a guest"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Live Service"
+            />
+          </div>
+        </div>
+      </section>
+
       {/* Authentic Supplied Menu Showcase Flyer */}
       <section className="pt-8 border-t border-[#E8DFE0]">
         <div className="mb-6">

@@ -268,10 +268,10 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                 </div>
                 <div className="rounded-3xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
                   <SmartImage
-                    src={AUTHENTIC_MEDIA.tastingBoatsCrate}
-                    alt="Lemon chicken, roasted broccoli, and rice tasting boats"
+                    src={AUTHENTIC_MEDIA.lemonGarnishDetail}
+                    alt="Close-up of fresh lemon garnish being added to prepared tasting boats"
                     className="w-full h-full object-cover"
-                    fallbackLabel="Prepared Tasting Boats"
+                    fallbackLabel="Fresh Garnish"
                   />
                 </div>
               </div>
@@ -351,9 +351,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
               <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
                 <SmartImage
-                  src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
-                  alt="Simply Kate's outdoor pop-up booth with black tent and branded banners"
-                  className="w-full h-full object-cover"
+                  src={AUTHENTIC_MEDIA.kateChalkboardTable}
+                  alt="Kate setting up tasting boats beside Simply Kate's services chalkboard"
+                  className="w-full h-full object-cover object-top"
                   fallbackLabel="Pop-Up Events"
                 />
               </div>
@@ -381,9 +381,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
             <article className="flex flex-col surface-stationery border border-[#E2E6DA] rounded-3xl overflow-hidden card-lift">
               <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
                 <SmartImage
-                  src={siteConfig.cateringImageUrl || AUTHENTIC_MEDIA.cateringBoard}
-                  alt="Artisanal grazing board prepared by Simply Kate's catering"
-                  className="w-full h-full object-cover"
+                  src={AUTHENTIC_MEDIA.kateServingGuest}
+                  alt="Kate warmly serving tasting boats to a guest at a Simply Kate's event"
+                  className="w-full h-full object-cover object-top"
                   fallbackLabel="Catering Services"
                 />
               </div>

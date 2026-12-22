@@ -109,6 +109,22 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
           </div>
           <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
             <SmartImage
+              src={AUTHENTIC_MEDIA.katePlatingStation}
+              alt="Kate plating freshly prepared meals beside the warming station"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Plating Fresh"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.katePlatingAlt}
+              alt="Kate smiling while preparing meal boats at the station"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Prep Station"
+            />
+          </div>
+          <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
               src={AUTHENTIC_MEDIA.heroFruitCup}
               alt="Fresh fruit cup"
               className="w-full h-full object-cover"

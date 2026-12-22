@@ -51,22 +51,33 @@ export const EventsPage: React.FC = () => {
               )}
             </div>
 
-            <div className="lg:col-span-7 grid grid-cols-12 gap-4">
-              <div className="col-span-12 sm:col-span-7 rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-12 gap-3.5 sm:gap-4 sm:h-[340px]">
+              <div className="col-span-2 sm:col-span-7 rounded-[24px] sm:rounded-[28px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3] sm:aspect-auto sm:h-full">
                 <SmartImage
                   src={AUTHENTIC_MEDIA.kateChalkboardTable}
                   alt="Kate setting up tasting boats beside Simply Kate's services chalkboard"
                   className="w-full h-full object-cover object-top"
                   fallbackLabel="Pop-Up Table"
+                  eager
                 />
               </div>
-              <div className="col-span-12 sm:col-span-5 flex flex-col gap-4">
-                <div className="flex-1 rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3] sm:aspect-auto">
+              <div className="col-span-2 sm:col-span-5 grid grid-cols-2 sm:grid-cols-1 sm:grid-rows-2 gap-3.5 sm:gap-4 sm:h-full">
+                <div className="rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3] sm:aspect-auto sm:h-full">
+                  <SmartImage
+                    src={AUTHENTIC_MEDIA.kateServingGuest}
+                    alt="Kate serving guests at a live pop-up table"
+                    className="w-full h-full object-cover object-top"
+                    fallbackLabel="Live Service"
+                    eager
+                  />
+                </div>
+                <div className="rounded-[20px] sm:rounded-[24px] overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3] sm:aspect-auto sm:h-full">
                   <SmartImage
                     src={siteConfig.popUpImageUrl || AUTHENTIC_MEDIA.popupSetup}
                     alt="Simply Kate's outdoor pop-up booth setup"
                     className="w-full h-full object-cover"
                     fallbackLabel="Pop-Up Booth"
+                    eager
                   />
                 </div>
               </div>
@@ -202,6 +213,52 @@ export const EventsPage: React.FC = () => {
           </p>
         </div>
       )}
+
+      {/* Authentic Event Moments Strip */}
+      <section className="mt-14 pt-10 border-t border-[#E8DFE0]">
+        <div className="mb-6">
+          <p className="rule-hairline text-xs font-semibold text-[#4E632B] mb-1">
+            Event Highlights
+          </p>
+          <h2 className="font-display text-3xl font-semibold text-[#1B1718]">
+            Scenes from our pop-ups &amp; live tables
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+          <figure className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.kateFounderPortrait}
+              alt="Kate smiling at a live catering event"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Kate at Event"
+            />
+          </figure>
+          <figure className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.kateChalkboardAlt}
+              alt="Simply Kate's services chalkboard next to freshly prepared tasting boats"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Pop-Up Menu Board"
+            />
+          </figure>
+          <figure className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.tastingBoatsCrate}
+              alt="Lemon chicken, roasted broccoli, and rice tasting boats on wooden crate"
+              className="w-full h-full object-cover"
+              fallbackLabel="Tasting Boats"
+            />
+          </figure>
+          <figure className="rounded-2xl overflow-hidden border border-[#E8DFE0] bg-[#FDF3F5] photo-frame aspect-[4/3]">
+            <SmartImage
+              src={AUTHENTIC_MEDIA.katePlatingStation}
+              alt="Kate plating dishes beside the warming station and fresh lemons"
+              className="w-full h-full object-cover object-top"
+              fallbackLabel="Plating Live"
+            />
+          </figure>
+        </div>
+      </section>
         </div>
       </div>
     </div>
