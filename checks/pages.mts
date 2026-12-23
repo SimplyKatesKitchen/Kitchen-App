@@ -67,7 +67,7 @@ const sbRes = await onRequest({
 assert.equal(forwarded, true);
 assert.equal(sbRes.status, 200);
 
-// 4. Cloudflare Pages Function — direct AI binding fallback path
+// 4. Cloudflare Pages Function — direct AI binding fallback path (standard `AI` and custom dashboard names)
 const directRes = await onRequest({
   request: new Request("https://simply-kates-kitchen.pages.dev/api/health", {
     headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
@@ -80,6 +80,19 @@ const directRes = await onRequest({
 assert.equal(directRes.status, 200);
 const directPayload = await directRes.json();
 assert.equal(directPayload.configured, true);
+
+const customNameRes = await onRequest({
+  request: new Request("https://simply-kates-kitchen.pages.dev/api/health", {
+    headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
+  }),
+  env: {
+    "simply-kates-kitchen": { run: async () => ({ response: "Hello from custom binding" }) },
+  },
+});
+assert.equal(customNameRes.status, 200);
+const customNamePayload = await customNameRes.json();
+assert.equal(customNamePayload.configured, true);
+assert.equal(customNamePayload.adminAi, true);
 
 // 5. Profile avatar URL validation and initials checks
 assert.equal(isSafeAvatarUrl(""), true);

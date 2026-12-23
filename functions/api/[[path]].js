@@ -29,6 +29,25 @@ function createFallbackLimiter() {
 
 const fallbackLimiter = createFallbackLimiter();
 
+function findAiBinding(env) {
+  if (!env || typeof env !== "object") return null;
+  if (typeof env.AI?.run === "function") return env.AI;
+  const candidateKeys = new Set([
+    "simply-kates-kitchen",
+    ...Object.keys(env),
+    ...Object.getOwnPropertyNames(env),
+  ]);
+  for (const key in env) candidateKeys.add(key);
+  for (const key of candidateKeys) {
+    if (key === "ASSETS") continue;
+    const value = env[key];
+    if (value && typeof value === "object" && typeof value.run === "function") {
+      return value;
+    }
+  }
+  return null;
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
@@ -38,9 +57,20 @@ export async function onRequest(context) {
     return env.API_WORKER.fetch(request);
   }
 
-  // Direct Pages Functions fallback when Workers AI is bound directly on the Cloudflare Pages project.
+  // Direct Pages Functions path: automatically discovers any Workers AI binding
+  // (whether named `AI` or a custom dashboard name like `simply-kates-kitchen`).
+  const aiBinding = findAiBinding(env);
+  const enabled =
+    env?.ENABLED === "false"
+      ? "false"
+      : env?.ENABLED === "true" || Boolean(aiBinding)
+        ? "true"
+        : "false";
+
   const effectiveEnv = {
     ...env,
+    ...(aiBinding ? { AI: aiBinding } : {}),
+    ENABLED: enabled,
     KITCHEN_ORIGIN:
       env?.KITCHEN_ORIGIN ||
       "https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop,https://www.simplykateskitchen.shop",
