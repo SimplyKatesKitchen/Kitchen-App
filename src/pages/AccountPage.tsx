@@ -1,3 +1,4 @@
+import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTools'
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -92,7 +93,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     deleteReview,
     deleteEventRsvp,
   } = useAppData();
-  const { addItem, openCart, reorderItems } = useCart();
+  const { addItem, openCart } = useCart();
 
   const savedFavoriteItems = useMemo(() => {
     const ids = new Set(
@@ -531,6 +532,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
         </div>
       </div>
 
+      <AccountShortcuts />
       {!user.emailVerified && (
         <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -750,7 +752,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       )}
 
       {/* Rewards & Loyalty Card */}
-      <section className="rounded-3xl bg-charcoal-editorial text-[#FAF5F3] p-6 sm:p-8 border border-white/10">
+      <section id="loyalty" className="rounded-3xl bg-charcoal-editorial text-[#FAF5F3] p-6 sm:p-8 border border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F7C7D6]">
@@ -781,6 +783,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
             </div>
           </div>
         </div>
+      <Loyalty />
       </section>
 
       {/* Kitchen Updates & Alerts (matched to customer preferences) */}
@@ -836,7 +839,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       })()}
 
       {/* My Orders & Preorders */}
-      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+      <section id="orders" className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="w-5 h-5 text-[#C91852]" />
@@ -862,7 +865,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           <div className="space-y-4">
             {myOrders.map((order) => (
               <article
-                key={order.id}
+                id={'order-'+order.id} key={order.id}
                 className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 space-y-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -942,16 +945,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {siteConfig.orderingEnabled && order.items.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => reorderItems(order.items, order.orderType)}
-                        className="min-h-[34px] px-3.5 rounded-full bg-[#1F1D1E] text-white text-[11px] font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Reorder Again</span>
-                      </button>
+                      <Repeat order={order} />
                     )}
-                    {order.status === 'pending' && (
+                    {order.status === 'pending' && order.paymentStatus === 'unpaid' && (
                       <button
                         type="button"
                         disabled={actionBusyId === order.id}
@@ -980,7 +976,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       </section>
 
       {/* My Meal Prep Subscriptions */}
-      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+      <section id="plans" className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <CalendarCheck className="w-5 h-5 text-[#4E632B]" />
@@ -1098,7 +1094,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       </section>
 
       {/* My Gift Card Requests */}
-      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+      <section id="gifts" className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Gift className="w-5 h-5 text-[#C91852]" />
@@ -1147,7 +1143,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                 </p>
                 {gc.code ? (
                   <p className="text-xs font-mono font-semibold text-[#C91852] bg-[#FDF3F5] border border-[#EBC8D3] rounded-lg px-3 py-1.5 inline-block">
-                    {gc.code}
+                    {gc.code} {gc.status==='active' && <GiftCode code={gc.code} />}
                   </p>
                 ) : (
                   <p className="text-[11px] text-[#8F8588]">
@@ -1164,7 +1160,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       </section>
 
       {/* Saved Menu Favorites */}
-      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
+      <section id="saved" className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Heart className="w-5 h-5 text-[#C91852] fill-[#C91852]" />
@@ -1210,7 +1206,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                     {item.availability === 'sold_out' ? ' · Sold Out' : ''}
                   </p>
                   <div className="mt-2 flex items-center gap-2">
-                    {siteConfig.orderingEnabled && item.availability !== 'sold_out' && (
+                    {siteConfig.orderingEnabled && !item.isDevelopmentSample && !!item.priceCents && item.availability !== 'sold_out' && (
                       <button
                         type="button"
                         onClick={() => {

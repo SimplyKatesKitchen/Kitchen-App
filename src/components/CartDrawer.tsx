@@ -67,6 +67,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     pickupWindow?: string;
   } | null>(null);
 
+  useEffect(()=>{
+    setCustomerName('');setEmail('');setPhone('');setNotes('');setConfirmation(null)
+  },[user?.uid])
   useEffect(() => {
     if (isOpen) {
       setCustomerName((prev) => prev || profile?.displayName || user?.displayName || '');
@@ -75,13 +78,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     }
   }, [isOpen, profile, user]);
 
+  const {data:cycle}=useCycle()
+  useEffect(()=>{
+    if(items.length>0)setConfirmation(null)
+  },[items.length])
   if (!isOpen) return null;
 
   const preorderEvents = events.filter(
     (e) => e.status === 'published' && e.preorderEnabled
   );
 
-  const {data:cycle}=useCycle()
+
   const limited=Object.keys(cycle.slots).length>0
   const pickupWindowOptions = limited ? Object.keys(cycle.slots) : (siteConfig.pickupWindows || '')
     .split(/[\n,]+/)

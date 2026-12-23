@@ -1,3 +1,4 @@
+import {adjust} from '../lib/loyalty'
 import {useCycle,reserve,reconcile,record,logRef,entry} from '../lib/operations'
 import {track} from '../lib/traffic'
 import React, {
@@ -15,6 +16,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  onSnapshot,
   getDocs,
   limit,
   orderBy,
@@ -421,6 +423,13 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [myOrders, setMyOrders] = useState<CustomerOrder[]>([]);
   const [mySubscriptions, setMySubscriptions] = useState<MealPrepSubscription[]>([]);
   const [myRewards, setMyRewards] = useState<RewardsAccount | null>(null);
+  useEffect(()=>{
+    setMyRewards(null)
+    if(!user?.uid)return
+    return onSnapshot(doc(db,'rewardsAccounts',user.uid),snap=>{
+      setMyRewards(snap.exists()?snap.data() as RewardsAccount:null)
+    },()=>setMyRewards(null))
+  },[user?.uid])
   const [myGiftCards, setMyGiftCards] = useState<GiftCard[]>([]);
   const [myReviews, setMyReviews] = useState<CustomerReview[]>([]);
   const [myInquiries, setMyInquiries] = useState<CateringInquiry[]>([]);
@@ -650,7 +659,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
-      const [ordSnap, subSnap, rewSnap, gcSnap, revSnap, inqSnap, rsvpSnap] =
+      const [ordSnap, subSnap, gcSnap, revSnap, inqSnap, rsvpSnap] =
         await Promise.all([
           getDocs(
             query(
@@ -666,7 +675,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               limit(25)
             )
           ).catch(() => null),
-          getDoc(doc(db, 'rewardsAccounts', uid)).catch(() => null),
+
           getDocs(
             query(
               collection(db, 'giftCards'),
@@ -722,11 +731,6 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               (a.createdAt?.toMillis?.() ?? 0)
           );
         setMySubscriptions(list);
-      }
-      if (rewSnap && rewSnap.exists()) {
-        setMyRewards(rewSnap.data() as RewardsAccount);
-      } else {
-        setMyRewards(null);
       }
       if (gcSnap) {
         const list = gcSnap.docs
@@ -2411,15 +2415,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       const adminUid = auth.currentUser?.uid || '';
       const ref = doc(db, 'rewardsAccounts', params.userId);
       try {
-        const snap = await getDoc(ref);
-        const existing = snap.exists() ? (snap.data() as RewardsAccount) : null;
-        const delta = Math.round(params.deltaPoints);
-        const nextBalance = Math.max(0, (existing?.pointsBalance ?? 0) + delta);
-        const nextLifetime = Math.max(
-          0,
-          (existing?.lifetimePoints ?? 0) + (delta > 0 ? delta : 0)
-        );
-        await setDoc(ref, {
+        await runTransaction(db,async tx=>{
+          const snap=await tx.get(ref)
+          const existing=snap.data() as RewardsAccount|undefined
+          const {nextBalance,nextLifetime}=adjust(existing?.pointsBalance??0,existing?.lifetimePoints??0,params.deltaPoints)
+          tx.set(logRef(),entry('Rewards adjustment '+params.deltaPoints+' pts',ref.path))
+          tx.set(ref, {
           userId: params.userId,
           customerName: clampText(params.customerName || existing?.customerName, 120),
           email: clampText(params.email || existing?.email, 160),
@@ -2428,6 +2429,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           lastNote: clampText(params.note, 400),
           updatedBy: adminUid,
           updatedAt: serverTimestamp(),
+        });
         });
         await refreshAdminData();
         if (params.userId === auth.currentUser?.uid) {

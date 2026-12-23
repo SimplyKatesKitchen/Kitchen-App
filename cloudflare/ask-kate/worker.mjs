@@ -144,6 +144,10 @@ export default {
     const send = (data,status=200) => Response.json(data,{status,headers});
     if (origin && origin !== "https://simplykateskitchen.github.io") return send({error:"Forbidden"},403);
     if (origin) headers["Access-Control-Allow-Origin"]=origin;
+    if (path==="/api/area" && request.method==="GET") {
+      const { country, region, city } = request.cf || {};
+      return send({country: country || '', region: region || '', city: city || ''});
+    }
     if (path==="/api/health" && request.method==="GET") {
       const ready=!!(env.AI?.run && env.LIMITER?.limit && env.ENABLED==="true");
       return send({configured:ready,adminAi:ready},ready?200:503);

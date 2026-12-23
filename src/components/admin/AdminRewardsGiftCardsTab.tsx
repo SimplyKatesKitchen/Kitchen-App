@@ -63,6 +63,7 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
       setError('Enter a positive or negative non-zero points amount.');
       return;
     }
+    if(pts<0&&!window.confirm('Redeem '+(-pts)+' points from '+(customer.displayName||customer.email)+'?'))return
     setBusy(true);
     try {
       await adjustRewardsPoints({
@@ -77,7 +78,7 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
       );
       setNote('');
     } catch {
-      setError('Unable to adjust points right now.');
+      setError('Adjustment failed. Check the current balance before redeeming points.');
     } finally {
       setBusy(false);
     }
