@@ -35,10 +35,15 @@ export default defineConfig(({ command }) => {
       VitePWA({
         registerType: 'prompt',
         includeAssets: [
-          'icon.svg',
+          'favicon.ico',
+          'favicon-32x32-v2.png',
+          'apple-touch-icon-v2.png',
           'apple-touch-icon.png',
+          'pwa-192x192-v2.png',
           'pwa-192x192.png',
+          'pwa-512x512-v2.png',
           'pwa-512x512.png',
+          'pwa-maskable-512x512-v2.png',
           'pwa-maskable-512x512.png',
           'robots.txt',
           'sitemap.xml',
@@ -52,7 +57,7 @@ export default defineConfig(({ command }) => {
           categories: ['food', 'lifestyle', 'health'],
           prefer_related_applications: false,
           theme_color: '#FDF4F6',
-          background_color: '#FCF9F7',
+          background_color: '#000000',
           display: 'standalone',
           display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
           orientation: 'any',
@@ -60,19 +65,19 @@ export default defineConfig(({ command }) => {
           scope: basePath,
           icons: [
             {
-              src: joinBase('pwa-192x192.png'),
+              src: joinBase('pwa-192x192-v2.png'),
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: joinBase('pwa-512x512.png'),
+              src: joinBase('pwa-512x512-v2.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: joinBase('pwa-maskable-512x512.png'),
+              src: joinBase('pwa-maskable-512x512-v2.png'),
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -85,8 +90,9 @@ export default defineConfig(({ command }) => {
               url: `${basePath}#/menu`,
               icons: [
                 {
-                  src: joinBase('pwa-192x192.png'),
+                  src: joinBase('pwa-192x192-v2.png'),
                   sizes: '192x192',
+                  type: 'image/png',
                 },
               ],
             },
@@ -96,8 +102,9 @@ export default defineConfig(({ command }) => {
               url: `${basePath}#/events`,
               icons: [
                 {
-                  src: joinBase('pwa-192x192.png'),
+                  src: joinBase('pwa-192x192-v2.png'),
                   sizes: '192x192',
+                  type: 'image/png',
                 },
               ],
             },
@@ -107,8 +114,9 @@ export default defineConfig(({ command }) => {
               url: `${basePath}#/catering`,
               icons: [
                 {
-                  src: joinBase('pwa-192x192.png'),
+                  src: joinBase('pwa-192x192-v2.png'),
                   sizes: '192x192',
+                  type: 'image/png',
                 },
               ],
             },

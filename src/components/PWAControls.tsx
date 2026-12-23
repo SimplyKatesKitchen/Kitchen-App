@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import { usePWAInstall, type PlatformKind } from '../hooks/usePWAInstall';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { resolveAssetPath } from '../lib/constants';
+
+const APP_ICON_URL = resolveAssetPath('/pwa-192x192-v2.png');
 
 const DISMISS_STORAGE_KEY = 'sk_install_prompt_dismissed_at';
 const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -279,8 +282,12 @@ export const PWAInstallPromptBanner: React.FC = () => {
         className="fixed bottom-[72px] md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-sm z-40 rounded-2xl bg-white border border-[#EBC8D3] p-4 shadow-lg"
       >
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] flex items-center justify-center shrink-0 overflow-hidden">
-            <Download className="w-5 h-5 text-[#C91852]" />
+          <div className="w-12 h-12 rounded-xl bg-black border border-[#EBC8D3] flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+            <img
+              src={APP_ICON_URL}
+              alt="Simply Kate's app icon"
+              className="w-full h-full object-cover"
+            />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-[#1F1D1E] leading-snug">
@@ -505,24 +512,64 @@ export const ServiceWorkerUpdater: React.FC = () => {
     let cancelled = false;
     let intervalId: number | undefined;
     let activeReg: ServiceWorkerRegistration | undefined;
+    let reloadingForController = false;
 
     const triggerCheck = () => {
       if (activeReg && navigator.onLine) {
         activeReg.update().catch(() => {});
       }
+      // Revalidate manifest.webmanifest so installed apps pick up updated app icons promptly
+      if (navigator.onLine) {
+        const manifestHref = resolveAssetPath('/manifest.webmanifest');
+        fetch(manifestHref, { cache: 'reload' }).catch(() => {});
+      }
     };
+
+    const reloadOnceControllerTakesOver = () => {
+      if (reloadingForController) return;
+      reloadingForController = true;
+      const manifestHref = resolveAssetPath('/manifest.webmanifest');
+      fetch(manifestHref, { cache: 'reload' }).catch(() => {});
+      window.location.reload();
+    };
+
+    const handleControllerChange = () => {
+      reloadOnceControllerTakesOver();
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        handleControllerChange
+      );
+    }
 
     const showWaitingPrompt = (reg: ServiceWorkerRegistration) => {
       if (cancelled || !reg.waiting) return;
       setDismissed(false);
       setUpdateAvailable(true);
       setApplyUpdate(() => async () => {
-        reg.waiting?.postMessage({ type: 'SKIP_WAITING' });
-        window.location.reload();
+        const waiting = reg.waiting;
+        if (!waiting) {
+          reloadOnceControllerTakesOver();
+          return;
+        }
+        waiting.postMessage({ type: 'SKIP_WAITING' });
+        window.setTimeout(reloadOnceControllerTakesOver, 1200);
       });
     };
 
-    // Check immediately for an update already waiting when the user opens the app
+    const watchInstallingWorker = (reg: ServiceWorkerRegistration) => {
+      const installing = reg.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          showWaitingPrompt(reg);
+        }
+      });
+    };
+
+    // Check immediately for an update already waiting or installing when the user opens the app
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistration()
@@ -531,7 +578,10 @@ export const ServiceWorkerUpdater: React.FC = () => {
           activeReg = reg;
           if (reg.waiting) {
             showWaitingPrompt(reg);
+          } else if (reg.installing) {
+            watchInstallingWorker(reg);
           }
+          reg.addEventListener('updatefound', () => watchInstallingWorker(reg));
           triggerCheck();
         })
         .catch(() => {});
@@ -546,13 +596,18 @@ export const ServiceWorkerUpdater: React.FC = () => {
             if (cancelled) return;
             setDismissed(false);
             setUpdateAvailable(true);
-            setApplyUpdate(() => () => updateSW(true));
+            setApplyUpdate(() => async () => {
+              await updateSW(true);
+              window.setTimeout(reloadOnceControllerTakesOver, 1200);
+            });
           },
           onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
             activeReg = registration;
             if (registration.waiting) {
               showWaitingPrompt(registration);
+            } else if (registration.installing) {
+              watchInstallingWorker(registration);
             }
             // Check immediately on app open and every 15 minutes thereafter
             triggerCheck();
@@ -578,6 +633,12 @@ export const ServiceWorkerUpdater: React.FC = () => {
       if (intervalId) window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('online', handleOnline);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener(
+          'controllerchange',
+          handleControllerChange
+        );
+      }
     };
   }, []);
 
@@ -600,9 +661,11 @@ export const ServiceWorkerUpdater: React.FC = () => {
       aria-labelledby="app-update-title"
     >
       <div className="w-full max-w-sm rounded-[28px] bg-[#FCF7F6] border border-[#EBC8D3] p-6 sm:p-7 text-center shadow-[0_24px_64px_-18px_rgba(0,0,0,0.55)]">
-        <div className="w-12 h-12 rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] flex items-center justify-center mx-auto mb-4">
-          <RefreshCw
-            className={`w-5 h-5 text-[#C91852] ${updating ? 'animate-spin' : ''}`}
+        <div className="w-16 h-16 rounded-2xl bg-black border border-[#EBC8D3] flex items-center justify-center mx-auto mb-4 overflow-hidden shadow-md">
+          <img
+            src={APP_ICON_URL}
+            alt="Simply Kate's app icon"
+            className="w-full h-full object-cover"
           />
         </div>
         <h2
@@ -613,7 +676,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
         </h2>
         <p className="mt-2.5 text-sm text-[#5C5255] leading-relaxed">
           A fresh version of Simply Kate&apos;s is ready with the latest menus,
-          photos, and improvements.
+          photos, app icon, and improvements.
         </p>
 
         <div className="mt-6 flex flex-col gap-2.5">
