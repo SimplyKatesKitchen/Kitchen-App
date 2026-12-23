@@ -334,4 +334,7 @@ Status: **Code preparations complete & verified locally; NO live Cloudflare, Fir
 - Modified: `vite.config.ts`, `checks/edge.mjs`, `checks/hosts.mjs`, `checks/run.mjs`, `checks/batch.mjs`, `cloudflare/ask-kate/worker.mjs`, `src/components/PWAControls.tsx`, `src/lib/traffic.ts`, `src/lib/imageUpload.ts`, `src/lib/validation.ts`, `src/types.ts`, `src/context/AuthContext.tsx`, `src/pages/AccountPage.tsx`, `src/components/Layout.tsx`, `src/components/admin/AdminCustomersTab.tsx`, `firebase-blueprint.json`, `firestore.rules`, `AI_HANDOFF.md`.
 - Created: `functions/api/[[path]].js`, `src/components/UserAvatar.tsx`, `checks/pages.mts`.
 
-
+## 2026-12-23 | Google AI Studio → ChatGPT | Cloudflare `bun.lock` Build Fix
+- **Root Cause:** Cloudflare Workers and Cloudflare Pages builds both failed at dependency installation (`bun install --frozen-lockfile` exited with code 1: `overrides in package.json changed since bun.lock was saved`) because a stale `/bun.lock` file existed alongside `/package-lock.json` and caused Cloudflare's build system to auto-select Bun instead of `npm ci`.
+- **Fix:** Deleted `/bun.lock` and added `bun.lock` / `bun.lockb` to `.gitignore`. Cloudflare now detects `package-lock.json` and runs `npm ci`, matching GitHub Actions.
+- **Benign Pages Log Note:** Cloudflare Pages logs a harmless skip message for root `wrangler.jsonc` because `wrangler.jsonc` belongs to the separate `simply-kates-kitchen` Worker; Pages continues cleanly using the dashboard build command, `dist` output directory, and `functions/api/[[path]].js`.
