@@ -462,3 +462,40 @@ export interface AdminCollectionHealth {
   error: string | null;
 }
 
+export type DmThreadKind = 'admin_team' | 'customer_support';
+export type DmSenderRole = 'admin' | 'customer';
+export type DmReactionEmoji = '❤️' | '👍' | '😂' | '😋' | '🔥' | '🙏';
+
+export interface DmThread {
+  id: string;
+  kind: DmThreadKind;
+  title: string;
+  customerUid?: string | null;
+  customerName?: string | null;
+  customerEmail?: string | null;
+  customerPhotoUrl?: string | null;
+  participantIds?: string[] | null;
+  createdBy: string;
+  lastMessageText: string;
+  lastMessageSenderUid: string;
+  lastMessageSenderName: string;
+  lastMessageSenderRole: DmSenderRole;
+  lastMessageAt?: Timestamp | null;
+  unreadByAdmin: boolean;
+  unreadByCustomer: boolean;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface DmMessage {
+  id: string;
+  threadId: string;
+  senderUid: string;
+  senderName: string;
+  senderRole: DmSenderRole;
+  senderPhotoUrl?: string | null;
+  text: string;
+  reactions: Record<string, DmReactionEmoji>;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}

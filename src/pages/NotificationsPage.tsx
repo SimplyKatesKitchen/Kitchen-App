@@ -8,12 +8,16 @@ import {
   CheckCheck,
   Gift,
   Megaphone,
+  MessageCircle,
+  ShieldCheck,
   ShoppingBag,
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { PickupCalendar } from '../components/OrderUpdates';
+import { CustomerMessagesPanel } from '../components/CustomerMessagesPanel';
+import { isThreadUnreadForViewer, subscribeCustomerThread } from '../lib/dmService';
 import {
   buildUserNotifications,
   loadReadUserNotifIds,
@@ -38,7 +42,7 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
 ];
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }) => {
-  const { user, profile } = useAuth();
+  const { user, profile, isAdmin } = useAuth();
   const {
     announcements,
     myOrders,
@@ -49,10 +53,31 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
     events,
   } = useAppData();
 
+  const [section, setSection] = useState<'updates' | 'messages'>('updates');
+  const [hasUnreadDm, setHasUnreadDm] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [readIds, setReadIds] = useState<Set<string>>(() =>
     loadReadUserNotifIds(user?.uid)
   );
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setHasUnreadDm(false);
+      return;
+    }
+    const unsub = subscribeCustomerThread(
+      user.uid,
+      (thread) => {
+        setHasUnreadDm(
+          Boolean(thread && isThreadUnreadForViewer(thread, 'customer', user.uid))
+        );
+      },
+      () => {
+        // Non-fatal badge listener
+      }
+    );
+    return () => unsub();
+  }, [user?.uid]);
 
   useEffect(() => {
     setReadIds(loadReadUserNotifIds(user?.uid));
@@ -181,12 +206,77 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
         </div>
       </section>
 
-      {/* Filter Bar */}
-      <div
-        role="tablist"
-        aria-label="Notification categories"
-        className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-2"
-      >
+      {/* Primary Mode Switcher: Kitchen Updates vs Direct Messages */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Inbox sections"
+          className="inline-flex items-center gap-1.5 bg-white border border-[#EBC8D3] p-1 rounded-full"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'updates'}
+            onClick={() => setSection('updates')}
+            className={`min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-colors ${
+              section === 'updates'
+                ? 'bg-[#1B1718] text-white'
+                : 'text-[#4E4649] hover:text-[#1B1718]'
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5" />
+            <span>Updates &amp; Alerts</span>
+            {unreadCount > 0 && (
+              <span className="tabular-nums text-[11px] font-bold text-[#F6B3C7]">
+                ({unreadCount})
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'messages'}
+            onClick={() => setSection('messages')}
+            className={`min-h-[40px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-2 transition-colors relative ${
+              section === 'messages'
+                ? 'bg-[#C91852] text-white'
+                : 'text-[#4E4649] hover:text-[#1B1718]'
+            }`}
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>Direct Messages</span>
+            {hasUnreadDm && (
+              <span
+                aria-label="New message from Simply Kate's"
+                className="w-2.5 h-2.5 rounded-full bg-[#C91852] ring-2 ring-white"
+              />
+            )}
+          </button>
+        </div>
+
+        {isAdmin && section === 'messages' && (
+          <button
+            type="button"
+            onClick={() => navigate('admin')}
+            className="min-h-[40px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-2"
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-[#F6B3C7]" />
+            <span>Open Admin Team &amp; Customer Inbox</span>
+          </button>
+        )}
+      </div>
+
+      {section === 'messages' ? (
+        <CustomerMessagesPanel onUnreadChange={setHasUnreadDm} />
+      ) : (
+        <>
+          {/* Filter Bar */}
+          <div
+            role="tablist"
+            aria-label="Notification categories"
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-2"
+          >
         {FILTERS.map((tab) => {
           const active = activeFilter === tab.key;
           const count =
@@ -318,6 +408,8 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
             );
           })}
         </div>
+      )}
+        </>
       )}
     </div>
   );

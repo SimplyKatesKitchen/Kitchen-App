@@ -4,12 +4,22 @@ import worker from "../cloudflare/ask-kate/worker.mjs";
 import { onRequest } from "../functions/api/[[path]].js";
 import { getUserInitials, isSafeAvatarUrl } from "../src/lib/validation.ts";
 import {
+  buildDropReminderIcs,
   computeKitchenPassport,
   computeWeeklyBoxSummary,
   countMacroFilterMatches,
+  formatCountdownParts,
   matchesAllMacroFilters,
   pickSurpriseMenuItem,
+  recommendMealBundle,
 } from "../src/lib/menuFun.ts";
+import {
+  adminDirectThreadId,
+  customerThreadId,
+  groupMessageReactions,
+  isThreadUnreadForViewer,
+  sanitizeDmAvatar,
+} from "../src/lib/dmHelpers.ts";
 
 // 1. Deployment host allowlist checks
 assert.equal(host(pages), "https://simply-kates-kitchen.pages.dev/");
@@ -212,4 +222,61 @@ assert.equal(passport.badges.find((b) => b.id === "macro_master")?.unlocked, tru
 assert.equal(passport.badges.find((b) => b.id === "popup_regular")?.unlocked, true);
 assert.equal(passport.badges.find((b) => b.id === "rose_vip")?.unlocked, true);
 
-console.log("Cloudflare Pages routing, multi-origin allowlist, avatar validation, and menu/passport checks passed");
+// 7. Weekly Drop Countdown, .ics calendar reminder, and Taste Quiz bundle recommender
+const cd = formatCountdownParts(1_000_000 + 90061_000, 1_000_000);
+assert.equal(cd.totalMs, 90061_000);
+assert.equal(cd.days, 1);
+assert.equal(cd.hours, 1);
+assert.equal(cd.minutes, 1);
+assert.equal(cd.seconds, 1);
+assert.equal(formatCountdownParts(1000, 2000).totalMs, 0);
+
+const ics = buildDropReminderIcs({
+  title: "Simply Kate's Weekly Menu Drop",
+  description: "Order fresh bowls before sellout",
+  startDate: new Date("2026-12-27T17:00:00Z"),
+  url: "https://simply-kates-kitchen.pages.dev/#/menu",
+});
+assert.ok(ics.includes("BEGIN:VCALENDAR"));
+assert.ok(ics.includes("BEGIN:VALARM"));
+assert.ok(ics.includes("TRIGGER:-PT30M"));
+
+const quizResult = recommendMealBundle(
+  sampleDishes,
+  { goal: "high_protein", flavor: "savory", diet: "gluten_free" },
+  {},
+  2
+);
+assert.equal(quizResult.picks.length, 1);
+assert.equal(quizResult.picks[0].item.id, "d1");
+assert.equal(quizResult.totalProtein, 38);
+assert.equal(quizResult.allDietMatched, true);
+
+// 8. Private Direct Messaging helper checks
+assert.equal(customerThreadId("user_123"), "cust_user_123");
+assert.equal(adminDirectThreadId("uidB", "uidA"), "admin_uidA_uidB");
+assert.equal(sanitizeDmAvatar("https://lh3.googleusercontent.com/a/me"), "https://lh3.googleusercontent.com/a/me");
+assert.equal(sanitizeDmAvatar("javascript:alert(1)"), null);
+const grouped = groupMessageReactions({ u1: "❤️", u2: "❤️", u3: "🔥" }, "u2");
+assert.equal(grouped.length, 2);
+assert.equal(grouped[0].emoji, "❤️");
+assert.equal(grouped[0].count, 2);
+assert.equal(grouped[0].reactedByMe, true);
+assert.equal(
+  isThreadUnreadForViewer(
+    { kind: "admin_team", unreadByAdmin: true, unreadByCustomer: false, lastMessageSenderUid: "adminA" },
+    "admin",
+    "adminA"
+  ),
+  false
+);
+assert.equal(
+  isThreadUnreadForViewer(
+    { kind: "admin_team", unreadByAdmin: true, unreadByCustomer: false, lastMessageSenderUid: "adminA" },
+    "admin",
+    "adminB"
+  ),
+  true
+);
+
+console.log("Cloudflare Pages routing, multi-origin allowlist, avatar validation, menu/passport, quiz, and DM checks passed");

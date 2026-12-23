@@ -33,7 +33,7 @@ export default defineConfig(({ command }) => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets: [
           'favicon.ico',
           'favicon-32x32-v2.png',
@@ -123,7 +123,7 @@ export default defineConfig(({ command }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
-          skipWaiting: true,
+          skipWaiting: false,
           clientsClaim: true,
           globIgnores: ['404.html', 'version.json'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
@@ -166,6 +166,20 @@ export default defineConfig(({ command }) => {
                 cacheName: 'brand-media-cache',
                 expiration: {
                   maxEntries: 30,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: ({ request }) => request.destination === 'image',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'dish-gallery-images-cache',
+                expiration: {
+                  maxEntries: 100,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {

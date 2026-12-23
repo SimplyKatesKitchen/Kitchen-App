@@ -5,6 +5,7 @@ import { AUTHENTIC_MEDIA, EVENT_TYPE_LABELS } from '../lib/constants';
 import { formatEventDate, formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
 import { PWAInstallButton } from '../components/PWAControls';
+import { DropCountdownBanner } from '../components/DropCountdownBanner';
 import type { RoutePath } from '../types';
 
 interface HomePageProps {
@@ -199,6 +200,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
           </div>
         </div>
       </section>
+
+      {/* Live Weekly Drop Countdown + 1-Tap Calendar Reminder (only renders when a drop window is active) */}
+      <DropCountdownBanner variant="home" onExploreMenu={() => navigate('menu')} />
 
       {/* Weekly Menu Highlight — Warm ivory paper lattice band */}
       <section className="bg-paper-ivory border-b border-[#EBDDE0]">

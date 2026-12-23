@@ -3,7 +3,7 @@ import {NutritionPlanner} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Check, Heart, Search, ShoppingBag, Shuffle, X } from 'lucide-react';
+import { AlertTriangle, Check, Heart, Search, ShoppingBag, Shuffle, Sparkles, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -15,16 +15,18 @@ import {
   matchesAllMacroFilters,
   type MacroQuickFilterId,
 } from '../lib/menuFun';
-import { formatPrice } from '../lib/validation';
+import { formatCurrencyCents, formatPrice } from '../lib/validation';
+import { DropCountdownBanner } from '../components/DropCountdownBanner';
 import { SmartImage } from '../components/SmartImage';
 import { SpinMenuModal } from '../components/SpinMenuModal';
+import { TasteQuizModal } from '../components/TasteQuizModal';
 import type { DietaryTag, MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
   const {data:cycle,upcoming,closed}=useCycle()
   const { siteConfig, menuItems, loadingPublic } = useAppData();
   const { user, profile, toggleFavoriteMenuItem } = useAuth();
-  const { addItem, openCart, itemCount } = useCart();
+  const { addItem, openCart, itemCount, subtotalCents } = useCart();
   const [selectedCategory, setSelectedCategory] = useState<
     'All' | 'Favorites' | MenuCategory
   >('All');
@@ -35,6 +37,7 @@ export const WeeklyMenuPage: React.FC = () => {
     MacroQuickFilterId[]
   >([]);
   const [spinOpen, setSpinOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
   const [addedItemId, setAddedItemId] = useState<string | null>(null);
@@ -80,6 +83,11 @@ export const WeeklyMenuPage: React.FC = () => {
     window.setTimeout(() => {
       setAddedItemId((prev) => (prev === item.id ? null : prev));
     }, 1600);
+  };
+
+  const handleAddBundleToBag = (items: MenuItem[]) => {
+    items.forEach((item) => addItem(item, 1));
+    openCart();
   };
 
   const publishedItems = useMemo(
@@ -159,7 +167,7 @@ export const WeeklyMenuPage: React.FC = () => {
   },[searchQuery,loadingPublic,filteredItems.length])
   return (
     <div>
-      {(upcoming||closed||cycle.closes||cycle.instructions) && <div className="bg-[#50243a] text-white p-4 text-center">{upcoming?'Opens '+cycle.opens?.toDate().toLocaleString():closed?'Ordering closed':cycle.closes?'Order by '+cycle.closes.toDate().toLocaleString():''} {cycle.instructions}</div>}
+      <DropCountdownBanner variant="menu" />
       <section className="bg-hero-blush border-b border-[#EED9DF]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -179,14 +187,24 @@ export const WeeklyMenuPage: React.FC = () => {
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 {publishedItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSpinOpen(true)}
-                    className="min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    <span>Can&apos;t Decide? Spin the Menu</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setQuizOpen(true)}
+                      className="min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap shadow-sm"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Find My Meals Quiz</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSpinOpen(true)}
+                      className="min-h-[42px] px-5 rounded-full bg-white border border-[#EBC8D3] text-[#1B1718] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                    >
+                      <Shuffle className="w-3.5 h-3.5 text-[#C91852]" />
+                      <span>Spin the Menu</span>
+                    </button>
+                  </>
                 )}
                 {siteConfig.orderingEnabled && itemCount > 0 && (
                   <button
@@ -920,6 +938,35 @@ export const WeeklyMenuPage: React.FC = () => {
         onAddToBag={handleAddToBag}
         onViewDetails={(item) => setActiveItem(item)}
       />
+      <TasteQuizModal
+        isOpen={quizOpen}
+        onClose={() => setQuizOpen(false)}
+        publishedItems={publishedItems}
+        stockMap={cycle.stock}
+        orderingEnabled={siteConfig.orderingEnabled && !closed && !upcoming}
+        onAddBundle={handleAddBundleToBag}
+        onViewDetails={(item) => setActiveItem(item)}
+      />
+
+      {/* Sticky Mobile Quick-Bag Bar (shown only when bag has items on mobile) */}
+      {siteConfig.orderingEnabled && itemCount > 0 && (
+        <div className="md:hidden fixed bottom-[68px] left-3 right-3 z-30 pointer-events-none">
+          <button
+            type="button"
+            onClick={openCart}
+            className="pointer-events-auto w-full min-h-[48px] px-5 rounded-full bg-[#1B1718] text-white border border-[#EBC8D3]/30 shadow-[0_12px_32px_-8px_rgba(27,23,24,0.65)] flex items-center justify-between gap-3 text-xs font-semibold hover:bg-[#C91852] transition-colors"
+          >
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <ShoppingBag className="w-4 h-4 text-[#F7B9CC]" />
+              <span>View Order Bag</span>
+            </span>
+            <span className="tabular-nums text-[#F7C7D6] whitespace-nowrap">
+              {itemCount} {itemCount === 1 ? 'item' : 'items'}
+              {subtotalCents > 0 ? ` · ${formatCurrencyCents(subtotalCents)}` : ''}
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 };

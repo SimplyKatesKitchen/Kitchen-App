@@ -1,5 +1,4 @@
-import { Operations, Visitors } from '../components/admin/BusinessTools';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -13,6 +12,7 @@ import {
   Inbox,
   LayoutDashboard,
   Megaphone,
+  MessageCircle,
   RefreshCw,
   Settings,
   ShieldAlert,
@@ -25,32 +25,85 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
-import {
-  AdminOverviewTab,
-  type AdminTabKey,
-} from '../components/admin/AdminOverviewTab';
-import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
-import { AdminNotificationsCenterTab } from '../components/admin/AdminNotificationsCenterTab';
-import { AdminProductionTab } from '../components/admin/AdminProductionTab';
-import { AdminNotificationsTab } from '../components/admin/AdminNotificationsTab';
-import { AdminPromosReviewsTab } from '../components/admin/AdminPromosReviewsTab';
-import { AdminAnalyticsTab } from '../components/admin/AdminAnalyticsTab';
-import { AdminMenuTab } from '../components/admin/AdminMenuTab';
-import { AdminMealPrepTab } from '../components/admin/AdminMealPrepTab';
-import { AdminEventsTab } from '../components/admin/AdminEventsTab';
-import { AdminInquiriesTab } from '../components/admin/AdminInquiriesTab';
-import { AdminRewardsGiftCardsTab } from '../components/admin/AdminRewardsGiftCardsTab';
-import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
-import { AdminBusinessTab } from '../components/admin/AdminBusinessTab';
-import { AdminMediaTab } from '../components/admin/AdminMediaTab';
-import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
-import { AdminGuideAIDrawer } from '../components/admin/AdminGuideAIDrawer';
+import type { AdminTabKey } from '../components/admin/AdminOverviewTab';
 import {
   AdminTabTelemetryStrip,
   DigitalReadout,
 } from '../components/admin/AdminTelemetryKit';
 import { formatCurrencyCents } from '../lib/validation';
+import { isThreadUnreadForViewer, subscribeAdminThreads } from '../lib/dmService';
 import type { RoutePath } from '../types';
+
+const AdminOverviewTab = lazy(() =>
+  import('../components/admin/AdminOverviewTab').then((m) => ({ default: m.AdminOverviewTab }))
+);
+const AdminOrdersTab = lazy(() =>
+  import('../components/admin/AdminOrdersTab').then((m) => ({ default: m.AdminOrdersTab }))
+);
+const AdminNotificationsCenterTab = lazy(() =>
+  import('../components/admin/AdminNotificationsCenterTab').then((m) => ({
+    default: m.AdminNotificationsCenterTab,
+  }))
+);
+const AdminMessagesTab = lazy(() =>
+  import('../components/admin/AdminMessagesTab').then((m) => ({
+    default: m.AdminMessagesTab,
+  }))
+);
+const AdminProductionTab = lazy(() =>
+  import('../components/admin/AdminProductionTab').then((m) => ({ default: m.AdminProductionTab }))
+);
+const AdminNotificationsTab = lazy(() =>
+  import('../components/admin/AdminNotificationsTab').then((m) => ({
+    default: m.AdminNotificationsTab,
+  }))
+);
+const AdminPromosReviewsTab = lazy(() =>
+  import('../components/admin/AdminPromosReviewsTab').then((m) => ({
+    default: m.AdminPromosReviewsTab,
+  }))
+);
+const AdminAnalyticsTab = lazy(() =>
+  import('../components/admin/AdminAnalyticsTab').then((m) => ({ default: m.AdminAnalyticsTab }))
+);
+const AdminMenuTab = lazy(() =>
+  import('../components/admin/AdminMenuTab').then((m) => ({ default: m.AdminMenuTab }))
+);
+const AdminMealPrepTab = lazy(() =>
+  import('../components/admin/AdminMealPrepTab').then((m) => ({ default: m.AdminMealPrepTab }))
+);
+const AdminEventsTab = lazy(() =>
+  import('../components/admin/AdminEventsTab').then((m) => ({ default: m.AdminEventsTab }))
+);
+const AdminInquiriesTab = lazy(() =>
+  import('../components/admin/AdminInquiriesTab').then((m) => ({ default: m.AdminInquiriesTab }))
+);
+const AdminRewardsGiftCardsTab = lazy(() =>
+  import('../components/admin/AdminRewardsGiftCardsTab').then((m) => ({
+    default: m.AdminRewardsGiftCardsTab,
+  }))
+);
+const AdminCustomersTab = lazy(() =>
+  import('../components/admin/AdminCustomersTab').then((m) => ({ default: m.AdminCustomersTab }))
+);
+const AdminBusinessTab = lazy(() =>
+  import('../components/admin/AdminBusinessTab').then((m) => ({ default: m.AdminBusinessTab }))
+);
+const AdminMediaTab = lazy(() =>
+  import('../components/admin/AdminMediaTab').then((m) => ({ default: m.AdminMediaTab }))
+);
+const AdminSettingsTab = lazy(() =>
+  import('../components/admin/AdminSettingsTab').then((m) => ({ default: m.AdminSettingsTab }))
+);
+const Operations = lazy(() =>
+  import('../components/admin/BusinessTools').then((m) => ({ default: m.Operations }))
+);
+const Visitors = lazy(() =>
+  import('../components/admin/BusinessTools').then((m) => ({ default: m.Visitors }))
+);
+const AdminGuideAIDrawer = lazy(() =>
+  import('../components/admin/AdminGuideAIDrawer').then((m) => ({ default: m.AdminGuideAIDrawer }))
+);
 
 interface AdminDashboardPageProps {
   scrollPageToTop: () => void;
@@ -64,6 +117,7 @@ const TABS: Array<{
 }> = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
   { key: 'notifications', label: 'Notifications', icon: Bell },
+  { key: 'messages', label: 'Messages', icon: MessageCircle },
   { key: 'orders', label: 'Orders', icon: ShoppingBag },
   { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
@@ -109,11 +163,31 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   }, [selection, scrollPageToTop]);
   const [aiOpen, setAiOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
+  const [unreadDmCount, setUnreadDmCount] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTime(new Date()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid || !isAdmin) {
+      setUnreadDmCount(0);
+      return;
+    }
+    const unsub = subscribeAdminThreads(
+      (list) => {
+        const count = list.filter((t) =>
+          isThreadUnreadForViewer(t, 'admin', user.uid)
+        ).length;
+        setUnreadDmCount(count);
+      },
+      () => {
+        // Non-fatal badge listener
+      }
+    );
+    return () => unsub();
+  }, [user?.uid, isAdmin]);
 
   const topMetrics = useMemo(() => {
     const openOrders = orders.filter(
@@ -229,6 +303,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const tabCounters: Partial<Record<AdminTabKey, number>> = {
     notifications: topMetrics.attentionTotal,
+    messages: unreadDmCount,
     orders: topMetrics.openOrdersCount,
     prep: topMetrics.prepDishes,
     inquiries: topMetrics.openInquiries,
@@ -383,32 +458,46 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         onSelectTab={setActiveTab}
       />
 
-      {/* Active Tab Content */}
-      {activeTab === 'overview' && (
-        <AdminOverviewTab
-          onSelectTab={setActiveTab}
-          onOpenAi={() => setAiOpen(true)}
-        />
-      )}
-      {activeTab === 'notifications' && (
-        <AdminNotificationsCenterTab onSelectTab={setActiveTab} />
-      )}
-      {activeTab === 'orders' && <AdminOrdersTab />}
-      {activeTab === 'prep' && <AdminProductionTab />}
-      {activeTab === 'alerts' && <AdminNotificationsTab />}
-      {activeTab === 'promos' && <AdminPromosReviewsTab />}
-      {activeTab === 'visitors' && <Visitors />}
-      {activeTab === 'operations' && <Operations />}
-      {activeTab === 'insights' && <AdminAnalyticsTab />}
-      {activeTab === 'menu' && <AdminMenuTab />}
-      {activeTab === 'plans' && <AdminMealPrepTab />}
-      {activeTab === 'events' && <AdminEventsTab />}
-      {activeTab === 'inquiries' && <AdminInquiriesTab />}
-      {activeTab === 'rewards' && <AdminRewardsGiftCardsTab />}
-      {activeTab === 'customers' && <AdminCustomersTab />}
-      {activeTab === 'business' && <AdminBusinessTab />}
-      {activeTab === 'media' && <AdminMediaTab navigate={navigate} />}
-      {activeTab === 'settings' && <AdminSettingsTab />}
+      {/* Active Tab Content (lazy-loaded per tab for fast Admin initial paint) */}
+      <Suspense
+        fallback={
+          <div
+            role="status"
+            aria-label="Loading section"
+            className="space-y-4 py-4"
+          >
+            <div className="h-28 rounded-3xl bg-[#FDF3F5] border border-[#E8DFE0] animate-pulse" />
+            <div className="h-64 rounded-3xl bg-white border border-[#E8DFE0] animate-pulse" />
+          </div>
+        }
+      >
+        {activeTab === 'overview' && (
+          <AdminOverviewTab
+            onSelectTab={setActiveTab}
+            onOpenAi={() => setAiOpen(true)}
+          />
+        )}
+        {activeTab === 'notifications' && (
+          <AdminNotificationsCenterTab onSelectTab={setActiveTab} />
+        )}
+        {activeTab === 'messages' && <AdminMessagesTab />}
+        {activeTab === 'orders' && <AdminOrdersTab />}
+        {activeTab === 'prep' && <AdminProductionTab />}
+        {activeTab === 'alerts' && <AdminNotificationsTab />}
+        {activeTab === 'promos' && <AdminPromosReviewsTab />}
+        {activeTab === 'visitors' && <Visitors />}
+        {activeTab === 'operations' && <Operations />}
+        {activeTab === 'insights' && <AdminAnalyticsTab />}
+        {activeTab === 'menu' && <AdminMenuTab />}
+        {activeTab === 'plans' && <AdminMealPrepTab />}
+        {activeTab === 'events' && <AdminEventsTab />}
+        {activeTab === 'inquiries' && <AdminInquiriesTab />}
+        {activeTab === 'rewards' && <AdminRewardsGiftCardsTab />}
+        {activeTab === 'customers' && <AdminCustomersTab />}
+        {activeTab === 'business' && <AdminBusinessTab />}
+        {activeTab === 'media' && <AdminMediaTab navigate={navigate} />}
+        {activeTab === 'settings' && <AdminSettingsTab />}
+      </Suspense>
 
       {/* Admin-only floating quick-access trigger (rendered strictly behind admin gate) */}
       {!aiOpen && (
@@ -425,13 +514,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </button>
       )}
 
-      <AdminGuideAIDrawer
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        navigate={navigate}
-      />
+      {aiOpen && (
+        <Suspense fallback={null}>
+          <AdminGuideAIDrawer
+            open={aiOpen}
+            onClose={() => setAiOpen(false)}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            navigate={navigate}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

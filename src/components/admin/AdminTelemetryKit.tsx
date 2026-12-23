@@ -624,7 +624,7 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
     adminHealth,
   } = useAppData();
 
-  if (activeTab === 'overview') return null;
+  if (activeTab === 'overview' || activeTab === 'messages') return null;
 
   const validOrders = orders.filter((o) => o.status !== 'cancelled');
   const paidOrders = validOrders.filter((o) => o.paymentStatus.startsWith('paid_'));
@@ -739,7 +739,7 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
     meter: { label: string; value: number; max: number; valueLabel: string; tone: GaugeTone };
   };
 
-  const configs: Record<Exclude<AdminTabKey, 'overview'>, StripConfig> = {
+  const configs: Record<Exclude<AdminTabKey, 'overview' | 'messages'>, StripConfig> = {
     notifications: {
       gauge: {
         value: healthyCollections,

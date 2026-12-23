@@ -83,6 +83,7 @@ export interface AdminTopicPlaybook {
 export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   overview: 'Overview',
   notifications: 'Notifications',
+  messages: 'Messages',
   orders: 'Orders',
   prep: 'Prep Sheet',
   alerts: 'Alerts & SMS',
@@ -167,6 +168,41 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'How do I broadcast an announcement to customers?',
     ],
     publicPreviewRoute: { label: 'Preview Customer Notifications', route: 'notifications' },
+  },
+  messages: {
+    tab: 'messages',
+    label: 'Messages',
+    summary:
+      'Private Direct Messaging inbox for Admin-to-Admin team chats (strictly hidden from customers) and 1-on-1 private text threads with registered customers, complete with profile photos, emoji picker, message reactions, and Inbox Refresh.',
+    keywords: [
+      'messages',
+      'dm',
+      'direct message',
+      'chat',
+      'text',
+      'inbox',
+      'team chat',
+      'customer message',
+      'emoji',
+      'reaction',
+      'refresh inbox',
+    ],
+    steps: [
+      'Open the Messages tab to see all Admin Team threads and private Customer conversations with live unread badges.',
+      'Use the All / Admin Team / Customers filter pills or search bar to find a thread, or click Kitchen Admin Team for private staff-only chat.',
+      'Click New Message to start a private 1-on-1 text thread with a fellow admin or any registered customer.',
+      'Use the emoji button in the composer to insert emojis, tap the smile-plus icon next to any bubble to add/toggle reactions, and click Refresh Inbox anytime to pull fresh threads and messages directly from Firestore.',
+    ],
+    tips: [
+      'Admin Team threads are strictly protected by Firestore rules so customers can never see or access them.',
+      'Signed-in customers can message Kate & the team from the Bell icon (Notifications -> Direct Messages).',
+    ],
+    quickPrompts: [
+      'How do I message another admin privately?',
+      'How do I start a private text thread with a customer?',
+      'Where do customers see my DM replies?',
+    ],
+    publicPreviewRoute: { label: 'Preview Customer Messages', route: 'notifications' },
   },
   orders: {
     tab: 'orders',

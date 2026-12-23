@@ -1081,5 +1081,146 @@ service cloud.firestore {
         existsAfter(/databases/$(database)/documents/rewardsAccounts/$(incoming().userId));
       allow update, delete: if false;
     }
+
+    // ------------------------------------------------------------------
+    // Private Direct Messaging (Admin-to-Admin & Admin-to-Customer)
+    // ------------------------------------------------------------------
+    function isValidDmThread(data) {
+      return data.keys().hasAll([
+          'kind', 'title', 'createdBy', 'lastMessageText',
+          'lastMessageSenderUid', 'lastMessageSenderName', 'lastMessageSenderRole',
+          'lastMessageAt', 'unreadByAdmin', 'unreadByCustomer', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'kind', 'title', 'customerUid', 'customerName', 'customerEmail',
+          'customerPhotoUrl', 'participantIds', 'createdBy', 'lastMessageText',
+          'lastMessageSenderUid', 'lastMessageSenderName', 'lastMessageSenderRole',
+          'lastMessageAt', 'unreadByAdmin', 'unreadByCustomer', 'createdAt', 'updatedAt'
+        ]) &&
+        data.kind in ['admin_team', 'customer_support'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('customerUid' in data) || data.customerUid == null || (data.customerUid is string && data.customerUid.size() >= 1 && data.customerUid.size() <= 128)) &&
+        isOptionalString(data, 'customerName', 120) &&
+        isOptionalString(data, 'customerEmail', 160) &&
+        (!('customerPhotoUrl' in data) || data.customerPhotoUrl == null || (data.customerPhotoUrl is string && isSafeAvatarUrl(data.customerPhotoUrl))) &&
+        (!('participantIds' in data) || data.participantIds == null || (
+          data.participantIds is list &&
+          data.participantIds.size() <= 20 &&
+          (data.participantIds.size() == 0 || data.participantIds[0] is string)
+        )) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.lastMessageText is string && data.lastMessageText.size() <= 300 &&
+        data.lastMessageSenderUid is string && data.lastMessageSenderUid.size() <= 128 &&
+        data.lastMessageSenderName is string && data.lastMessageSenderName.size() <= 120 &&
+        data.lastMessageSenderRole in ['admin', 'customer'] &&
+        data.lastMessageAt is timestamp &&
+        data.unreadByAdmin is bool &&
+        data.unreadByCustomer is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDmMessage(data, threadId) {
+      return data.keys().hasAll([
+          'threadId', 'senderUid', 'senderName', 'senderRole',
+          'text', 'reactions', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'threadId', 'senderUid', 'senderName', 'senderRole',
+          'senderPhotoUrl', 'text', 'reactions', 'createdAt', 'updatedAt'
+        ]) &&
+        data.threadId is string && data.threadId == threadId &&
+        data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+        data.senderRole in ['admin', 'customer'] &&
+        (!('senderPhotoUrl' in data) || data.senderPhotoUrl == null || (data.senderPhotoUrl is string && isSafeAvatarUrl(data.senderPhotoUrl))) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.reactions is map && data.reactions.size() <= 50 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function canAccessDmThread(threadId) {
+      let threadPath = /databases/$(database)/documents/dmThreads/$(threadId);
+      return exists(threadPath) && (
+        isAdmin() ||
+        (get(threadPath).data.kind == 'customer_support' &&
+         get(threadPath).data.customerUid == request.auth.uid)
+      );
+    }
+
+    match /dmThreads/{threadId} {
+      allow get: if isSignedIn() && isValidId(threadId) && (
+        isAdmin() ||
+        (existing().kind == 'customer_support' && existing().customerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() &&
+        resource.data.kind == 'customer_support' &&
+        resource.data.customerUid == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(threadId) &&
+        isValidDmThread(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastMessageAt == request.time && (
+          (isAdmin() && (
+            (incoming().kind == 'admin_team' && (!('customerUid' in incoming()) || incoming().customerUid == null)) ||
+            (incoming().kind == 'customer_support' && incoming().customerUid is string && threadId == 'cust_' + incoming().customerUid)
+          )) ||
+          (incoming().kind == 'customer_support' &&
+            incoming().customerUid == request.auth.uid &&
+            threadId == 'cust_' + request.auth.uid &&
+            incoming().lastMessageSenderRole == 'customer')
+        );
+      allow update: if isSignedIn() && isValidId(threadId) &&
+        isValidDmThread(incoming()) &&
+        incoming().kind == existing().kind &&
+        incoming().get('customerUid', null) == existing().get('customerUid', null) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().lastMessageAt == existing().lastMessageAt || incoming().lastMessageAt == request.time) && (
+          isAdmin() ||
+          (existing().kind == 'customer_support' && existing().customerUid == request.auth.uid)
+        ) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'customerName', 'customerPhotoUrl', 'lastMessageText',
+          'lastMessageSenderUid', 'lastMessageSenderName', 'lastMessageSenderRole',
+          'lastMessageAt', 'unreadByAdmin', 'unreadByCustomer', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(threadId);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(threadId) && isValidId(messageId) && canAccessDmThread(threadId);
+        allow list: if isSignedIn() && isValidId(threadId) && canAccessDmThread(threadId);
+        allow create: if isSignedIn() && isValidId(threadId) && isValidId(messageId) &&
+          isValidDmMessage(incoming(), threadId) &&
+          incoming().senderUid == request.auth.uid &&
+          ((isAdmin() && incoming().senderRole == 'admin') || (!isAdmin() && incoming().senderRole == 'customer')) &&
+          incoming().reactions.size() == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          canAccessDmThread(threadId);
+        allow update: if isSignedIn() && isValidId(threadId) && isValidId(messageId) &&
+          isValidDmMessage(incoming(), threadId) &&
+          incoming().threadId == existing().threadId &&
+          incoming().senderUid == existing().senderUid &&
+          incoming().senderName == existing().senderName &&
+          incoming().senderRole == existing().senderRole &&
+          incoming().text == existing().text &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['reactions', 'updatedAt']) &&
+          incoming().reactions.diff(existing().reactions).affectedKeys().hasOnly([request.auth.uid]) &&
+          (!(request.auth.uid in incoming().reactions) || incoming().reactions[request.auth.uid] in ['❤️', '👍', '😂', '😋', '🔥', '🙏']) &&
+          canAccessDmThread(threadId);
+        allow delete: if isSignedIn() && isValidId(threadId) && isValidId(messageId) &&
+          canAccessDmThread(threadId) && (
+            isAdmin() || existing().senderUid == request.auth.uid
+          );
+      }
+    }
   }
 }

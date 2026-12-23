@@ -354,4 +354,17 @@ Status: **Code preparations complete & verified locally; NO live Cloudflare, Fir
   - `src/components/WeeklyPrepBox.tsx` (in `CartDrawer.tsx`): Visual 5-day / 7-day meal-prep tray with live macro totals and 1-tap 1080×1920 PNG Instagram Story card export/share tagging `@simplykates_`.
   - `src/components/KitchenPassport.tsx` (in `AccountPage.tsx`): Animated 8-stamp order punch card, tier progress bar, milestone celebration burst, and 6 real earned Kitchen Passport badges.
 
+## 2026-12-23 | Google AI Studio → ChatGPT | Update Prompt Fix, Menu Update/Refresh, Performance, Customer Features & Private DMs
+- **PWA Update Notification & Hamburger Menu Controls (`vite.config.ts`, `src/components/PWAControls.tsx`, `src/components/Layout.tsx`):**
+  - Switched Workbox to `registerType: 'prompt'` + `skipWaiting: false` and removed silent reloads in `ServiceWorkerUpdater` so every new Service Worker or `/version.json` build ALWAYS presents the **"New update available"** acceptance modal before updating.
+  - Added **"Check for Updates"** and **"Hard Refresh App"** buttons inside the hamburger menu drawer (`Layout.tsx`).
+- **Performance Optimizations (`vite.config.ts`, `src/components/Layout.tsx`, `src/pages/AdminDashboardPage.tsx`):**
+  - Added `StaleWhileRevalidate` runtime image caching (`dish-gallery-images-cache`, max 100 entries, 30d expiry), hover/touch route prefetching in navigation, and `React.lazy()` code-splitting across all 19 Admin Dashboard tabs + Admin Guide AI drawer.
+- **Customer Experience Features:**
+  - `src/components/DropCountdownBanner.tsx` (HomePage & WeeklyMenuPage): Live weekly menu drop / order cutoff countdown with 1-tap `.ics` calendar reminder download (`buildDropReminderIcs`).
+  - `src/components/TasteQuizModal.tsx` + Sticky Mobile Quick-Bag Bar (`WeeklyMenuPage.tsx`): 3-tap Taste Quiz meal bundle recommender (`recommendMealBundle`) and mobile quick-checkout bar.
+  - `src/components/GiftCardPreview.tsx` (`GiftCardsPage.tsx`): 4-theme interactive flip e-gift card designer with 1200×750 PNG export/share.
+- **Private Direct Messaging (`firebase-blueprint.json`, `firestore.rules`, `src/lib/dmHelpers.ts`, `src/lib/dmService.ts`, `src/components/DmThreadView.tsx`, `src/components/admin/AdminMessagesTab.tsx`, `src/components/CustomerMessagesPanel.tsx`, `src/pages/AdminDashboardPage.tsx`, `src/pages/NotificationsPage.tsx`):**
+  - Added hardened `/dmThreads/{threadId}` + `/dmThreads/{threadId}/messages/{messageId}` collections & Firestore rules (`admin_team` strictly admin-only; `customer_support` strictly isolated to admins + `cust_{uid}` customer; per-user emoji reaction isolation). Passed `npx eslint firestore.rules` (0 errors) and deployed via `DeployRules` RPC to `gen-lang-client-0844833732` / `ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77`.
+  - Built authentic SMS/iMessage-style text thread UI with profile pics (`UserAvatar`), built-in emoji picker, tap-to-react emoji reactions (`❤️ 👍 😂 😋 🔥 🙏`), explicit **Refresh Inbox** server sync button, live unread badges, and New Message picker for fellow admins or customers.
 

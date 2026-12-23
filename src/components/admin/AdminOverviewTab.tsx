@@ -20,6 +20,7 @@ import {
 export type AdminTabKey =
   | 'overview'
   | 'notifications'
+  | 'messages'
   | 'orders'
   | 'prep'
   | 'alerts'

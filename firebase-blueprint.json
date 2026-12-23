@@ -566,6 +566,70 @@
         "awardedBy",
         "createdAt"
       ]
+    },
+    "DmThread": {
+      "title": "DmThread",
+      "description": "Private direct message conversation thread for admin-to-admin team chat or admin-to-customer support.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["admin_team", "customer_support"] },
+        "title": { "type": "string", "maxLength": 120 },
+        "customerUid": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhotoUrl": { "type": "string", "maxLength": 160000 },
+        "participantIds": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "lastMessageText": { "type": "string", "maxLength": 300 },
+        "lastMessageSenderUid": { "type": "string", "maxLength": 128 },
+        "lastMessageSenderName": { "type": "string", "maxLength": 120 },
+        "lastMessageSenderRole": { "type": "string", "enum": ["admin", "customer"] },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "unreadByAdmin": { "type": "boolean" },
+        "unreadByCustomer": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "kind",
+        "title",
+        "createdBy",
+        "lastMessageText",
+        "lastMessageSenderUid",
+        "lastMessageSenderName",
+        "lastMessageSenderRole",
+        "lastMessageAt",
+        "unreadByAdmin",
+        "unreadByCustomer",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DmMessage": {
+      "title": "DmMessage",
+      "description": "Individual message inside a private direct message thread with sender profile metadata and emoji reactions.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "maxLength": 128 },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["admin", "customer"] },
+        "senderPhotoUrl": { "type": "string", "maxLength": 160000 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "reactions": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "threadId",
+        "senderUid",
+        "senderName",
+        "senderRole",
+        "text",
+        "reactions",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -640,6 +704,14 @@
     "/rewardAwards/{awardId}": {
       "schema": { "$ref": "#/entities/RewardAward" },
       "description": "Immutable admin-only order reward ledger preventing duplicate point awards."
+    },
+    "/dmThreads/{threadId}": {
+      "schema": { "$ref": "#/entities/DmThread" },
+      "description": "Private direct message threads isolated strictly to admins (admin_team) or admins plus the single customer participant (customer_support)."
+    },
+    "/dmThreads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/DmMessage" },
+      "description": "Messages and per-user emoji reactions inside a private DM thread."
     }
   }
 }

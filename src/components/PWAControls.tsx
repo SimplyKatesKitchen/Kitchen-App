@@ -488,6 +488,7 @@ export const ShareAppLinkControl: React.FC = () => {
 };
 
 const RELOADED_BUILD_KEY = 'sk_reloaded_build_v1';
+const UPDATE_FOUND_EVENT = 'sk:update-available';
 
 interface LiveVersionPayload {
   version?: string;
@@ -545,9 +546,8 @@ async function forceRefreshToLatestBuild(targetBuildTime?: string): Promise<void
     // ignore
   }
 
-  // Clear stale workbox precaches if we are forcing a version jump so iOS/Android/Windows fetch fresh HTML
   try {
-    if (targetBuildTime && 'caches' in window) {
+    if ('caches' in window) {
       const names = await caches.keys();
       await Promise.all(
         names
@@ -562,6 +562,47 @@ async function forceRefreshToLatestBuild(targetBuildTime?: string): Promise<void
   window.location.reload();
 }
 
+/**
+ * Full hard refresh: unregisters stale service workers, clears all cached
+ * app bundles/media, and reloads cleanly from the network.
+ */
+export async function hardRefreshApp(): Promise<void> {
+  try {
+    sessionStorage.removeItem(RELOADED_BUILD_KEY);
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.unregister().catch(() => false)));
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    if ('caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(names.map((name) => caches.delete(name).catch(() => false)));
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
+    const manifestHref = resolveAssetPath('/manifest.webmanifest');
+    await fetch(`${manifestHref}?refresh=${Date.now()}`, { cache: 'no-store' });
+  } catch {
+    // ignore
+  }
+
+  const url = new URL(window.location.href);
+  url.searchParams.set('r', String(Date.now()));
+  window.location.replace(url.toString());
+}
+
 export const ServiceWorkerUpdater: React.FC = () => {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -569,6 +610,9 @@ export const ServiceWorkerUpdater: React.FC = () => {
   const [applyUpdate, setApplyUpdate] = useState<(() => Promise<void>) | null>(
     null
   );
+  const dismissedStampRef = React.useRef<string | null>(null);
+  const activeStampRef = React.useRef<string>('pending');
+  const userAcceptedRef = React.useRef(false);
 
   useEffect(() => {
     if (import.meta.env.DEV) {
@@ -592,13 +636,6 @@ export const ServiceWorkerUpdater: React.FC = () => {
     let versionCheckInFlight = false;
     const currentBuild = getCurrentBuildTime();
 
-    const isUserTyping = () => {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    };
-
     const reloadOnceControllerTakesOver = (targetBuildTime?: string) => {
       if (reloadingForController) return;
       reloadingForController = true;
@@ -607,18 +644,22 @@ export const ServiceWorkerUpdater: React.FC = () => {
       void forceRefreshToLatestBuild(targetBuildTime);
     };
 
-    const promptOrApplyUpdate = (applyNow: () => Promise<void>) => {
+    const showUpdatePrompt = (
+      applyNow: () => Promise<void>,
+      stamp = 'sw-waiting',
+      forceShow = false
+    ) => {
       if (cancelled) return;
-      if (!isUserTyping()) {
-        void applyNow();
+      if (!forceShow && dismissedStampRef.current === stamp) {
         return;
       }
+      activeStampRef.current = stamp;
       setDismissed(false);
       setUpdateAvailable(true);
       setApplyUpdate(() => applyNow);
     };
 
-    const checkLiveVersionStamp = async () => {
+    const checkLiveVersionStamp = async (forceShow = false) => {
       if (cancelled || versionCheckInFlight || !navigator.onLine || !currentBuild) {
         return;
       }
@@ -628,18 +669,26 @@ export const ServiceWorkerUpdater: React.FC = () => {
         if (cancelled || !live?.buildTime) return;
         if (live.buildTime === currentBuild) return;
 
-        // Guard against reload loops if a proxy serves stale HTML briefly
+        // Guard against infinite prompt/reload loops if a proxy briefly serves old HTML
         try {
-          if (sessionStorage.getItem(RELOADED_BUILD_KEY) === live.buildTime) {
+          if (
+            !forceShow &&
+            sessionStorage.getItem(RELOADED_BUILD_KEY) === live.buildTime
+          ) {
             return;
           }
         } catch {
           // ignore storage errors
         }
 
-        promptOrApplyUpdate(async () => {
-          reloadOnceControllerTakesOver(live.buildTime);
-        });
+        showUpdatePrompt(
+          async () => {
+            userAcceptedRef.current = true;
+            reloadOnceControllerTakesOver(live.buildTime);
+          },
+          live.buildTime,
+          forceShow
+        );
       } finally {
         versionCheckInFlight = false;
       }
@@ -652,12 +701,13 @@ export const ServiceWorkerUpdater: React.FC = () => {
       if (navigator.onLine) {
         const manifestHref = resolveAssetPath('/manifest.webmanifest');
         fetch(manifestHref, { cache: 'reload' }).catch(() => {});
-        void checkLiveVersionStamp();
+        void checkLiveVersionStamp(false);
       }
     };
 
     const handleControllerChange = () => {
-      if (reloadingForController) return;
+      // Only auto-reload on controllerchange once the user explicitly accepted the update
+      if (!userAcceptedRef.current || reloadingForController) return;
       reloadingForController = true;
       window.location.reload();
     };
@@ -669,9 +719,10 @@ export const ServiceWorkerUpdater: React.FC = () => {
       );
     }
 
-    const showWaitingPrompt = (reg: ServiceWorkerRegistration) => {
+    const showWaitingPrompt = (reg: ServiceWorkerRegistration, forceShow = false) => {
       if (cancelled || !reg.waiting) return;
       const applyNow = async () => {
+        userAcceptedRef.current = true;
         const waiting = reg.waiting;
         if (!waiting) {
           reloadOnceControllerTakesOver();
@@ -685,7 +736,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
           }
         }, 1200);
       };
-      promptOrApplyUpdate(applyNow);
+      showUpdatePrompt(applyNow, 'sw-waiting', forceShow);
     };
 
     const watchInstallingWorker = (reg: ServiceWorkerRegistration) => {
@@ -694,16 +745,6 @@ export const ServiceWorkerUpdater: React.FC = () => {
       installing.addEventListener('statechange', () => {
         if (installing.state === 'installed' && navigator.serviceWorker.controller) {
           showWaitingPrompt(reg);
-        } else if (
-          installing.state === 'activated' &&
-          navigator.serviceWorker.controller
-        ) {
-          promptOrApplyUpdate(async () => {
-            if (!reloadingForController) {
-              reloadingForController = true;
-              window.location.reload();
-            }
-          });
         }
       });
     };
@@ -725,8 +766,8 @@ export const ServiceWorkerUpdater: React.FC = () => {
         .catch(() => {});
     }
 
-    // Run version.json check immediately even if no SW registration exists yet (e.g. iOS WebKit)
-    void checkLiveVersionStamp();
+    // Check version.json immediately even if no SW registration exists yet (e.g. iOS WebKit)
+    void checkLiveVersionStamp(false);
 
     import('virtual:pwa-register')
       .then(({ registerSW }) => {
@@ -736,6 +777,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
           onNeedRefresh() {
             if (cancelled) return;
             const applyNow = async () => {
+              userAcceptedRef.current = true;
               await updateSW(true);
               window.setTimeout(() => {
                 if (!reloadingForController) {
@@ -744,7 +786,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
                 }
               }, 1200);
             };
-            promptOrApplyUpdate(applyNow);
+            showUpdatePrompt(applyNow, 'sw-need-refresh');
           },
           onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
@@ -763,6 +805,20 @@ export const ServiceWorkerUpdater: React.FC = () => {
         // Safe no-op in non-SW environments
       });
 
+    // Listen for manual update checks finding a new version
+    const handleManualUpdateFound = (event: Event) => {
+      const custom = event as CustomEvent<{ buildTime?: string }>;
+      const buildTime = custom.detail?.buildTime;
+      showUpdatePrompt(
+        async () => {
+          userAcceptedRef.current = true;
+          reloadOnceControllerTakesOver(buildTime);
+        },
+        buildTime || 'manual-found',
+        true
+      );
+    };
+
     // Check whenever the user returns to the app, focuses the window, or reconnects
     let lastFocusCheck = 0;
     const handleVisibility = () => {
@@ -777,6 +833,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
     };
     const handleOnline = () => triggerCheck();
 
+    window.addEventListener(UPDATE_FOUND_EVENT, handleManualUpdateFound);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
@@ -784,6 +841,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
     return () => {
       cancelled = true;
       if (intervalId) window.clearInterval(intervalId);
+      window.removeEventListener(UPDATE_FOUND_EVENT, handleManualUpdateFound);
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
@@ -805,6 +863,11 @@ export const ServiceWorkerUpdater: React.FC = () => {
     } catch {
       window.location.reload();
     }
+  };
+
+  const handleDismiss = () => {
+    dismissedStampRef.current = activeStampRef.current;
+    setDismissed(true);
   };
 
   return (
@@ -846,7 +909,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
           <button
             type="button"
             disabled={updating}
-            onClick={() => setDismissed(true)}
+            onClick={handleDismiss}
             className="w-full min-h-[42px] px-6 rounded-full border border-[#E8D5DA] bg-white text-[#5C5255] text-xs font-semibold hover:text-[#1B1718] hover:bg-[#FDF3F5] transition-colors"
           >
             Later
@@ -857,7 +920,15 @@ export const ServiceWorkerUpdater: React.FC = () => {
   );
 };
 
-export const AppUpdateCheckerButton: React.FC = () => {
+interface AppMaintenanceButtonProps {
+  fullWidth?: boolean;
+  onActionComplete?: () => void;
+}
+
+export const AppUpdateCheckerButton: React.FC<AppMaintenanceButtonProps> = ({
+  fullWidth = false,
+  onActionComplete,
+}) => {
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'found'>(
     'idle'
   );
@@ -882,6 +953,12 @@ export const AppUpdateCheckerButton: React.FC = () => {
       if (liveVersion?.buildTime && currentBuild && liveVersion.buildTime !== currentBuild) {
         setPendingBuildTime(liveVersion.buildTime);
         setStatus('found');
+        window.dispatchEvent(
+          new CustomEvent(UPDATE_FOUND_EVENT, {
+            detail: { buildTime: liveVersion.buildTime },
+          })
+        );
+        onActionComplete?.();
         return;
       }
 
@@ -890,6 +967,8 @@ export const AppUpdateCheckerButton: React.FC = () => {
         if (reg) {
           if (reg.waiting) {
             setStatus('found');
+            window.dispatchEvent(new CustomEvent(UPDATE_FOUND_EVENT, { detail: {} }));
+            onActionComplete?.();
             return;
           }
           if (reg.installing) {
@@ -917,6 +996,8 @@ export const AppUpdateCheckerButton: React.FC = () => {
             });
             if (becameReady || reg.waiting) {
               setStatus('found');
+              window.dispatchEvent(new CustomEvent(UPDATE_FOUND_EVENT, { detail: {} }));
+              onActionComplete?.();
               return;
             }
           }
@@ -929,20 +1010,22 @@ export const AppUpdateCheckerButton: React.FC = () => {
       setStatus('current');
       window.setTimeout(() => setStatus('idle'), 3000);
     }
-  }, []);
+  }, [onActionComplete]);
 
   const applyWaiting = useCallback(async () => {
     await forceRefreshToLatestBuild(pendingBuildTime);
   }, [pendingBuildTime]);
+
+  const widthClass = fullWidth ? 'w-full justify-center' : '';
 
   if (status === 'found') {
     return (
       <button
         type="button"
         onClick={applyWaiting}
-        className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors"
+        className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors whitespace-nowrap ${widthClass}`}
       >
-        <RefreshCw className="w-3.5 h-3.5" />
+        <RefreshCw className="w-3.5 h-3.5 shrink-0" />
         <span>Restart to Apply Update</span>
       </button>
     );
@@ -953,21 +1036,48 @@ export const AppUpdateCheckerButton: React.FC = () => {
       type="button"
       onClick={checkForUpdates}
       disabled={status === 'checking'}
-      className="inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full border border-[#E8DFE0] bg-white text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors disabled:opacity-60"
+      className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full border border-[#E8DFE0] bg-white text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors disabled:opacity-60 whitespace-nowrap ${widthClass}`}
     >
       {status === 'current' ? (
         <>
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#4E632B]" />
+          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#4E632B]" />
           <span>App is up to date</span>
         </>
       ) : (
         <>
           <RefreshCw
-            className={`w-3.5 h-3.5 ${status === 'checking' ? 'animate-spin' : ''}`}
+            className={`w-3.5 h-3.5 shrink-0 ${status === 'checking' ? 'animate-spin' : ''}`}
           />
           <span>{status === 'checking' ? 'Checking…' : 'Check for Updates'}</span>
         </>
       )}
+    </button>
+  );
+};
+
+export const AppHardRefreshButton: React.FC<AppMaintenanceButtonProps> = ({
+  fullWidth = false,
+}) => {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleHardRefresh = async () => {
+    setRefreshing(true);
+    await hardRefreshApp();
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleHardRefresh}
+      disabled={refreshing}
+      className={`inline-flex items-center gap-2 min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-[#FDF3F5] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors disabled:opacity-60 whitespace-nowrap ${
+        fullWidth ? 'w-full justify-center' : ''
+      }`}
+    >
+      <RefreshCw
+        className={`w-3.5 h-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`}
+      />
+      <span>{refreshing ? 'Refreshing App…' : 'Hard Refresh App'}</span>
     </button>
   );
 };

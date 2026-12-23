@@ -1,12 +1,14 @@
 import {track} from '../lib/traffic'
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, CreditCard, ExternalLink, Gift, Heart } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
-import { AUTHENTIC_MEDIA } from '../lib/constants';
 import { formatCurrencyCents, validateGiftCardInput } from '../lib/validation';
-import { SmartImage } from '../components/SmartImage';
+import {
+  GiftCardPreview,
+  type GiftCardThemeId,
+} from '../components/GiftCardPreview';
 import type { RoutePath } from '../types';
 
 interface GiftCardsPageProps {
@@ -19,6 +21,7 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
   const { siteConfig, submitGiftCardRequest } = useAppData();
   const { user, profile } = useAuth();
 
+  const [themeId, setThemeId] = useState<GiftCardThemeId>('birthday');
   const [amountCents, setAmountCents] = useState<number>(5000);
   const [customDollars, setCustomDollars] = useState<string>('');
   const [senderName, setSenderName] = useState('');
@@ -29,6 +32,12 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittedAmount, setSubmittedAmount] = useState<number | null>(null);
+  const [submittedCardMeta, setSubmittedCardMeta] = useState<{
+    recipientName: string;
+    senderName: string;
+    message: string;
+    themeId: GiftCardThemeId;
+  } | null>(null);
 
   useEffect(() => {
     if (profile || user) {
@@ -67,7 +76,14 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
         amountCents: effectiveAmountCents,
         message: message.trim() || undefined,
       });
-      track('gift'); setSubmittedAmount(effectiveAmountCents);
+      track('gift');
+      setSubmittedAmount(effectiveAmountCents);
+      setSubmittedCardMeta({
+        recipientName: recipientName.trim(),
+        senderName: senderName.trim(),
+        message: message.trim(),
+        themeId,
+      });
       setRecipientName('');
       setRecipientEmail('');
       setMessage('');
@@ -101,36 +117,14 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="rounded-3xl bg-charcoal-editorial text-[#FAF5F3] p-7 sm:p-9 border border-white/10 shadow-xl max-w-md mx-auto">
-                <div className="flex items-center justify-between mb-8">
-                  <div className="inline-flex items-center rounded-xl bg-[#FCF8F6] px-3 py-1.5">
-                    <SmartImage
-                      src={AUTHENTIC_MEDIA.logoPinkBrush}
-                      alt="Simply Kate's"
-                      className="h-7 w-auto object-contain logo-multiply"
-                      fallbackLabel="Simply Kate's"
-                    />
-                  </div>
-                  <Gift className="w-6 h-6 text-[#F7C7D6]" />
-                </div>
-                <p className="font-display italic text-xl text-[#F7C7D6]">
-                  Digital Gift Card
-                </p>
-                <p className="mt-2 font-display text-5xl font-semibold text-white tabular-nums">
-                  {Number.isFinite(effectiveAmountCents) && effectiveAmountCents >= 500
-                    ? formatCurrencyCents(effectiveAmountCents)
-                    : '$50.00'}
-                </p>
-                <div className="mt-8 pt-5 border-t border-white/15 flex items-center justify-between text-xs text-[#D6C9CD]">
-                  <span>
-                    For: {recipientName.trim() || 'Someone Special'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[#F7C7D6]">
-                    <Heart className="w-3.5 h-3.5" />
-                    Redeemable on Menu &amp; Prep
-                  </span>
-                </div>
-              </div>
+              <GiftCardPreview
+                themeId={submittedCardMeta?.themeId ?? themeId}
+                onSelectTheme={submittedAmount === null ? setThemeId : undefined}
+                amountCents={submittedAmount ?? effectiveAmountCents}
+                recipientName={submittedCardMeta?.recipientName ?? recipientName}
+                senderName={submittedCardMeta?.senderName ?? senderName}
+                message={submittedCardMeta?.message ?? message}
+              />
             </div>
           </div>
         </div>
@@ -152,7 +146,10 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <button
                   type="button"
-                  onClick={() => setSubmittedAmount(null)}
+                  onClick={() => {
+                    setSubmittedAmount(null);
+                    setSubmittedCardMeta(null);
+                  }}
                   className="min-h-[44px] px-6 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141]"
                 >
                   Request Another Card

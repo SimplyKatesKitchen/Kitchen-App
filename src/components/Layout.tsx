@@ -25,6 +25,8 @@ import {
 } from '../lib/notificationsFeed';
 import type { RoutePath } from '../types';
 import {
+  AppHardRefreshButton,
+  AppUpdateCheckerButton,
   OfflineIndicator,
   PWAInstallButton,
   PWAInstallPromptBanner,
@@ -32,6 +34,46 @@ import {
 } from './PWAControls';
 import { SmartImage } from './SmartImage';
 import { UserAvatar } from './UserAvatar';
+
+const prefetchedRoutes = new Set<RoutePath>();
+function prefetchRoute(route: RoutePath): void {
+  if (prefetchedRoutes.has(route)) return;
+  prefetchedRoutes.add(route);
+  switch (route) {
+    case 'menu':
+      void import('../pages/WeeklyMenuPage');
+      break;
+    case 'meal-prep':
+      void import('../pages/MealPrepPage');
+      break;
+    case 'events':
+      void import('../pages/EventsPage');
+      break;
+    case 'catering':
+      void import('../pages/CateringPage');
+      break;
+    case 'gallery':
+      void import('../pages/GalleryPage');
+      break;
+    case 'gift-cards':
+      void import('../pages/GiftCardsPage');
+      break;
+    case 'notifications':
+      void import('../pages/NotificationsPage');
+      break;
+    case 'about':
+      void import('../pages/AboutPage');
+      break;
+    case 'account':
+      void import('../pages/AccountPage');
+      break;
+    case 'admin':
+      void import('../pages/AdminDashboardPage');
+      break;
+    default:
+      break;
+  }
+}
 
 interface LayoutProps {
   currentRoute: RoutePath;
@@ -191,6 +233,8 @@ export const Layout: React.FC<LayoutProps> = ({
                   key={item.route}
                   type="button"
                   onClick={() => handleNav(item.route)}
+                  onMouseEnter={() => prefetchRoute(item.route)}
+                  onFocus={() => prefetchRoute(item.route)}
                   className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'text-[#1B1718] font-semibold'
@@ -226,6 +270,8 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               type="button"
               onClick={() => handleNav('account')}
+              onMouseEnter={() => prefetchRoute('account')}
+              onFocus={() => prefetchRoute('account')}
               className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] ${
                 user ? 'pl-1.5 pr-3.5' : 'px-4'
               } rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
@@ -404,6 +450,8 @@ export const Layout: React.FC<LayoutProps> = ({
                       key={item.route}
                       type="button"
                       onClick={() => handleNav(item.route)}
+                      onMouseEnter={() => prefetchRoute(item.route)}
+                      onTouchStart={() => prefetchRoute(item.route)}
                       className={`min-h-[48px] text-left flex items-center justify-between text-base transition-colors ${
                         active
                           ? 'text-[#C91852] font-semibold'
@@ -422,6 +470,8 @@ export const Layout: React.FC<LayoutProps> = ({
                   <button
                     type="button"
                     onClick={() => handleNav('admin')}
+                    onMouseEnter={() => prefetchRoute('admin')}
+                    onTouchStart={() => prefetchRoute('admin')}
                     className={`min-h-[48px] text-left flex items-center gap-2 text-base font-semibold ${
                       currentRoute === 'admin'
                         ? 'text-[#C91852]'
@@ -436,6 +486,23 @@ export const Layout: React.FC<LayoutProps> = ({
 
               <div className="mt-8 space-y-3">
                 <PWAInstallButton variant="full" />
+                <div className="rounded-2xl bg-white/90 border border-[#EBC8D3] p-3.5 space-y-2.5">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-[#1B1718]">
+                      App Updates &amp; Refresh
+                    </p>
+                    <p className="text-[11px] text-[#625A5C] leading-snug">
+                      Check for a new version or hard refresh to clear cached files.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <AppUpdateCheckerButton
+                      fullWidth
+                      onActionComplete={() => setDrawerOpen(false)}
+                    />
+                    <AppHardRefreshButton fullWidth />
+                  </div>
+                </div>
                 <ShareAppLinkControl />
               </div>
 
@@ -624,6 +691,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 key={tab.route}
                 type="button"
                 onClick={() => handleNav(tab.route)}
+                onTouchStart={() => prefetchRoute(tab.route)}
                 className={`flex flex-col items-center justify-center min-h-[44px] transition-colors ${
                   active ? 'text-[#C91852]' : 'text-[#625A5C]'
                 }`}
