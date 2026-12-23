@@ -1,3 +1,4 @@
+import { SearchPanel } from "./SearchPanel";
 import React, { useMemo, useState } from "react";
 import {
   collection,
@@ -213,6 +214,7 @@ export function Performance({
   return (
     <section className="cockpit-deck rounded-3xl p-5 sm:p-6 space-y-4 text-white min-w-0 text-sm">
       <h2 className="font-display text-3xl">Visitor & sales performance</h2>
+      <SearchPanel sources={metrics.group("source")} />
       <p>
         Tracked sessions · {source || "All sources"} ·{" "}
         {days === 1 ? "24 hours" : days + " days"}. Each funnel stage requires

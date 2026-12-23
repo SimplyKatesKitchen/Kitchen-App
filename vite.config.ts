@@ -46,7 +46,6 @@ export default defineConfig(({ command }) => {
           'pwa-maskable-512x512-v2.png',
           'pwa-maskable-512x512.png',
           'robots.txt',
-          'sitemap.xml',
         ],
         manifest: {
           id: basePath,
@@ -128,7 +127,7 @@ export default defineConfig(({ command }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: joinBase('index.html'),
-          navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
+          navigateFallbackDenylist: [/\/discover\//, /^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

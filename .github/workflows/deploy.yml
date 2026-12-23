@@ -4,6 +4,8 @@ on:
   push:
     branches: ['main']
   workflow_dispatch:
+  schedule:
+    - cron: "32 9 * * *"
 
 permissions:
   contents: read
@@ -50,6 +52,14 @@ jobs:
           VITE_BASE_PATH: '/Kitchen-App/'
           VITE_ASK_KATE_ENDPOINT: 'https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/ask-kate'
         run: npm run build
+
+      - name: Build public search pages and sitemap
+        env:
+          GOOGLE_VERIFICATION: ${{ vars.GOOGLE_VERIFICATION }}
+          BING_VERIFICATION: ${{ vars.BING_VERIFICATION }}
+        run: |
+          node checks/discovery.mjs --test
+          node checks/discovery.mjs
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5

@@ -16,6 +16,21 @@ const checks = {
     if (manifest.start_url !== "/Kitchen-App/")
       throw Error("Invalid app launch path");
   },
+  Discovery: async () => {
+    const map = await (await get(site + "sitemap.xml")).text();
+    if (map.includes("#")) throw Error("Unexpected fragment URL");
+    for (const path of ["menu", "catering", "meal-prep"]) {
+      const url = site + "discover/" + path + "/";
+      if (!map.includes("<loc>" + url + "</loc>"))
+        throw Error("Missing sitemap entry");
+      const html = await (await get(url)).text();
+      if (
+        !html.includes('rel="canonical" href="' + url + '"') ||
+        !html.includes("og:image")
+      )
+        throw Error("Invalid discovery page");
+    }
+  },
   Worker: async () => {
     const result = await (
       await get(
