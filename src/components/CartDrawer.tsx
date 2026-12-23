@@ -1,3 +1,5 @@
+import {incoming} from './Invites'
+import {withClaims} from '../lib/growth'
 import {BagNutrition} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
@@ -54,7 +56,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const [preferredDate, setPreferredDate] = useState('');
   const [pickupWindow, setPickupWindow] = useState('');
   const [notes, setNotes] = useState('');
-  const [promoInput, setPromoInput] = useState('');
+  const [promoInput, setPromoInput] = useState(()=>new URLSearchParams(location.search).get('offer')?.slice(0,32)||'');
+  const [invite,setInvite]=useState(incoming),[birthday,setBirthday]=useState(false)
+  const started=React.useRef(false)
+  function begin(){if(!started.current){track('checkout','opened');started.current=true}}
+  useEffect(()=>{if(!items.length)started.current=false},[items.length])
   const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -69,7 +75,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   } | null>(null);
 
   useEffect(()=>{
-    setCustomerName('');setEmail('');setPhone('');setNotes('');setConfirmation(null)
+    setCustomerName('');setEmail('');setPhone('');setNotes('');setConfirmation(null);setBirthday(false);setInvite(incoming())
   },[user?.uid])
   useEffect(() => {
     if (isOpen) {
@@ -154,6 +160,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
     if(orderType!=='popup_preorder' && limited && !cycle.slots[pickupWindow]){setError('Select an available pickup window.');return}
     if(items.some(i=>cycle.stock[i.menuItemId]<i.quantity)){setError('Some quantities exceed remaining stock. Reduce quantities and try again.');return}
+    let orderNotes=notes
+    try{if(user)orderNotes=withClaims(notes,invite,birthday)}catch(e){setError((e as Error).message);return}
     const validationError = validateOrderInput({
       customerName,
       email,
@@ -171,7 +179,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
     setSubmitting(true);
     try {
-      track('checkout'); const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
+      begin();track('checkout'); const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
       const orderNumber = await submitOrder({
         orderType,
         eventId: orderType === 'popup_preorder' ? eventId : '',
@@ -185,7 +193,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         preferredDate,
         pickupWindow:
           orderType !== 'popup_preorder' ? pickupWindow : '',
-        notes,
+        notes:orderNotes,
         items,
         subtotalCents: netTotalCents,
         promoCode: activePromo?.code,
@@ -203,7 +211,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
             ? pickupWindow
             : undefined,
       });
-      clearCart();
+      clearCart();setInvite('');setBirthday(false);
       setAppliedPromoCode(null);
       setPromoInput('');
       setPromoError(null);
@@ -398,7 +406,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B1718]">
                     <Tag className="w-3.5 h-3.5 text-[#C91852]" />
-                    <span>Have a promo code?</span>
+                    <span>{!activePromo && promoInput && promoInput===new URLSearchParams(location.search).get('offer') ? 'Offer from your link · tap Apply to check eligibility' : 'Have a promo code?'}</span>
                   </div>
                   {activePromo ? (
                     <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] px-3 py-2 text-xs text-[#3C4D20]">
@@ -477,7 +485,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
               {/* Checkout Form */}
               <BagNutrition lines={items}/>
-              <form id="sk-checkout-form" onSubmit={handleCheckout} className="space-y-4">
+              <form onChange={begin} id="sk-checkout-form" onSubmit={handleCheckout} className="space-y-4">
                 {error && (
                   <div
                     role="alert"
@@ -646,6 +654,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                         </select>
                       </div>
                     )}
+                  {user&&<div className="space-y-2 text-sm">
+                    <label className="block">Friend’s referral code (optional)
+                    <input className="w-full rounded-xl border p-3" value={invite} maxLength={14} onChange={e=>setInvite(e.target.value.trim().toUpperCase())}/></label>
+                    <label><input type="checkbox" checked={birthday} onChange={e=>setBirthday(e.target.checked)}/> It’s my birthday month. Request reward review.</label>
+                    <p className="text-xs">Requests appear in order notes. Kate verifies eligibility after payment. No instant discount.</p>
+                  </div>}
                   <div>
                     <label
                       htmlFor="cart-notes"

@@ -1,3 +1,4 @@
+import {Campaigns} from './Campaigns'
 import {Receipts} from './Dispatch'
 import {ASK_KATE_CONFIG} from '../../lib/askKateAdapter'
 import React, { useState, useEffect } from "react";
@@ -168,7 +169,8 @@ export function Visitors() {
     [channel, setChannel] = useState("tiktok"),
     [activeBay, setActiveBay] = useState<CockpitBayKey>("all"),
     [copiedLink, setCopiedLink] = useState(false);
-  const { menuItems } = useAppData();
+  const { menuItems,promoCodes } = useAppData();
+  const [offer,chooseOffer]=useState('')
   const { rows, note, reload } = useRows("traffic", 2000, days);
   const usage = useRows("activity", 500, days);
   const guides = usage.rows
@@ -239,7 +241,7 @@ export function Visitors() {
 
   const productOpens = count("product");
   const cartAdds = count("cart");
-  const checkoutAttempts = count("checkout");
+  const checkoutAttempts = events("checkout").filter(x=>x.product!=="opened").length;
   const orderRequests = count("order");
   const uniqueOrderSessions = unique("order");
 
@@ -287,6 +289,7 @@ export function Visitors() {
     (channel === "qr" ? "print" : "social") +
     "&utm_campaign=" +
     campaign +
+    (offer?"&offer="+encodeURIComponent(offer):"")+
     "#/menu";
 
   const copyCampaignLink = async () => {
@@ -1134,7 +1137,7 @@ export function Visitors() {
           id="cockpit-campaigns"
           sectionNumber="07"
           title="Campaign Link Builder"
-          subtitle="Generate tagged menu links for TikTok, Instagram, QR cards, and gym promos so every visit and order attributes cleanly."
+          subtitle="Create tagged links for social posts, gyms and pop-ups. Customers can apply the included promo code at checkout."
         >
           <div className="cockpit-instrument rounded-2xl p-4 sm:p-5 space-y-3.5">
             <div className="flex flex-wrap gap-3">
@@ -1180,6 +1183,12 @@ export function Visitors() {
               </label>
             </div>
 
+            <label className="block text-white text-sm">Optional public promotion
+              <select className="bg-black text-white p-2 ml-2 rounded-xl" value={offer} onChange={e=>chooseOffer(e.target.value)}>
+                <option value="">No offer</option>
+                {promoCodes.filter(p=>p.active&&(!p.expiresAt||p.expiresAt>=new Date().toISOString().slice(0,10))).map(p=><option key={p.id} value={p.code}>{p.code}</option>)}
+              </select>
+            </label>
             <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 readOnly
@@ -1190,7 +1199,7 @@ export function Visitors() {
               />
               <button
                 type="button"
-                onClick={copyCampaignLink}
+                disabled={!/^[a-z][a-z0-9_-]{0,39}$/.test(campaign)} onClick={copyCampaignLink}
                 className="min-h-[42px] px-4 rounded-xl bg-[#C91852] hover:bg-[#A51141] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
               >
                 {copiedLink ? (
@@ -1211,6 +1220,7 @@ export function Visitors() {
               Use a campaign name starting with a letter. Avoid personal
               details. Tap Copy link or select the URL field directly.
             </p>
+            <Campaigns rows={r} name={campaign} link={link}/>
           </div>
         </CockpitSection>
       )}

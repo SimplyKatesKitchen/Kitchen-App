@@ -1,3 +1,4 @@
+import {Growth} from './Growth'
 import React, { useState } from 'react';
 import {
   AlertTriangle,
@@ -113,6 +114,7 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
 
   return (
     <div className="space-y-8">
+      <Growth/>
       <div>
         <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
           Rewards &amp; Digital Gift Cards

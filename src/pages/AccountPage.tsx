@@ -1,3 +1,4 @@
+import {Invites} from '../components/Invites'
 import {PickupCalendar} from '../components/OrderUpdates'
 import {NutritionPlanner} from '../components/Nutrition'
 import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTools'
@@ -789,6 +790,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           </div>
         </div>
       <Loyalty />
+      {user&&<Invites key={user.uid} uid={user.uid}/>}
       </section>
 
       {/* Kitchen Updates & Alerts (matched to customer preferences) */}
