@@ -10,11 +10,13 @@ import React, {
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   updateProfile,
   type User,
@@ -25,6 +27,7 @@ import {
   OperationType,
   auth,
   db,
+  firebaseConfig,
   handleFirestoreError,
   testConnection,
 } from '../lib/firebase';
@@ -39,6 +42,7 @@ interface AuthContextValue {
   authError: string | null;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleRedirect: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (
     name: string,
@@ -67,32 +71,65 @@ const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function isEmbeddedInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function buildGoogleProvider(): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  provider.addScope('email');
+  provider.addScope('profile');
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return provider;
+}
+
 function friendlyAuthError(err: unknown): string {
   const code =
     typeof err === 'object' && err && 'code' in err
       ? String((err as { code: unknown }).code)
       : '';
+  const hostname =
+    typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
   switch (code) {
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In is blocked on "${hostname}" because this domain is not listed in Firebase Authorized Domains yet. An administrator must add "${hostname}" in Firebase Console → Authentication → Settings → Authorized domains (project ${firebaseConfig.projectId}).`;
     case 'auth/popup-closed-by-user':
-      return 'Sign-in window was closed before completing.';
+      return 'Google sign-in window was closed before finishing. Try again or use the Google redirect option below.';
+    case 'auth/cancelled-popup-request':
+      return 'Another sign-in window was already open. Please tap Continue with Google once more.';
     case 'auth/popup-blocked':
-      return 'Please allow pop-ups in your browser to sign in with Google.';
+      return 'Your browser blocked the Google sign-in pop-up. Please allow pop-ups or tap "Sign in with Google redirect" below.';
+    case 'auth/operation-not-supported-in-this-environment':
+    case 'auth/web-storage-unsupported':
+      return 'This browser window restricts pop-up sign-in or storage. Please open the site in Chrome or Safari and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error while reaching Google Sign-In. Check your internet connection and try again.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Invalid email or password. Please check your details and try again.';
+      return 'Invalid email or password. If you use a Gmail address, tap "Continue with Google" above instead.';
     case 'auth/email-already-in-use':
-      return 'An account already exists with this email address.';
+      return 'An account already exists with this email address. Try signing in with Google or resetting your password.';
     case 'auth/weak-password':
       return 'Please choose a password with at least 6 characters.';
     case 'auth/operation-not-allowed':
-      return 'Email & password sign-in needs to be enabled in Firebase Console (Authentication → Sign-in method). You can use Google Sign-In right now.';
+      return 'This sign-in method is not enabled in Firebase Console (Authentication → Sign-in method). Try "Continue with Google" or enable Email/Password in Firebase Console.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method. Please sign in with the method you used originally.';
     default:
-      return 'Authentication could not be completed. Please try again.';
+      return code
+        ? `Authentication could not be completed (${code}). Please try again.`
+        : 'Authentication could not be completed. Please try again.';
   }
 }
 
@@ -136,7 +173,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           memberSince: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
-        await setDoc(ref, newProfile); track('signup');
+        await setDoc(ref, newProfile);
+        track('signup');
         const created = await getDoc(ref);
         if (created.exists()) {
           setProfile(created.data() as UserProfile);
@@ -158,6 +196,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     testConnection().catch(() => {});
 
+    // Complete any pending Google redirect sign-in (used on mobile/PWA/popup-blocked browsers)
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          track('login');
+        }
+      })
+      .catch((err) => {
+        console.error('Google redirect sign-in error:', err);
+        setAuthError(friendlyAuthError(err));
+      });
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       setUser(firebaseUser);
       if (firebaseUser) {
@@ -178,13 +228,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogleRedirect = useCallback(async () => {
     setAuthError(null);
     try {
-      const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: 'select_account' });
-      await signInWithPopup(auth, provider); track('login');
+      const provider = buildGoogleProvider();
+      await signInWithRedirect(auth, provider);
     } catch (err) {
+      console.error('Google redirect start error:', err);
+      const msg = friendlyAuthError(err);
+      setAuthError(msg);
+      throw new Error(msg);
+    }
+  }, []);
+
+  const signInWithGoogle = useCallback(async () => {
+    setAuthError(null);
+    const provider = buildGoogleProvider();
+    try {
+      await signInWithPopup(auth, provider);
+      track('login');
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      // Automatically fall back to redirect when pop-ups are blocked or unsupported outside an iframe
+      if (
+        !isEmbeddedInIframe() &&
+        (code === 'auth/popup-blocked' ||
+          code === 'auth/operation-not-supported-in-this-environment' ||
+          code === 'auth/web-storage-unsupported')
+      ) {
+        try {
+          await signInWithRedirect(auth, provider);
+          return;
+        } catch (redirectErr) {
+          console.error('Google redirect fallback error:', redirectErr);
+          const msg = friendlyAuthError(redirectErr);
+          setAuthError(msg);
+          throw new Error(msg);
+        }
+      }
+
+      console.error('Google sign-in error:', code || err, err);
       const msg = friendlyAuthError(err);
       setAuthError(msg);
       throw new Error(msg);
@@ -341,6 +427,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       authError,
       clearAuthError,
       signInWithGoogle,
+      signInWithGoogleRedirect,
       signInWithEmail,
       registerWithEmail,
       sendPasswordReset,
@@ -357,6 +444,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       authError,
       clearAuthError,
       signInWithGoogle,
+      signInWithGoogleRedirect,
       signInWithEmail,
       registerWithEmail,
       sendPasswordReset,

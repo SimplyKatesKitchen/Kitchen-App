@@ -66,6 +66,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     authError,
     clearAuthError,
     signInWithGoogle,
+    signInWithGoogleRedirect,
     signInWithEmail,
     registerWithEmail,
     sendPasswordReset,
@@ -207,6 +208,25 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       }
     };
 
+    const handleGoogleRedirect = async () => {
+      setAuthSuccess(null);
+      clearAuthError();
+      setAuthBusy(true);
+      try {
+        await signInWithGoogleRedirect();
+      } catch {
+        setAuthBusy(false);
+      }
+    };
+
+    const inIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
     return (
       <div className="max-w-md mx-auto px-4 py-12 md:py-20">
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-7 sm:p-9">
@@ -271,8 +291,21 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                   />
                 </svg>
-                <span>Continue with Google</span>
+                <span>
+                  {authBusy ? 'Connecting to Google…' : 'Continue with Google'}
+                </span>
               </button>
+
+              {!inIframe && (
+                <button
+                  type="button"
+                  onClick={handleGoogleRedirect}
+                  disabled={authBusy}
+                  className="mt-2.5 w-full text-center text-xs text-[#625A5C] hover:text-[#C91852] underline underline-offset-2 transition-colors disabled:opacity-50"
+                >
+                  Pop-up blocked or installed app? Sign in with Google redirect
+                </button>
+              )}
 
               <div className="my-6 flex items-center gap-3 text-xs text-[#8F8588]">
                 <span className="flex-1 h-px bg-[#E8DFE0]" />

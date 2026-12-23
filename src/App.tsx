@@ -170,7 +170,7 @@ function RouterShell() {
         <OrderUpdates />{renderPage()}<MetricsControl />
       </Layout>
       <CartDrawer navigate={navigate} />
-      <AskKateDrawer navigate={navigate} />
+      {route !== 'admin' && <AskKateDrawer navigate={navigate} />}
       <ServiceWorkerUpdater />
     </>
   );

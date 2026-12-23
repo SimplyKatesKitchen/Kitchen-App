@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldAlert,
   ShoppingBag,
+  Sparkles,
   Store,
   Tag,
   Users,
@@ -39,6 +40,7 @@ import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
 import { AdminBusinessTab } from '../components/admin/AdminBusinessTab';
 import { AdminMediaTab } from '../components/admin/AdminMediaTab';
 import { AdminSettingsTab } from '../components/admin/AdminSettingsTab';
+import { AdminGuideAIDrawer } from '../components/admin/AdminGuideAIDrawer';
 import type { RoutePath } from '../types';
 
 interface AdminDashboardPageProps {
@@ -75,6 +77,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const { user, authReady, isAdmin } = useAuth();
   const { refreshPublicData, refreshAdminData, loadingAdmin } = useAppData();
   const [activeTab, setActiveTab] = useState<AdminTabKey>('overview');
+  const [aiOpen, setAiOpen] = useState(false);
 
   if (!authReady) {
     return (
@@ -138,17 +141,28 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={loadingAdmin}
-          className="min-h-[40px] px-4 rounded-full border border-[#E8DFE0] bg-white text-xs font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] inline-flex items-center gap-2 self-start sm:self-auto"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loadingAdmin ? 'animate-spin' : ''}`}
-          />
-          <span>Refresh Data</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setAiOpen(true)}
+            className="min-h-[40px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-2 shadow-sm"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-[#F6B3C7]" />
+            <span>Ask Admin AI</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={loadingAdmin}
+            className="min-h-[40px] px-4 rounded-full border border-[#E8DFE0] bg-white text-xs font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] inline-flex items-center gap-2"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loadingAdmin ? 'animate-spin' : ''}`}
+            />
+            <span>Refresh Data</span>
+          </button>
+        </div>
       </div>
 
       {/* Horizontal Tab Bar — guaranteed single-line, ordered, no overlap */}
@@ -200,6 +214,29 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {activeTab === 'business' && <AdminBusinessTab />}
       {activeTab === 'media' && <AdminMediaTab navigate={navigate} />}
       {activeTab === 'settings' && <AdminSettingsTab />}
+
+      {/* Admin-only floating quick-access trigger (rendered strictly behind admin gate) */}
+      {!aiOpen && (
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          aria-label="Open Admin Guide AI"
+          className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-40 h-12 px-4 rounded-full bg-[#1B1718] text-white border border-[#C91852]/50 shadow-lg hover:bg-[#C91852] transition-all inline-flex items-center gap-2"
+        >
+          <Sparkles className="w-4 h-4 text-[#F6B3C7]" />
+          <span className="text-xs font-semibold tracking-wide">
+            Admin AI
+          </span>
+        </button>
+      )}
+
+      <AdminGuideAIDrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        navigate={navigate}
+      />
     </div>
   );
 };
