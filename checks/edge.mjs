@@ -44,3 +44,13 @@ writeFileSync(
 )
 if(!process.argv.includes('--offline-test'))run('checks/discovery.mjs')
 writeFileSync('dist/404.html',readFileSync('dist/index.html','utf8'))
+// Only switch public storefront navigation after the .com production build is enabled.
+if(base==='https://simplykateskitchen.com/'){
+  const redirect = '<script>if(["simply-kates-kitchen.pages.dev","www.simplykateskitchen.com"].includes(location.hostname)) location.replace("https://simplykateskitchen.com"+location.pathname+location.search+location.hash)</script>'
+  for(const path of readdirSync('dist',{recursive:true})){
+    if(path==='index.html'||path==='404.html'||(path.startsWith('discover/')&&path.endsWith('.html'))){
+      const file='dist/'+path
+      writeFileSync(file,readFileSync(file,'utf8').replace('<head>','<head>'+redirect))
+    }
+  }
+}
