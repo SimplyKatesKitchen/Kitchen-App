@@ -335,9 +335,9 @@ try {
   await assertFails(read(guest,"activity/push_test_lock"));
   await assertFails(read(unverified,"activity/push_test_lock"));
   await assertFails(set(u,"activity/push_forged",{...claim,by:"owner",actor:email}));
-  const event={...metric,medium:"webpush",source:"push",kind:"engagement",product:"opened",mode:"push"};
-  await set(guest,"traffic/push_test_opened",event);
-  await assertFails(set(guest,"traffic/push_test_opened",event));
+  const pushSignalEvent={...metric,medium:"webpush",source:"push",kind:"engagement",product:"opened",mode:"push"};
+  await set(guest,"traffic/push_test_opened",pushSignalEvent);
+  await assertFails(set(guest,"traffic/push_test_opened",pushSignalEvent));
   console.log("Visitor privacy and activity access passed");
   await assertFails(
     set(b, "receipts/paid_square_ABCD", {
