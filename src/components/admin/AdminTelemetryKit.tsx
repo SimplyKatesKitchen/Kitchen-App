@@ -455,7 +455,15 @@ interface PipelineTrackerProps {
   stages: PipelineStage[];
   onAction?: () => void;
   actionLabel?: string;
+  dark?: boolean;
 }
+
+const DARK_PIPELINE_DIGITS: Record<GaugeTone, string> = {
+  berry: 'text-[#F26B9A]',
+  sage: 'text-[#B3D67B]',
+  rose: 'text-[#F6B7CB]',
+  charcoal: 'text-[#FFF8FA]',
+};
 
 export const PipelineTracker: React.FC<PipelineTrackerProps> = ({
   title,
@@ -463,25 +471,46 @@ export const PipelineTracker: React.FC<PipelineTrackerProps> = ({
   stages,
   onAction,
   actionLabel,
+  dark = false,
 }) => {
   const total = stages.reduce((sum, s) => sum + s.count, 0);
 
   return (
-    <div className="admin-digital-card rounded-3xl p-5 sm:p-6 space-y-4">
+    <div
+      className={
+        dark
+          ? 'cockpit-instrument rounded-2xl p-4 sm:p-5 space-y-4'
+          : 'admin-digital-card rounded-3xl p-5 sm:p-6 space-y-4'
+      }
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
+          <h3
+            className={`font-display text-xl sm:text-2xl font-semibold ${
+              dark ? 'text-[#FFF8FA]' : 'text-[#1B1718]'
+            }`}
+          >
             {title}
           </h3>
           {subtitle && (
-            <p className="text-xs text-[#625A5C] mt-0.5">{subtitle}</p>
+            <p
+              className={`text-xs mt-0.5 ${
+                dark ? 'text-[#B9A6AE]' : 'text-[#625A5C]'
+              }`}
+            >
+              {subtitle}
+            </p>
           )}
         </div>
         {onAction && actionLabel && (
           <button
             type="button"
             onClick={onAction}
-            className="text-xs font-semibold text-[#C91852] hover:text-[#A51141] inline-flex items-center gap-1 self-start sm:self-auto"
+            className={`text-xs font-semibold inline-flex items-center gap-1 self-start sm:self-auto ${
+              dark
+                ? 'text-[#F26B9A] hover:text-[#FFF8FA]'
+                : 'text-[#C91852] hover:text-[#A51141]'
+            }`}
           >
             <span>{actionLabel}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -490,7 +519,11 @@ export const PipelineTracker: React.FC<PipelineTrackerProps> = ({
       </div>
 
       {/* Proportional bar */}
-      <div className="h-3 w-full rounded-full bg-[#F5E6EA] overflow-hidden flex">
+      <div
+        className={`h-3 w-full rounded-full overflow-hidden flex ${
+          dark ? 'bg-[#2C2327]' : 'bg-[#F5E6EA]'
+        }`}
+      >
         {total > 0 ? (
           stages.map((stage) => {
             if (stage.count <= 0) return null;
@@ -500,13 +533,17 @@ export const PipelineTracker: React.FC<PipelineTrackerProps> = ({
               <div
                 key={stage.label}
                 style={{ width: `${pct}%` }}
-                className={`${TONE_COLORS[tone].bar} h-full border-r border-white/40 last:border-r-0 transition-all duration-500`}
+                className={`${TONE_COLORS[tone].bar} h-full border-r ${
+                  dark ? 'border-[#161213]/60' : 'border-white/40'
+                } last:border-r-0 transition-all duration-500`}
                 title={`${stage.label}: ${stage.count}`}
               />
             );
           })
         ) : (
-          <div className="w-full h-full bg-[#F5E6EA]" />
+          <div
+            className={`w-full h-full ${dark ? 'bg-[#2C2327]' : 'bg-[#F5E6EA]'}`}
+          />
         )}
       </div>
 
@@ -518,18 +555,32 @@ export const PipelineTracker: React.FC<PipelineTrackerProps> = ({
           return (
             <div
               key={stage.label}
-              className="rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-3.5 py-3"
+              className={
+                dark
+                  ? 'rounded-xl bg-[#181316]/90 border border-[#3C2F35] px-3.5 py-3'
+                  : 'rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-3.5 py-3'
+              }
             >
-              <p className="text-[11px] font-medium text-[#625A5C] truncate">
+              <p
+                className={`text-[11px] font-medium truncate ${
+                  dark ? 'text-[#D6C5CB]' : 'text-[#625A5C]'
+                }`}
+              >
                 {stage.label}
               </p>
               <div className="mt-1 flex items-baseline justify-between gap-2">
                 <span
-                  className={`admin-digital-digits text-2xl font-bold ${TONE_COLORS[tone].text}`}
+                  className={`admin-digital-digits text-2xl font-bold ${
+                    dark ? DARK_PIPELINE_DIGITS[tone] : TONE_COLORS[tone].text
+                  }`}
                 >
                   {stage.count}
                 </span>
-                <span className="admin-digital-digits text-[11px] text-[#7A6E72]">
+                <span
+                  className={`admin-digital-digits text-[11px] ${
+                    dark ? 'text-[#9F8B93]' : 'text-[#7A6E72]'
+                  }`}
+                >
                   {share}%
                 </span>
               </div>
