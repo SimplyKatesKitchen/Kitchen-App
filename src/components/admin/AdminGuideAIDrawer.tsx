@@ -26,6 +26,7 @@ import {
   queryAdminGuideAi,
   type AdminChatTurn,
 } from '../../lib/adminAiAdapter';
+import { useChatViewportLock } from '../../lib/useChatViewportLock';
 
 interface AdminGuideAIDrawerProps {
   open: boolean;
@@ -48,7 +49,7 @@ function createWelcomeMessage(activeTab: AdminTabKey): AdminMessage {
   return {
     id: 'admin-welcome',
     role: 'assistant',
-    text: `Hi! I'm your private Admin Guide AI — your source of truth for all 18 Simply Kate's Admin Dashboard tools. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me to walk you through any tool step by step, or ask "What needs my attention right now?" for a live status briefing. You can also run instant private reports like “Best sellers this week”, “Returning customers”, “Grocery list”, or “Which campaigns generated orders?”`,
+    text: `Hi! I'm your private Admin Guide AI — your source of truth for all 19 Simply Kate's Admin Dashboard tools. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me to walk you through any tool step by step, or ask "What needs my attention right now?" for a live status briefing. You can also run instant private reports like “Best sellers this week”, “Returning customers”, “Grocery list”, or “Which campaigns generated orders?”`,
     source: 'admin-playbook',
   };
 }
@@ -139,6 +140,8 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
     [activeTab]
   );
 
+  useChatViewportLock(open && Boolean(user && isAdmin));
+
   useEffect(() => {
     if (!open) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -150,10 +153,15 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 120);
+    const isDesktopPointer =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(pointer: fine)').matches;
+    const focusTimer = isDesktopPointer
+      ? window.setTimeout(() => inputRef.current?.focus(), 120)
+      : null;
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(focusTimer);
+      if (focusTimer !== null) window.clearTimeout(focusTimer);
     };
   }, [open, onClose]);
 
@@ -255,7 +263,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/45 backdrop-blur-[2px]"
+      className="chat-drawer-viewport z-50 flex items-stretch justify-end bg-black/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Admin Guide AI Assistant"
@@ -265,9 +273,9 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="w-full sm:max-w-lg h-[92dvh] max-h-[92dvh] sm:h-[100dvh] sm:max-h-[100dvh] min-h-0 rounded-t-3xl sm:rounded-none bg-[#FCF7F6] flex flex-col shadow-2xl border-t sm:border-t-0 sm:border-l border-[#EBC8D3] overflow-hidden">
+      <div className="w-full max-w-full sm:max-w-lg h-full min-h-0 bg-[#FCF7F6] flex flex-col shadow-2xl sm:border-l border-[#EBC8D3] overflow-hidden">
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#1B1718] text-white flex items-center justify-between gap-2.5 shrink-0">
+        <div className="pt-safe-header pb-3 sm:pb-4 px-4 sm:px-5 bg-[#1B1718] text-white flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-[#C91852] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5 text-white" />
@@ -316,7 +324,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
           <div className="flex items-center gap-1.5 min-w-0">
             <BookOpen className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
             <span className="truncate">
-              Source of truth for all 18 Admin tools · Live counts connected (zero customer PII sent)
+              Source of truth for all 19 Admin tools · Live counts connected (zero customer PII sent)
             </span>
           </div>
           <button
@@ -423,10 +431,10 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
               <button
                 type="button"
                 disabled={thinking}
-                onClick={() => sendQuestion('Give me a tour of all 18 Admin Dashboard tabs')}
+                onClick={() => sendQuestion('Give me a tour of all 19 Admin Dashboard tabs')}
                 className="text-left text-xs font-medium px-3 py-2 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB] transition-colors disabled:opacity-50"
               >
-                Tour all 18 Admin tabs
+                Tour all 19 Admin tabs
               </button>
             </div>
           </div>
@@ -434,27 +442,29 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
           <div ref={bottomRef} />
         </div>
 
-        {/* Input Form */}
+        {/* Input Form — uniform across iOS, Android & Desktop (16px font prevents iOS Safari zoom) */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             sendQuestion(input);
           }}
-          className="p-3 sm:p-4 bg-white border-t border-[#EBC8D3] flex items-center gap-2 shrink-0 pb-safe"
+          className="w-full max-w-full min-w-0 px-3 pt-3 sm:px-4 sm:pt-3.5 pb-safe-composer bg-white border-t border-[#EBC8D3] flex items-center gap-2 shrink-0 overflow-hidden"
         >
           <input
             ref={inputRef}
             type="text"
+            enterKeyHint="send"
+            autoComplete="off"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={`Ask about ${ADMIN_TAB_LABELS[activeTab]} or any Admin tool…`}
+            placeholder={`Ask about ${ADMIN_TAB_LABELS[activeTab]}…`}
             maxLength={400}
-            className="flex-1 min-w-0 min-h-[44px] rounded-full border border-[#EBC8D3] bg-[#FCF7F6] px-4 text-sm text-[#1B1718] placeholder:text-[#8E7D82] focus:outline-none focus:border-[#C91852]"
+            className="w-0 flex-1 min-w-0 min-h-[44px] rounded-full border border-[#EBC8D3] bg-[#FCF7F6] px-4 text-[16px] sm:text-sm leading-normal text-[#1B1718] placeholder:text-[#8E7D82] focus:outline-none focus:border-[#C91852]"
           />
           <button
             type="submit"
             disabled={thinking || !input.trim()}
-            className="min-w-[44px] w-11 h-11 rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] transition-colors disabled:opacity-50 shrink-0"
+            className="min-w-[44px] w-11 h-11 rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] transition-colors disabled:opacity-45 shrink-0"
             aria-label="Send admin question"
           >
             <Send className="w-4 h-4" />

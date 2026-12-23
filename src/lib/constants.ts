@@ -347,11 +347,23 @@ export const DIETARY_TAGS: DietaryTag[] = [
   'Low-Carb',
 ];
 
-export const FUTURE_ROADMAP_MODULES = [
+export interface RoadmapModuleEntry {
+  name: string;
+  phase: string;
+  tab: string | null;
+  sectionId?: string;
+}
+
+export const FUTURE_ROADMAP_MODULES: readonly RoadmapModuleEntry[] = [
   {
     name: 'Notification Centers (Admin Inbox & Customer Bell)',
     phase: 'Active (Live)',
     tab: 'notifications',
+  },
+  {
+    name: 'Private Direct Messages (Admin Team & Customer DMs)',
+    phase: 'Active (Live)',
+    tab: 'messages',
   },
   {
     name: '50-Item Shop Menu Sync, Live Stock & Dish Photos',
@@ -414,9 +426,10 @@ export const FUTURE_ROADMAP_MODULES = [
     tab: 'media',
   },
   {
-    name: 'Conversational Ask Kate & 18-Tab Admin Guide AI',
+    name: 'Conversational Ask Kate & 19-Tab Admin Guide AI',
     phase: 'Active (Live)',
     tab: 'overview',
+    sectionId: 'admin-overview-ai',
   },
   {
     name: 'Weekly Kitchen Plan, 4-Week Forecast, Waste & Suppliers',

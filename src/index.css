@@ -36,6 +36,15 @@
     text-wrap: balance;
   }
 
+  /* Prevent iOS Safari / PWA WebKit auto-zoom when focusing inputs & textareas */
+  @supports (-webkit-touch-callout: none) {
+    input,
+    textarea,
+    select {
+      font-size: max(16px, 1em);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -143,8 +152,27 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.pb-safe-composer {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+.chat-drawer-viewport {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--chat-vv-top, 0px);
+  height: var(--chat-vv-height, 100dvh);
+  width: 100%;
+  max-width: 100vw;
+  overflow: hidden;
+}
+
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pt-safe-header {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
 }
 
 .tabular-nums {

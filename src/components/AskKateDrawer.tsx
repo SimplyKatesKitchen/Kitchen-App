@@ -19,6 +19,7 @@ import {
   type AskKateRouteLink,
   type AskKateTurn,
 } from '../lib/askKateAdapter';
+import { useChatViewportLock } from '../lib/useChatViewportLock';
 import type { RoutePath } from '../types';
 
 interface AskKateDrawerProps {
@@ -66,6 +67,8 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
     () => buildAskKateContext(siteConfig, menuItems, events, mealPrepPlans),
     [siteConfig, menuItems, events, mealPrepPlans]
   );
+
+  useChatViewportLock(open && Boolean(siteConfig.askKateEnabled));
 
   useEffect(() => {
     if (open) {
@@ -170,7 +173,7 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
       {/* Slide-Up / Slide-Over Drawer */}
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-end bg-black/40 backdrop-blur-[2px] sm:p-4"
+          className="chat-drawer-viewport z-50 flex items-stretch sm:items-center sm:justify-end bg-black/40 backdrop-blur-[2px] sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Ask Kate Kitchen Guide"
@@ -181,9 +184,9 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
             onClick={() => setOpen(false)}
             aria-label="Close Ask Kate"
           />
-          <aside className="w-full sm:max-w-md h-[86dvh] max-h-[86dvh] sm:h-[620px] sm:max-h-[90dvh] min-h-0 bg-[#FCF7F6] rounded-t-3xl sm:rounded-3xl border border-[#E8D5DA] shadow-2xl flex flex-col overflow-hidden">
+          <aside className="w-full max-w-full sm:max-w-md h-full sm:h-[620px] sm:max-h-[90dvh] min-h-0 bg-[#FCF7F6] sm:rounded-3xl border-0 sm:border border-[#E8D5DA] shadow-2xl flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="px-4 sm:px-5 py-3.5 bg-charcoal-editorial text-[#FAF5F3] flex items-center justify-between gap-2 shrink-0">
+            <div className="pt-safe-header pb-3 sm:pb-3.5 px-4 sm:px-5 bg-charcoal-editorial text-[#FAF5F3] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-full bg-[#C91852] flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4 text-white" />
@@ -291,21 +294,23 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
             {/* Composer */}
             <form
               onSubmit={handleSubmit}
-              className="p-3 bg-white border-t border-[#E8DFE0] flex items-center gap-2 shrink-0 pb-safe"
+              className="w-full max-w-full min-w-0 px-3 pt-3 pb-safe-composer bg-white border-t border-[#E8DFE0] flex items-center gap-2 shrink-0 overflow-hidden"
             >
               <input
                 type="text"
+                enterKeyHint="send"
+                autoComplete="off"
                 maxLength={400}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about meals, plans, pop-ups, catering…"
+                placeholder="Ask about meals, plans, pop-ups…"
                 aria-label="Ask a question about Simply Kate's"
-                className="flex-1 min-w-0 min-h-[44px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-4 text-sm text-[#1B1718] focus:outline-none focus:border-[#C91852]"
+                className="w-0 flex-1 min-w-0 min-h-[44px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-4 text-[16px] sm:text-sm leading-normal text-[#1B1718] focus:outline-none focus:border-[#C91852]"
               />
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
-                className="min-h-[44px] min-w-[44px] rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] disabled:opacity-50 shrink-0"
+                className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] disabled:opacity-45 shrink-0"
                 aria-label="Send question"
               >
                 <Send className="w-4 h-4" />

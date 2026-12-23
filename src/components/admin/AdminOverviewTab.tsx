@@ -2,6 +2,7 @@ import {Alerts} from './Dispatch'
 import React, { useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Lock,
@@ -68,6 +69,29 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const [migratingNotes, setMigratingNotes] = useState(false);
   const [migrationMessage, setMigrationMessage] = useState<string | null>(null);
   const [migrationError, setMigrationError] = useState<string | null>(null);
+  const [roadmapReturnSection, setRoadmapReturnSection] = useState<string | null>(null);
+
+  const scrollToOverviewAnchor = (elementId: string, block: ScrollLogicalPosition = 'start') => {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      block,
+    });
+  };
+
+  const handleRoadmapOverviewJump = (sectionId: string) => {
+    setRoadmapReturnSection(sectionId);
+    scrollToOverviewAnchor(sectionId, 'center');
+  };
+
+  const handleReturnToRoadmap = () => {
+    setRoadmapReturnSection(null);
+    scrollToOverviewAnchor('admin-overview-roadmap', 'start');
+  };
 
   const handleMigrateLegacyNotes = async () => {
     setMigratingNotes(true);
@@ -378,7 +402,27 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       )}
 
       {/* 4 Live SVG Digital Gauges */}
-      <section aria-label="Performance gauges">
+      <section
+        id="admin-overview-gauges"
+        aria-label="Performance gauges"
+        className={`scroll-mt-24 rounded-3xl transition-shadow ${
+          roadmapReturnSection === 'admin-overview-gauges'
+            ? 'p-3 ring-2 ring-[#C91852] ring-offset-2 space-y-3'
+            : ''
+        }`}
+      >
+        {roadmapReturnSection === 'admin-overview-gauges' && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleReturnToRoadmap}
+              className="min-h-[36px] px-3.5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#F6B3C7]" />
+              <span>Back to Expandable Module Roadmap</span>
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <RadialGauge
             value={paidOrders.length}
@@ -641,7 +685,16 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                 <button
                   key={mod.name}
                   type="button"
-                  onClick={() => onSelectTab(targetTab, 'roadmap')}
+                  onClick={() => {
+                    if (targetTab === 'overview') {
+                      handleRoadmapOverviewJump(
+                        mod.sectionId || 'admin-overview-gauges'
+                      );
+                    } else {
+                      setRoadmapReturnSection(null);
+                      onSelectTab(targetTab, 'roadmap');
+                    }
+                  }}
                   className="admin-digital-bezel rounded-2xl p-4 text-left hover:border-[#F6B3C7]/60 hover:bg-white/[0.06] transition-colors flex flex-col justify-between gap-2 min-h-[96px]"
                 >
                   <p className="font-semibold text-[#FAF5F3] leading-snug">
@@ -904,33 +957,57 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
         </div>
 
         {/* Direct shortcuts for Business Info, Master Settings & Admin Guide AI */}
-        <div className="pt-3 border-t border-[#F0DFE4] flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => onSelectTab('business', 'features')}
-            className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
-          >
-            <span>Business Info &amp; Payment Links</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectTab('settings', 'features')}
-            className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
-          >
-            <span>Master Settings &amp; Ordering Toggle</span>
-            <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
-          </button>
-          {onOpenAi && (
+        <div
+          id="admin-overview-ai"
+          className={`scroll-mt-24 pt-3 border-t border-[#F0DFE4] rounded-2xl transition-all ${
+            roadmapReturnSection === 'admin-overview-ai'
+              ? 'p-4 bg-[#FDF3F5] border border-[#C91852] ring-2 ring-[#C91852]/25 space-y-3'
+              : 'flex flex-wrap items-center gap-2.5'
+          }`}
+        >
+          {roadmapReturnSection === 'admin-overview-ai' && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-[#A51141]">
+                Admin Guide AI &amp; Storefront Ask Kate controls are right here (or tap the floating Admin AI button anytime).
+              </p>
+              <button
+                type="button"
+                onClick={handleReturnToRoadmap}
+                className="min-h-[36px] px-3.5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-[#F6B3C7]" />
+                <span>Back to Expandable Module Roadmap</span>
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onOpenAi}
-              className="min-h-[42px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+              onClick={() => onSelectTab('business', 'features')}
+              className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
             >
-              <span>Open Admin Guide AI (19-Tab Source of Truth)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Business Info &amp; Payment Links</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
             </button>
-          )}
+            <button
+              type="button"
+              onClick={() => onSelectTab('settings', 'features')}
+              className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
+            >
+              <span>Master Settings &amp; Ask Kate Toggle</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
+            </button>
+            {onOpenAi && (
+              <button
+                type="button"
+                onClick={onOpenAi}
+                className="min-h-[42px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+              >
+                <span>Open Admin Guide AI (19-Tab Source of Truth)</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </section>
     </div>

@@ -504,7 +504,7 @@ export const DmThreadView: React.FC<DmThreadViewProps> = ({
           </div>
         )}
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 w-full max-w-full min-w-0">
           <button
             type="button"
             onClick={() => setEmojiTrayOpen((open) => !open)}
@@ -522,12 +522,13 @@ export const DmThreadView: React.FC<DmThreadViewProps> = ({
           <textarea
             ref={inputRef}
             rows={1}
+            enterKeyHint="send"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             maxLength={2000}
             placeholder="Text message…"
-            className="flex-1 min-h-[42px] max-h-28 px-4 py-2.5 rounded-2xl bg-[#FCF8F9] border border-[#EBC8D3] text-sm text-[#1B1718] placeholder:text-[#8E7F84] focus:outline-none focus:border-[#C91852] resize-none leading-snug"
+            className="w-0 flex-1 min-w-0 min-h-[42px] max-h-28 px-4 py-2 rounded-2xl bg-[#FCF8F9] border border-[#EBC8D3] text-[16px] sm:text-sm text-[#1B1718] placeholder:text-[#8E7F84] focus:outline-none focus:border-[#C91852] resize-none leading-snug"
           />
 
           <button
