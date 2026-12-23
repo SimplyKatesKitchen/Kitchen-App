@@ -145,7 +145,7 @@ export default {
     const origin = request.headers.get("Origin");
     const headers = {"Cache-Control":"no-store", Vary:"Origin"};
     const send = (data,status=200) => Response.json(data,{status,headers});
-    if (origin && origin !== "https://simplykateskitchen.github.io") return send({error:"Forbidden"},403);
+    if (origin && origin !== (env.KITCHEN_ORIGIN || "https://simplykateskitchen.github.io")) return send({error:"Forbidden"},403);
     if (origin) headers["Access-Control-Allow-Origin"]=origin;
     if (path==="/api/area" && request.method==="GET") {
       const { country, region, city } = request.cf || {};

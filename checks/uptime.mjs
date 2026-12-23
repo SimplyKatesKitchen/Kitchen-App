@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 const config = JSON.parse(readFileSync("firebase-applet-config.json", "utf8"));
-const site = "https://simplykateskitchen.github.io/Kitchen-App/";
+import {host,legacy} from "./hosts.mjs";
+const site=host(process.env.KITCHEN_URL);
 const origin = new URL(site).origin;
 const checks = {
   Storefront: async () => {
     const html = await (await get(site)).text();
-    const entry = html.match(/src="(\/Kitchen-App\/assets\/index-[^"]+\.js)"/);
+    const entry = html.match(/src="(\/(?:Kitchen-App\/)?assets\/index-[^"]+\.js)"/);
     if (!entry || !html.includes("Simply Kate"))
       throw Error("Unexpected site markup");
     const js = await get(origin + entry[1]);
@@ -13,7 +14,7 @@ const checks = {
       throw Error("Missing application bundle");
     await js.body?.cancel();
     const manifest = await (await get(site + "manifest.webmanifest")).json();
-    if (manifest.start_url !== "/Kitchen-App/")
+    if (manifest.start_url !== new URL(site).pathname)
       throw Error("Invalid app launch path");
   },
   Discovery: async () => {
@@ -35,7 +36,7 @@ const checks = {
   Worker: async () => {
     const result = await (
       await get(
-        "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/health",
+        site===legacy ? "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/health" : site+"api/health",
         { Origin: origin },
       )
     ).json();

@@ -74,7 +74,7 @@ export const AdminNotificationsTab: React.FC = () => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [segment, setSegment] = useState<'all' | keyof NotificationPrefs>('weeklyMenu');
+  const [segment, setSegment] = useState<keyof NotificationPrefs>('weeklyMenu');
   const [draftSubject, setDraftSubject] = useState("Fresh from Simply Kate's Kitchen");
   const [draftBody, setDraftBody] = useState(
     "Hi there!\n\nOur fresh kitchen update is now live in the Simply Kate's app. Check out the latest weekly menu and upcoming pop-up stops!\n\nWith intention,\nSimply Kate's"
@@ -82,20 +82,20 @@ export const AdminNotificationsTab: React.FC = () => {
 
   const audience = useMemo(() => {
     const matched = customers.filter((c) => {
-      if (segment === 'all') return true;
+
       return Boolean(c.notifications?.[segment]);
     });
     const emails = Array.from(
       new Set(
         matched
-          .map((c) => c.email.trim())
+          .filter(c => c.preferredContact === 'email').map((c) => c.email.trim())
           .filter((e) => e.includes('@'))
       )
     );
     const phones = Array.from(
       new Set(
         matched
-          .map((c) => (c.phone || '').trim())
+          .filter(c => c.preferredContact === 'sms').map((c) => (c.phone || '').trim())
           .filter((p) => p.length >= 7)
       )
     );
@@ -449,7 +449,6 @@ export const AdminNotificationsTab: React.FC = () => {
             { key: 'popupEvents', label: 'Pop-Up Event Opt-Ins' },
             { key: 'mealPrepUpdates', label: 'Meal Prep Opt-Ins' },
             { key: 'promotions', label: 'Promotions Opt-Ins' },
-            { key: 'all', label: 'All Customers' },
           ].map((opt) => {
             const active = segment === opt.key;
             return (
@@ -457,7 +456,7 @@ export const AdminNotificationsTab: React.FC = () => {
                 key={opt.key}
                 type="button"
                 onClick={() =>
-                  setSegment(opt.key as 'all' | keyof NotificationPrefs)
+                  setSegment(opt.key as keyof NotificationPrefs)
                 }
                 className={`min-h-[36px] px-4 rounded-full text-xs font-semibold transition-colors ${
                   active

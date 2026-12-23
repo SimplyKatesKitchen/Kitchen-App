@@ -270,7 +270,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   instagramUrl: 'https://www.instagram.com/simplykates_/',
   tiktokUrl: '',
   facebookUrl: '',
-  websiteUrl: 'https://simplykateskitchen.github.io/Kitchen-App/',
+  websiteUrl: (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.github.io/Kitchen-App/'),
   contactEmail: '',
   contactPhone: '',
   serviceArea: '',

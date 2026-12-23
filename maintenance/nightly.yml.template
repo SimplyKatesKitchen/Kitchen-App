@@ -1,0 +1,45 @@
+name: Private Kitchen recovery
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 8 * * *'
+permissions:
+  contents: read
+  id-token: write
+concurrency: private-kitchen-vault
+jobs:
+  seal:
+    if: github.repository == 'SimplyKatesKitchen/Kitchen-Vault' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: SimplyKatesKitchen/Kitchen-App
+          ref: KITCHEN_REVISION
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts && node --import tsx checks/vault.mts
+      - uses: google-github-actions/auth@v3
+        id: access
+        with:
+          workload_identity_provider: ${{ vars.KITCHEN_WIF }}
+          service_account: ${{ vars.KITCHEN_READER }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/datastore
+          create_credentials_file: false
+          export_environment_variables: false
+      - run: node --import tsx maintenance/vault.mts
+        env:
+          FIRESTORE_TOKEN: ${{ steps.access.outputs.access_token }}
+          VAULT_PASSWORD: ${{ secrets.VAULT_PASSWORD }}
+          READ_CAP: '5000'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kitchen-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sealed/*.skbk
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0

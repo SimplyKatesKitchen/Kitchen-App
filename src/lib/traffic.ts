@@ -120,7 +120,7 @@ function start() {
   count = 0;
   area = Promise.resolve({});
   area = fetch(
-    "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/area",
+    import.meta.env.VITE_KITCHEN_URL ? "/api/area" : "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/area",
     {
       credentials: "omit",
       referrerPolicy: "no-referrer",
@@ -134,7 +134,7 @@ export function track(kind: string, product = "", seconds = 0) {
   try {
     if (
       !import.meta.env.PROD ||
-      (location.hostname !== "simplykateskitchen.github.io" &&
+      (location.origin + "/" !== import.meta.env.VITE_KITCHEN_URL && location.hostname !== "simplykateskitchen.github.io" &&
         !["simplykateskitchen.shop", "www.simplykateskitchen.shop"].includes(
           location.hostname,
         )) ||

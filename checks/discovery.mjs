@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-const base = "https://simplykateskitchen.github.io/Kitchen-App/";
+import {host} from "./hosts.mjs";
+const base=host(process.env.KITCHEN_URL);
 const config = JSON.parse(readFileSync("firebase-applet-config.json"));
 const db =
   "https://firestore.googleapis.com/v1/projects/" +

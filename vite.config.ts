@@ -124,6 +124,7 @@ export default defineConfig(({ command }) => {
         workbox: {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
+          globIgnores: ["404.html"],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: joinBase('index.html'),

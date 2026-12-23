@@ -1,3 +1,4 @@
+import KitchenPlan from "./KitchenPlan";
 import Recovery from './Recovery'
 import {Performance} from './Performance'
 import {Campaigns} from './Campaigns'
@@ -1437,6 +1438,7 @@ export function Operations() {
   return (
     <div className="space-y-5">
       <Recovery />
+      <KitchenPlan />
       <section className={panel}>
         <h2 className="text-3xl font-display">Kitchen operations</h2>
         <select

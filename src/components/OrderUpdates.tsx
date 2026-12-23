@@ -1,3 +1,4 @@
+import {notify} from "../lib/deviceAlerts";
 import type { CustomerOrder } from "../types";
 import { calendar, reminder, pickupDay, today } from "../lib/fulfillment";
 import React, { useState, useEffect } from "react";
@@ -140,6 +141,7 @@ function Updates({ uid }: { uid: string }) {
       ]
         .filter(Boolean)
         .join(" · ");
+      if (previous || note) void notify(uid);
       show((prev) => ({ ...prev, [o.id]: msg }));
     }
   }, [live, day, events]);

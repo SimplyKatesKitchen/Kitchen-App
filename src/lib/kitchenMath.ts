@@ -97,7 +97,7 @@ export type Part = {
   cost: number | null;
 };
 export type Recipes = Record<string, { version: number; parts: Part[] }>;
-export function shopping(orders: CustomerOrder[], recipes: Recipes) {
+export function shopping(orders: Pick<CustomerOrder,"items">[], recipes: Recipes) {
   const rows = new Map<string, Part>(),
     missing = new Set<string>();
   for (const order of orders)

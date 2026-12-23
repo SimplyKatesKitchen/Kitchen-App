@@ -1,4 +1,4 @@
 import {execFileSync} from 'node:child_process'
-for (const test of ['loyalty','kitchen','fulfillment','finance','growth','performance','capacity']){
+for (const test of ['loyalty','kitchen','fulfillment','finance','growth','performance','capacity','vault','planning']){
  execFileSync(process.execPath,['--import','tsx','checks/'+test+'.mts'],{stdio:'inherit'})
 }

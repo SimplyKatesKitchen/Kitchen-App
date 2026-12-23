@@ -1,0 +1,19 @@
+import {execFileSync} from 'node:child_process'
+import {readFileSync,writeFileSync,statSync,readdirSync} from 'node:fs'
+import {edge,host,legacy} from './hosts.mjs'
+const base=host(process.env.KITCHEN_URL||edge)
+if(base===legacy) throw Error("Use root hosting for Cloudflare")
+Object.assign(process.env,{KITCHEN_URL:base,VITE_KITCHEN_URL:base,VITE_BASE_PATH:'/',VITE_ASK_KATE_ENDPOINT:base+'api/ask-kate'})
+const run=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
+run('node_modules/vite/bin/vite.js','build')
+for(const file of readdirSync('dist',{recursive:true})){
+ const path='dist/'+file
+ if(statSync(path).size>25*1024*1024)throw Error('Oversized asset: '+file)
+ if(/\.(?:skbk|pem|env|rules|map)$/i.test(file))throw Error('Private file in web output')
+}
+const html=readFileSync('dist/index.html','utf8').replaceAll(legacy,base)
+writeFileSync('dist/index.html',html)
+writeFileSync("dist/404.html",html)
+writeFileSync('dist/robots.txt','User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
+writeFileSync('dist/_headers','/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n/sw.js\n  Cache-Control: no-cache\n/*.xml\n  Cache-Control: no-cache\n')
+if(!process.argv.includes('--offline-test'))run('checks/discovery.mjs')

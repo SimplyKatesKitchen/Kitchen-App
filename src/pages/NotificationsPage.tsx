@@ -1,3 +1,4 @@
+import { DeviceAlerts } from "../components/DeviceAlerts";
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -127,6 +128,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-6">
+      {user && <DeviceAlerts uid={user.uid} />}
       {/* Header Banner */}
       <section className="rounded-3xl bg-white border border-[#EBC8D3] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-5">
         <div className="space-y-2">

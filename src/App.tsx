@@ -9,7 +9,7 @@ import { Layout } from './components/Layout';
 import { CartDrawer } from './components/CartDrawer';
 import { AskKateDrawer } from './components/AskKateDrawer';
 import { HomePage } from './pages/HomePage';
-import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
+const WeeklyMenuPage = lazy(() => import('./pages/WeeklyMenuPage').then(m => ({ default: m.WeeklyMenuPage })));
 const MealPrepPage = lazy(() => import('./pages/MealPrepPage').then(m => ({ default: m.MealPrepPage })));
 const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
 const CateringPage = lazy(() => import('./pages/CateringPage').then(m => ({ default: m.CateringPage })));

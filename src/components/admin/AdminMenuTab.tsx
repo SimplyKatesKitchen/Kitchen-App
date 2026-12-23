@@ -602,7 +602,7 @@ export const AdminMenuTab: React.FC = () => {
     }
     const url =
       siteConfig.websiteUrl?.trim() ||
-      'https://simplykateskitchen.github.io/Kitchen-App/';
+      (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.github.io/Kitchen-App/');
     lines.push('', `Order online now: ${url}`);
     if (siteConfig.instagramHandle?.trim()) {
       lines.push(siteConfig.instagramHandle.trim());
