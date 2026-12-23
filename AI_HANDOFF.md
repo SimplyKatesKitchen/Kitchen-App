@@ -340,3 +340,18 @@ Status: **Code preparations complete & verified locally; NO live Cloudflare, Fir
 - **Benign Pages Log Note:** Cloudflare Pages logs a harmless skip message for root `wrangler.jsonc` because `wrangler.jsonc` belongs to the separate `simply-kates-kitchen` Worker; Pages continues cleanly using the dashboard build command, `dist` output directory, and `functions/api/[[path]].js`.
 - **Pages AI Binding Auto-Discovery & Branded Cutover:** Updated `functions/api/[[path]].js` to automatically discover any attached Workers AI binding (regardless of custom dashboard name such as `simply-kates-kitchen`) and auto-enable Ask Kate AI & Admin AI without extra environment variables. Switched default `KITCHEN_URL` in `checks/legacy.mjs`, `.github/workflows/deploy.yml`, and `.github/workflows/health.yml` to `https://simply-kates-kitchen.pages.dev/` while keeping `simply-kates-kitchen.mynewline2025s.workers.dev` intact as a live backup.
 
+## 2026-12-23 | Google AI Studio → ChatGPT | Live PWA Auto-Update Engine, Bundle Split, Workers.dev Forwarding & Interactive Customer Features
+- **Guaranteed Live PWA Auto-Updates (iOS, Android, Windows):**
+  - `vite.config.ts` now writes uncached `dist/version.json` (`{ version, buildTime }`) on every build and excludes it from Workbox precaching + `navigateFallback`.
+  - `checks/edge.mjs` adds `Cache-Control: no-store, no-cache, must-revalidate` for `/version.json`.
+  - `src/components/PWAControls.tsx` checks BOTH Service Worker updates (`installed` + `activated` states) AND `/version.json?t=...` on launch, focus, visibility return, reconnect, and manual "Check for Updates", safely purging stale Workbox precaches and reloading with a `sessionStorage` loop guard (`sk_reloaded_build_v1`).
+- **Performance & Branded URL Hygiene:**
+  - Added Rolldown vendor chunk splitting (`vendor-react`, `vendor-firebase`, `vendor-icons`) in `vite.config.ts` while preserving `/assets/index-*.js` entry naming for `checks/uptime.mjs`.
+  - Configured `wrangler.jsonc` (`CANONICAL_ORIGIN: https://simply-kates-kitchen.pages.dev`, `run_worker_first: true`, `ASSETS` binding) and `cloudflare/ask-kate/worker.mjs` to 301-redirect legacy `.workers.dev` browser visits to `https://simply-kates-kitchen.pages.dev` and cleanly unregister legacy `.workers.dev/sw.js` while keeping all `/api/*` endpoints active.
+- **New Interactive Customer Features (Zero Schema/Rule Changes):**
+  - `src/lib/menuFun.ts`: Pure tested helpers for macro/allergen quick filters, craving picker, Weekly Prep Box totals, and Kitchen Passport milestones.
+  - `src/pages/WeeklyMenuPage.tsx` + `src/components/SpinMenuModal.tsx`: 1-tap Macro & Allergen quick-filter bar with live counts + **"Can't Decide? Spin the Menu"** craving picker modal.
+  - `src/components/WeeklyPrepBox.tsx` (in `CartDrawer.tsx`): Visual 5-day / 7-day meal-prep tray with live macro totals and 1-tap 1080×1920 PNG Instagram Story card export/share tagging `@simplykates_`.
+  - `src/components/KitchenPassport.tsx` (in `AccountPage.tsx`): Animated 8-stamp order punch card, tier progress bar, milestone celebration burst, and 6 real earned Kitchen Passport badges.
+
+

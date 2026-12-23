@@ -3,14 +3,21 @@ import {NutritionPlanner} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, Check, Heart, Search, ShoppingBag, X } from 'lucide-react';
+import { AlertTriangle, Check, Heart, Search, ShoppingBag, Shuffle, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, DIETARY_TAGS, MENU_CATEGORIES } from '../lib/constants';
 import { DEFAULT_SHOP_STARTING_QTY } from '../lib/importedShopMenu';
+import {
+  MACRO_QUICK_FILTERS,
+  countMacroFilterMatches,
+  matchesAllMacroFilters,
+  type MacroQuickFilterId,
+} from '../lib/menuFun';
 import { formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
+import { SpinMenuModal } from '../components/SpinMenuModal';
 import type { DietaryTag, MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
@@ -24,10 +31,22 @@ export const WeeklyMenuPage: React.FC = () => {
   const [selectedDietaryTag, setSelectedDietaryTag] = useState<
     'All' | DietaryTag
   >('All');
+  const [activeMacroFilters, setActiveMacroFilters] = useState<
+    MacroQuickFilterId[]
+  >([]);
+  const [spinOpen, setSpinOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeItem, setActiveItem] = useState<MenuItem | null>(null);
   const [addedItemId, setAddedItemId] = useState<string | null>(null);
   const [favNotice, setFavNotice] = useState<string | null>(null);
+
+  const toggleMacroFilter = (filterId: MacroQuickFilterId) => {
+    setActiveMacroFilters((prev) =>
+      prev.includes(filterId)
+        ? prev.filter((id) => id !== filterId)
+        : [...prev, filterId]
+    );
+  };
 
   const favoriteIds = useMemo(
     () =>
@@ -81,7 +100,7 @@ export const WeeklyMenuPage: React.FC = () => {
     return DIETARY_TAGS.filter((tag) => set.has(tag));
   }, [publishedItems]);
 
-  const filteredItems = useMemo(() => {
+  const baseFilteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return publishedItems.filter((item) => {
       const catMatch =
@@ -109,6 +128,24 @@ export const WeeklyMenuPage: React.FC = () => {
     searchQuery,
     favoriteIds,
   ]);
+
+  const macroFilterCounts = useMemo(
+    () =>
+      countMacroFilterMatches(
+        baseFilteredItems,
+        activeMacroFilters,
+        cycle.stock
+      ),
+    [baseFilteredItems, activeMacroFilters, cycle.stock]
+  );
+
+  const filteredItems = useMemo(
+    () =>
+      baseFilteredItems.filter((item) =>
+        matchesAllMacroFilters(item, activeMacroFilters, cycle.stock)
+      ),
+    [baseFilteredItems, activeMacroFilters, cycle.stock]
+  );
 
   const categoriesWithItems = useMemo(() => {
     const set = new Set(publishedItems.map((i) => i.category));
@@ -140,16 +177,28 @@ export const WeeklyMenuPage: React.FC = () => {
                   ? ' Add items to your bag to submit a pickup or pop-up order request.'
                   : ' Online order requests are currently paused — check back for our next drop.'}
               </p>
-              {siteConfig.orderingEnabled && itemCount > 0 && (
-                <button
-                  type="button"
-                  onClick={openCart}
-                  className="mt-5 min-h-[42px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center gap-2"
-                >
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  <span>View Order Bag ({itemCount})</span>
-                </button>
-              )}
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                {publishedItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSpinOpen(true)}
+                    className="min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                    <span>Can&apos;t Decide? Spin the Menu</span>
+                  </button>
+                )}
+                {siteConfig.orderingEnabled && itemCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={openCart}
+                    className="min-h-[42px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] transition-colors inline-flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>View Order Bag ({itemCount})</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="lg:col-span-5 grid grid-cols-2 gap-3.5">
               <div className="rounded-2xl overflow-hidden border border-white/80 photo-frame aspect-[4/3] bg-[#FDF3F5]">
@@ -240,8 +289,51 @@ export const WeeklyMenuPage: React.FC = () => {
             </div>
           </div>
 
+          {/* 1-Tap Macro & Allergen Quick Filters */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+            <span className="text-[11px] font-semibold text-[#625A5C] mr-1 whitespace-nowrap shrink-0">
+              Quick Filters:
+            </span>
+            {MACRO_QUICK_FILTERS.map((f) => {
+              const active = activeMacroFilters.includes(f.id);
+              const count = macroFilterCounts[f.id] ?? 0;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => toggleMacroFilter(f.id)}
+                  aria-pressed={active}
+                  title={f.description}
+                  className={`min-h-[34px] px-3 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors inline-flex items-center gap-1.5 tabular-nums ${
+                    active
+                      ? 'bg-[#C91852] text-white'
+                      : 'bg-white border border-[#E8DFE0] text-[#4E4649] hover:border-[#C91852]/50 hover:text-[#1F1D1E]'
+                  }`}
+                >
+                  <span>{f.label}</span>
+                  <span
+                    className={
+                      active ? 'text-white/85' : 'text-[#8F8588]'
+                    }
+                  >
+                    · {count}
+                  </span>
+                </button>
+              );
+            })}
+            {activeMacroFilters.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveMacroFilters([])}
+                className="min-h-[34px] px-3 rounded-full text-[11px] font-semibold text-[#C91852] hover:bg-[#FDF3F5] whitespace-nowrap shrink-0 transition-colors"
+              >
+                Clear ({activeMacroFilters.length})
+              </button>
+            )}
+          </div>
+
           {availableDietaryTags.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5">
               <span className="text-[11px] font-semibold text-[#625A5C] mr-1 whitespace-nowrap">
                 Dietary:
               </span>
@@ -503,6 +595,7 @@ export const WeeklyMenuPage: React.FC = () => {
               onClick={() => {
                 setSelectedCategory('All');
                 setSelectedDietaryTag('All');
+                setActiveMacroFilters([]);
                 setSearchQuery('');
               }}
               className="mt-5 min-h-[42px] px-5 rounded-full bg-[#FDF3F5] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors"
@@ -813,6 +906,20 @@ export const WeeklyMenuPage: React.FC = () => {
           </div>
         </div>
       )}
+      <SpinMenuModal
+        isOpen={spinOpen}
+        onClose={() => setSpinOpen(false)}
+        publishedItems={publishedItems}
+        stockMap={cycle.stock}
+        orderingEnabled={siteConfig.orderingEnabled && !closed && !upcoming}
+        initialFilter={
+          activeMacroFilters.find((f) =>
+            ['high_protein', 'under_500', 'gluten_free', 'dairy_free'].includes(f)
+          ) ?? 'any'
+        }
+        onAddToBag={handleAddToBag}
+        onViewDetails={(item) => setActiveItem(item)}
+      />
     </div>
   );
 };

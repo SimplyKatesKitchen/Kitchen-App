@@ -1,6 +1,7 @@
 import {incoming} from './Invites'
 import {withClaims} from '../lib/growth'
 import {BagNutrition} from '../components/Nutrition'
+import {WeeklyPrepBox} from '../components/WeeklyPrepBox'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import { PaymentOptions } from '../components/PaymentOptions';
@@ -487,6 +488,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 <p className="text-[11px] text-[#5C5255] leading-snug">
                   {cycle.instructions} Payment is due at checkout via Square or Venmo. No cash or payment at pickup.</p>
               </div>
+
+              {/* Interactive Weekly Prep Box & Shareable Story Card */}
+              <WeeklyPrepBox
+                lines={items}
+                instagramHandle={siteConfig.instagramHandle || '@simplykates_'}
+              />
 
               {/* Checkout Form */}
               <BagNutrition lines={items}/>

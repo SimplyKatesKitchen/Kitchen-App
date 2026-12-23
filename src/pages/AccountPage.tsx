@@ -43,6 +43,7 @@ import {
 import { compressAvatarFile } from '../lib/imageUpload';
 import { SmartImage } from '../components/SmartImage';
 import { UserAvatar } from '../components/UserAvatar';
+import { KitchenPassport } from '../components/KitchenPassport';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
@@ -1183,6 +1184,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
             </div>
           </div>
         </div>
+      <KitchenPassport
+        orders={myOrders}
+        rewards={myRewards}
+        profile={profile}
+        rsvpCount={myEventRsvps.length}
+        reviewCount={myReviews.length}
+      />
       <Loyalty />
       {user&&<Invites key={user.uid} uid={user.uid}/>}
       </section>

@@ -253,3 +253,41 @@ select:focus-visible {
   letter-spacing: -0.02em;
 }
 
+@keyframes passport-stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) rotate(-10deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.passport-stamp-in {
+  animation: passport-stamp-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes passport-petal-fly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--petal-x, 0px)), calc(-50% + var(--petal-y, -48px))) scale(1.1) rotate(140deg);
+  }
+}
+
+.passport-petal {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  animation: passport-petal-fly 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+

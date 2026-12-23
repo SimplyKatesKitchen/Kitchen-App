@@ -33,6 +33,8 @@ writeFileSync(
     '  Cache-Control: no-cache',
     '/registerSW.js',
     '  Cache-Control: no-cache',
+    '/version.json',
+    '  Cache-Control: no-store, no-cache, must-revalidate',
     '/*.xml',
     '  Cache-Control: no-cache',
     '/assets/*',

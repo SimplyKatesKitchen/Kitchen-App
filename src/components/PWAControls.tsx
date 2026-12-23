@@ -487,6 +487,81 @@ export const ShareAppLinkControl: React.FC = () => {
   );
 };
 
+const RELOADED_BUILD_KEY = 'sk_reloaded_build_v1';
+
+interface LiveVersionPayload {
+  version?: string;
+  buildTime?: string;
+}
+
+function getCurrentBuildTime(): string {
+  return typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : '';
+}
+
+async function fetchLiveBuildVersion(): Promise<LiveVersionPayload | null> {
+  if (typeof window === 'undefined' || !navigator.onLine) return null;
+  try {
+    const baseHref = resolveAssetPath('/version.json');
+    const sep = baseHref.includes('?') ? '&' : '?';
+    const res = await fetch(`${baseHref}${sep}t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as LiveVersionPayload;
+    if (typeof data?.buildTime === 'string' && data.buildTime.length > 8) {
+      return data;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function forceRefreshToLatestBuild(targetBuildTime?: string): Promise<void> {
+  try {
+    if (targetBuildTime) {
+      sessionStorage.setItem(RELOADED_BUILD_KEY, targetBuildTime);
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const reg of regs) {
+        try {
+          await reg.update();
+          if (reg.waiting) {
+            reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch {
+          // ignore individual SW update errors
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  // Clear stale workbox precaches if we are forcing a version jump so iOS/Android/Windows fetch fresh HTML
+  try {
+    if (targetBuildTime && 'caches' in window) {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => /workbox-precache|precache/i.test(name))
+          .map((name) => caches.delete(name))
+      );
+    }
+  } catch {
+    // ignore cache clear errors
+  }
+
+  window.location.reload();
+}
+
 export const ServiceWorkerUpdater: React.FC = () => {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -514,28 +589,77 @@ export const ServiceWorkerUpdater: React.FC = () => {
     let intervalId: number | undefined;
     let activeReg: ServiceWorkerRegistration | undefined;
     let reloadingForController = false;
+    let versionCheckInFlight = false;
+    const currentBuild = getCurrentBuildTime();
+
+    const isUserTyping = () => {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
+    const reloadOnceControllerTakesOver = (targetBuildTime?: string) => {
+      if (reloadingForController) return;
+      reloadingForController = true;
+      const manifestHref = resolveAssetPath('/manifest.webmanifest');
+      fetch(manifestHref, { cache: 'reload' }).catch(() => {});
+      void forceRefreshToLatestBuild(targetBuildTime);
+    };
+
+    const promptOrApplyUpdate = (applyNow: () => Promise<void>) => {
+      if (cancelled) return;
+      if (!isUserTyping()) {
+        void applyNow();
+        return;
+      }
+      setDismissed(false);
+      setUpdateAvailable(true);
+      setApplyUpdate(() => applyNow);
+    };
+
+    const checkLiveVersionStamp = async () => {
+      if (cancelled || versionCheckInFlight || !navigator.onLine || !currentBuild) {
+        return;
+      }
+      versionCheckInFlight = true;
+      try {
+        const live = await fetchLiveBuildVersion();
+        if (cancelled || !live?.buildTime) return;
+        if (live.buildTime === currentBuild) return;
+
+        // Guard against reload loops if a proxy serves stale HTML briefly
+        try {
+          if (sessionStorage.getItem(RELOADED_BUILD_KEY) === live.buildTime) {
+            return;
+          }
+        } catch {
+          // ignore storage errors
+        }
+
+        promptOrApplyUpdate(async () => {
+          reloadOnceControllerTakesOver(live.buildTime);
+        });
+      } finally {
+        versionCheckInFlight = false;
+      }
+    };
 
     const triggerCheck = () => {
       if (activeReg && navigator.onLine) {
         activeReg.update().catch(() => {});
       }
-      // Revalidate manifest.webmanifest so installed apps pick up updated app icons promptly
       if (navigator.onLine) {
         const manifestHref = resolveAssetPath('/manifest.webmanifest');
         fetch(manifestHref, { cache: 'reload' }).catch(() => {});
+        void checkLiveVersionStamp();
       }
     };
 
-    const reloadOnceControllerTakesOver = () => {
+    const handleControllerChange = () => {
       if (reloadingForController) return;
       reloadingForController = true;
-      const manifestHref = resolveAssetPath('/manifest.webmanifest');
-      fetch(manifestHref, { cache: 'reload' }).catch(() => {});
       window.location.reload();
-    };
-
-    const handleControllerChange = () => {
-      reloadOnceControllerTakesOver();
     };
 
     if ('serviceWorker' in navigator) {
@@ -544,13 +668,6 @@ export const ServiceWorkerUpdater: React.FC = () => {
         handleControllerChange
       );
     }
-
-    const isUserTyping = () => {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName;
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    };
 
     const showWaitingPrompt = (reg: ServiceWorkerRegistration) => {
       if (cancelled || !reg.waiting) return;
@@ -561,16 +678,14 @@ export const ServiceWorkerUpdater: React.FC = () => {
           return;
         }
         waiting.postMessage({ type: 'SKIP_WAITING' });
-        window.setTimeout(reloadOnceControllerTakesOver, 1200);
+        window.setTimeout(() => {
+          if (!reloadingForController) {
+            reloadingForController = true;
+            window.location.reload();
+          }
+        }, 1200);
       };
-      // Automatically apply updates on Windows, iOS, and Android when the user is not mid-form
-      if (!isUserTyping()) {
-        void applyNow();
-        return;
-      }
-      setDismissed(false);
-      setUpdateAvailable(true);
-      setApplyUpdate(() => applyNow);
+      promptOrApplyUpdate(applyNow);
     };
 
     const watchInstallingWorker = (reg: ServiceWorkerRegistration) => {
@@ -579,11 +694,20 @@ export const ServiceWorkerUpdater: React.FC = () => {
       installing.addEventListener('statechange', () => {
         if (installing.state === 'installed' && navigator.serviceWorker.controller) {
           showWaitingPrompt(reg);
+        } else if (
+          installing.state === 'activated' &&
+          navigator.serviceWorker.controller
+        ) {
+          promptOrApplyUpdate(async () => {
+            if (!reloadingForController) {
+              reloadingForController = true;
+              window.location.reload();
+            }
+          });
         }
       });
     };
 
-    // Check immediately for an update already waiting or installing when the user opens the app
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistration()
@@ -601,6 +725,9 @@ export const ServiceWorkerUpdater: React.FC = () => {
         .catch(() => {});
     }
 
+    // Run version.json check immediately even if no SW registration exists yet (e.g. iOS WebKit)
+    void checkLiveVersionStamp();
+
     import('virtual:pwa-register')
       .then(({ registerSW }) => {
         if (cancelled) return;
@@ -610,15 +737,14 @@ export const ServiceWorkerUpdater: React.FC = () => {
             if (cancelled) return;
             const applyNow = async () => {
               await updateSW(true);
-              window.setTimeout(reloadOnceControllerTakesOver, 1200);
+              window.setTimeout(() => {
+                if (!reloadingForController) {
+                  reloadingForController = true;
+                  window.location.reload();
+                }
+              }, 1200);
             };
-            if (!isUserTyping()) {
-              void applyNow();
-              return;
-            }
-            setDismissed(false);
-            setUpdateAvailable(true);
-            setApplyUpdate(() => applyNow);
+            promptOrApplyUpdate(applyNow);
           },
           onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
@@ -628,9 +754,8 @@ export const ServiceWorkerUpdater: React.FC = () => {
             } else if (registration.installing) {
               watchInstallingWorker(registration);
             }
-            // Check immediately on app open and every 10 minutes thereafter
             triggerCheck();
-            intervalId = window.setInterval(triggerCheck, 10 * 60 * 1000);
+            intervalId = window.setInterval(triggerCheck, 5 * 60 * 1000);
           },
         });
       })
@@ -645,7 +770,7 @@ export const ServiceWorkerUpdater: React.FC = () => {
     };
     const handleFocus = () => {
       const now = Date.now();
-      if (now - lastFocusCheck > 60_000) {
+      if (now - lastFocusCheck > 20_000) {
         lastFocusCheck = now;
         triggerCheck();
       }
@@ -736,29 +861,53 @@ export const AppUpdateCheckerButton: React.FC = () => {
   const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'found'>(
     'idle'
   );
+  const [pendingBuildTime, setPendingBuildTime] = useState<string | undefined>(
+    undefined
+  );
 
   const checkForUpdates = useCallback(async () => {
     setStatus('checking');
     try {
+      const currentBuild = getCurrentBuildTime();
+      const [liveVersion] = await Promise.all([
+        fetchLiveBuildVersion(),
+        'serviceWorker' in navigator
+          ? navigator.serviceWorker
+              .getRegistration()
+              .then((reg) => reg?.update().catch(() => {}))
+              .catch(() => {})
+          : Promise.resolve(),
+      ]);
+
+      if (liveVersion?.buildTime && currentBuild && liveVersion.buildTime !== currentBuild) {
+        setPendingBuildTime(liveVersion.buildTime);
+        setStatus('found');
+        return;
+      }
+
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
         if (reg) {
-          await reg.update();
           if (reg.waiting) {
             setStatus('found');
             return;
           }
-          // Wait for a newly discovered service worker to finish installing before claiming up-to-date
           if (reg.installing) {
             const installing = reg.installing;
             const becameReady = await new Promise<boolean>((resolve) => {
-              const timer = window.setTimeout(() => resolve(Boolean(reg.waiting)), 8000);
+              const timer = window.setTimeout(
+                () => resolve(Boolean(reg.waiting)),
+                8000
+              );
               const onState = () => {
-                if (installing.state === 'installed') {
+                if (
+                  installing.state === 'installed' ||
+                  installing.state === 'activated'
+                ) {
                   window.clearTimeout(timer);
                   installing.removeEventListener('statechange', onState);
                   resolve(Boolean(navigator.serviceWorker.controller));
-                } else if (installing.state === 'redundant' || installing.state === 'activated') {
+                } else if (installing.state === 'redundant') {
                   window.clearTimeout(timer);
                   installing.removeEventListener('statechange', onState);
                   resolve(Boolean(reg.waiting));
@@ -773,6 +922,7 @@ export const AppUpdateCheckerButton: React.FC = () => {
           }
         }
       }
+
       setStatus('current');
       window.setTimeout(() => setStatus('idle'), 3000);
     } catch {
@@ -782,23 +932,8 @@ export const AppUpdateCheckerButton: React.FC = () => {
   }, []);
 
   const applyWaiting = useCallback(async () => {
-    if ('serviceWorker' in navigator) {
-      let reloaded = false;
-      const reloadNow = () => {
-        if (reloaded) return;
-        reloaded = true;
-        window.location.reload();
-      };
-      navigator.serviceWorker.addEventListener('controllerchange', reloadNow, { once: true });
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg?.waiting) {
-        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        window.setTimeout(reloadNow, 1200);
-        return;
-      }
-    }
-    window.location.reload();
-  }, []);
+    await forceRefreshToLatestBuild(pendingBuildTime);
+  }, [pendingBuildTime]);
 
   if (status === 'found') {
     return (
@@ -836,3 +971,4 @@ export const AppUpdateCheckerButton: React.FC = () => {
     </button>
   );
 };
+

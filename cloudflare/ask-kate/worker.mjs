@@ -159,7 +159,37 @@ function parseAllowedOrigins(raw) {
 
 export default {
   async fetch(request, env) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (
+      !path.startsWith("/api/") &&
+      url.hostname.endsWith(".workers.dev") &&
+      typeof env?.CANONICAL_ORIGIN === "string" &&
+      env.CANONICAL_ORIGIN.startsWith("https://")
+    ) {
+      if (path === "/sw.js") {
+        return new Response(
+          "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));self.addEventListener('activate',e=>e.waitUntil(self.registration.unregister()));",
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/javascript; charset=utf-8",
+              "Cache-Control": "no-cache",
+            },
+          }
+        );
+      }
+      const targetOrigin = env.CANONICAL_ORIGIN.replace(/\/+$/, "");
+      if (targetOrigin !== url.origin) {
+        return new Response(null, {
+          status: 301,
+          headers: {
+            Location: `${targetOrigin}${url.pathname}${url.search}`,
+            "Cache-Control": "public, max-age=300",
+          },
+        });
+      }
+    }
     const origin = request.headers.get("Origin");
     const headers = {"Cache-Control":"no-store", Vary:"Origin"};
     const send = (data,status=200) => Response.json(data,{status,headers});
@@ -240,6 +270,10 @@ export default {
       } catch {
         return unavailable();
       }
+    }
+
+    if (!path.startsWith("/api/") && env?.ASSETS?.fetch) {
+      return env.ASSETS.fetch(request);
     }
 
     if (path!=="/api/ask-kate") return send({error:"Not found"},404);
