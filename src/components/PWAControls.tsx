@@ -545,11 +545,16 @@ export const ServiceWorkerUpdater: React.FC = () => {
       );
     }
 
+    const isUserTyping = () => {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    };
+
     const showWaitingPrompt = (reg: ServiceWorkerRegistration) => {
       if (cancelled || !reg.waiting) return;
-      setDismissed(false);
-      setUpdateAvailable(true);
-      setApplyUpdate(() => async () => {
+      const applyNow = async () => {
         const waiting = reg.waiting;
         if (!waiting) {
           reloadOnceControllerTakesOver();
@@ -557,7 +562,15 @@ export const ServiceWorkerUpdater: React.FC = () => {
         }
         waiting.postMessage({ type: 'SKIP_WAITING' });
         window.setTimeout(reloadOnceControllerTakesOver, 1200);
-      });
+      };
+      // Automatically apply updates on Windows, iOS, and Android when the user is not mid-form
+      if (!isUserTyping()) {
+        void applyNow();
+        return;
+      }
+      setDismissed(false);
+      setUpdateAvailable(true);
+      setApplyUpdate(() => applyNow);
     };
 
     const watchInstallingWorker = (reg: ServiceWorkerRegistration) => {
@@ -595,12 +608,17 @@ export const ServiceWorkerUpdater: React.FC = () => {
           immediate: true,
           onNeedRefresh() {
             if (cancelled) return;
-            setDismissed(false);
-            setUpdateAvailable(true);
-            setApplyUpdate(() => async () => {
+            const applyNow = async () => {
               await updateSW(true);
               window.setTimeout(reloadOnceControllerTakesOver, 1200);
-            });
+            };
+            if (!isUserTyping()) {
+              void applyNow();
+              return;
+            }
+            setDismissed(false);
+            setUpdateAvailable(true);
+            setApplyUpdate(() => applyNow);
           },
           onRegisteredSW(_swUrl, registration) {
             if (!registration) return;
@@ -610,9 +628,9 @@ export const ServiceWorkerUpdater: React.FC = () => {
             } else if (registration.installing) {
               watchInstallingWorker(registration);
             }
-            // Check immediately on app open and every 15 minutes thereafter
+            // Check immediately on app open and every 10 minutes thereafter
             triggerCheck();
-            intervalId = window.setInterval(triggerCheck, 15 * 60 * 1000);
+            intervalId = window.setInterval(triggerCheck, 10 * 60 * 1000);
           },
         });
       })

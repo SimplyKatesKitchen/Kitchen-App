@@ -67,8 +67,10 @@ jobs:
           node checks/browser.mjs
 
       - name: Require healthy Cloudflare storefront before publishing forwarding pages
+        env:
+          KITCHEN_URL: ${{ vars.KITCHEN_URL || 'https://simply-kates-kitchen.mynewline2025s.workers.dev/' }}
         run: |
-          KITCHEN_URL=https://simply-kates-kitchen.mynewline2025s.workers.dev/ node checks/uptime.mjs
+          node checks/uptime.mjs
           node checks/legacy.mjs
 
       - name: Upload Pages artifact
