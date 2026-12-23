@@ -18,6 +18,7 @@ const checks = {
   },
   Discovery: async () => {
     const map = await (await get(site + "sitemap.xml")).text();
+    if ((await (await get(site + "kitchen-sitemap.xml")).text()) !== map) throw Error("Sitemap mismatch");
     if (map.includes("#")) throw Error("Unexpected fragment URL");
     for (const path of ["menu", "catering", "meal-prep"]) {
       const url = site + "discover/" + path + "/";

@@ -127,7 +127,7 @@ export default defineConfig(({ command }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: joinBase('index.html'),
-          navigateFallbackDenylist: [/\/discover\//, /^\/api\//, /^\/__\//],
+          navigateFallbackDenylist: [/\.xml(\?|$)/i, /\/discover\//, /^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

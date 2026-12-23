@@ -240,5 +240,6 @@ if (test) {
   assert(home.includes("discover/menu/"));
   writeFileSync("dist/index.html", home);
   writeFileSync("dist/sitemap.xml", map);
+  writeFileSync("dist/kitchen-sitemap.xml", map);
 }
 console.log(urls.length, "public URLs");
