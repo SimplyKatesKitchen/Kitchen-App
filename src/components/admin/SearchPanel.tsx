@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
 import { auth } from "../../lib/firebase";
-const site = (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.github.io/Kitchen-App/');
+const site = (import.meta.env?.VITE_KITCHEN_URL || 'https://simply-kates-kitchen.mynewline2025s.workers.dev/');
 const property = encodeURIComponent(site);
 type Result = {
   keys?: string[];

@@ -86,7 +86,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   navigate,
   scrollPageToTop,
 }) => {
-  const { user, authReady, isAdmin } = useAuth();
+  const { user, profile, authReady, isAdmin, adminTitle } = useAuth();
   const {
     siteConfig,
     orders,
@@ -263,7 +263,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               Simply Kate&apos;s Kitchen Manager
             </h1>
             <p className="text-xs text-[#CBBBC1] mt-1 truncate">
-              Administrator: {user.email}
+              {adminTitle || 'Administrator'}:{' '}
+              {profile?.username ? `@${profile.username} · ` : ''}
+              {user.email}
             </p>
           </div>
 

@@ -7,6 +7,7 @@ import type {
   EventRsvp,
   GiftCard,
   MealPrepSubscription,
+  NotificationPrefs,
   PopupEvent,
   RoutePath,
 } from '../types';
@@ -78,11 +79,20 @@ interface BuildUserFeedParams {
   mySubscriptions: MealPrepSubscription[];
   myEventRsvps: EventRsvp[];
   events: PopupEvent[];
+  preferences?: NotificationPrefs | null;
+  todayIso?: string;
 }
 
 export function buildUserNotifications(params: BuildUserFeedParams): UserNotificationItem[] {
   const items: UserNotificationItem[] = [];
-  const todayIso = today();
+  const seenIds = new Set<string>();
+  const pushUnique = (item: UserNotificationItem) => {
+    if (seenIds.has(item.id)) return;
+    seenIds.add(item.id);
+    items.push(item);
+  };
+  const todayIso = params.todayIso || today();
+  const prefs = params.preferences;
 
   // 1. Live Orders & Pickup Reminders (Signed-in customers)
   if (params.isSignedIn) {
@@ -114,7 +124,7 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
         .filter(Boolean)
         .join(' · ');
 
-      items.push({
+      pushUnique({
         id: `order:${order.id}:${order.status}:${order.paymentStatus}:${pickupNote ? 'due' : 'std'}`,
         category: 'orders',
         priority: order.status === 'ready' || Boolean(pickupNote) ? 'high' : 'normal',
@@ -138,7 +148,7 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
       .slice(0, 6)
       .forEach((inq) => {
         const hasQuote = Boolean(inq.quotedAmountCents || inq.proposalSummary);
-        items.push({
+        pushUnique({
           id: `catering:${inq.id}:${inq.status}:${inq.paymentStatus || 'unpaid'}:${inq.quotedAmountCents || 0}`,
           category: 'rewards',
           priority: hasQuote ? 'high' : 'normal',
@@ -162,7 +172,7 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
 
     // 3. Gift Cards & Meal Prep Subscriptions
     params.myGiftCards.slice(0, 6).forEach((gift) => {
-      items.push({
+      pushUnique({
         id: `gift:${gift.id}:${gift.status}:${gift.paymentStatus}`,
         category: 'rewards',
         priority: gift.status === 'active' ? 'high' : 'normal',
@@ -184,7 +194,7 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
       .filter((sub) => sub.status !== 'cancelled')
       .slice(0, 4)
       .forEach((sub) => {
-        items.push({
+        pushUnique({
           id: `sub:${sub.id}:${sub.status}`,
           category: 'rewards',
           priority: 'normal',
@@ -199,15 +209,18 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
       });
   }
 
-  // 4. Published Kitchen Announcements (visible to everyone)
+  // 4. Published Kitchen Announcements (respects opt-outs for signed-in users except pinned operational notices)
+  const allowGeneralAnnouncements =
+    !prefs || prefs.weeklyMenu || prefs.promotions || prefs.mealPrepUpdates;
   const publishedAnnouncements = params.announcements
     .filter((a) => a.status === 'published')
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 
   publishedAnnouncements.forEach((ann) => {
+    if (!ann.pinned && !allowGeneralAnnouncements) return;
     const targetRoute: RoutePath =
       ann.actionRoute && ann.actionRoute !== 'none' ? ann.actionRoute : 'menu';
-    items.push({
+    pushUnique({
       id: `announcement:${ann.id}`,
       category: 'alerts',
       priority: ann.pinned ? 'high' : 'normal',
@@ -220,7 +233,8 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
     });
   });
 
-  // 5. Upcoming Pop-Up Events & RSVPs
+  // 5. Upcoming Pop-Up Events & RSVPs (always keep events the user RSVPed to; honor popupEvents opt-out for general promos)
+  const allowEventPromos = !prefs || prefs.popupEvents;
   const rsvpEventIds = new Set(params.myEventRsvps.map((r) => r.eventId));
   const upcomingEvents = params.events
     .filter((ev) => ev.status === 'published' && (!ev.date || ev.date >= todayIso))
@@ -228,7 +242,8 @@ export function buildUserNotifications(params: BuildUserFeedParams): UserNotific
 
   upcomingEvents.forEach((ev) => {
     const hasRsvp = rsvpEventIds.has(ev.id);
-    items.push({
+    if (!hasRsvp && !allowEventPromos) return;
+    pushUnique({
       id: `event:${ev.id}:${hasRsvp ? 'rsvp' : 'open'}`,
       category: 'events',
       priority: hasRsvp ? 'high' : 'normal',

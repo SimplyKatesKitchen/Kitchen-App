@@ -72,7 +72,7 @@ async function main(){
   const snap=await snapshot(process.env.FIRESTORE_TOKEN||'',fetch,Number(process.env.READ_CAP||5000))
   const blob=await seal(snap,key)
   const file='sealed/kitchen-'+snap.created.replace(/:/g,'-')+'.skbk'
-  await mkdir('sealed',{mode:0o700})
+  await mkdir('sealed',{recursive:true,mode:0o700})
   await writeFile(file,new Uint8Array(await blob.arrayBuffer()),{flag:'wx',mode:0o600})
   await verify(snap,key,new Blob([new Uint8Array(await readFile(file))]))
   console.log('Verified encrypted Kitchen backup')

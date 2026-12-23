@@ -22,6 +22,7 @@ const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then(
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SplashScreen } from './components/SplashScreen';
 import { ServiceWorkerUpdater } from './components/PWAControls';
+import { OfflineBanner } from './components/OfflineBanner';
 import type { RoutePath } from './types';
 
 const SPLASH_SESSION_KEY = 'sk_splash_entered_v1';
@@ -173,6 +174,7 @@ function RouterShell() {
 
   return (
     <>
+      <OfflineBanner />
       <Layout currentRoute={route} navigate={navigate}>
         <OrderUpdates /><Suspense fallback={<p role="status" className="p-8 text-center">Loading page…</p>}>{renderPage()}</Suspense><MetricsControl />
       </Layout>

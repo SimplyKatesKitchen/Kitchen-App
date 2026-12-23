@@ -134,6 +134,7 @@ export interface NotificationPrefs {
 export interface UserProfile {
   uid: string;
   displayName: string;
+  username?: string | null;
   email: string;
   phone?: string | null;
   preferredContact: 'email' | 'sms' | 'phone';

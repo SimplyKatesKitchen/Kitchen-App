@@ -141,7 +141,7 @@ function Updates({ uid }: { uid: string }) {
       ]
         .filter(Boolean)
         .join(" · ");
-      if (previous || note) void notify(uid);
+      if (previous || note) void notify(uid, `${o.id}:${state}`);
       show((prev) => ({ ...prev, [o.id]: msg }));
     }
   }, [live, day, events]);

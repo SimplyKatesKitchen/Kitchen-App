@@ -113,6 +113,23 @@ export const AdminNotificationsCenterTab: React.FC<
       });
     });
 
+    // 1b. Cancelled orders that still show a paid status (refund check)
+    const cancelledPaid = orders.filter(
+      (o) => o.status === 'cancelled' && o.paymentStatus.startsWith('paid_')
+    );
+    cancelledPaid.slice(0, 6).forEach((order) => {
+      list.push({
+        id: `refund-check:${order.id}:${order.paymentStatus}`,
+        category: 'orders',
+        severity: 'urgent',
+        title: `Check refund · ${order.orderNumber} (${order.customerName})`,
+        body: `Order was cancelled while marked ${order.paymentStatus.replaceAll('_', ' ')} (${formatCurrencyCents(order.subtotalCents)}). Issue or confirm refund in Square/Venmo and update payment status.`,
+        meta: 'Payment reconciliation alert',
+        targetTab: 'orders',
+        actionLabel: 'Review Refund',
+      });
+    });
+
     // 2. Ready-for-pickup & active prep queue summary
     const readyOrders = openOrders.filter((o) => o.status === 'ready');
     if (readyOrders.length > 0) {

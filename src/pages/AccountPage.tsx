@@ -5,6 +5,7 @@ import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTo
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AtSign,
   Award,
   Bell,
   CalendarCheck,
@@ -16,6 +17,7 @@ import {
   Heart,
   LogOut,
   Mail,
+  Pencil,
   RotateCcw,
   Shield,
   ShoppingBag,
@@ -33,6 +35,8 @@ import {
   formatEventDate,
   formatPrice,
   getRewardsTier,
+  normalizeUsername,
+  validateUsername,
 } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
 import {
@@ -67,6 +71,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     profile,
     authReady,
     isAdmin,
+    adminTitle,
     authError,
     clearAuthError,
     signInWithGoogle,
@@ -130,7 +135,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
   const [authSuccess, setAuthSuccess] = useState<string | null>(null);
 
   // Profile form state
+  const [editingProfile, setEditingProfile] = useState(false);
   const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
   const [preferredContact, setPreferredContact] = useState<
     'email' | 'sms' | 'phone'
@@ -149,6 +156,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
   useEffect(() => {
     if (profile) {
       setDisplayName(profile.displayName || '');
+      setUsername(profile.username || '');
       setPhone(profile.phone || '');
       setPreferredContact(profile.preferredContact || 'email');
       setDietaryNotes(profile.dietaryNotes || '');
@@ -162,6 +170,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
       );
     } else if (user) {
       setDisplayName(user.displayName || '');
+      setUsername('');
     }
   }, [profile, user]);
 
@@ -473,49 +482,114 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
   // Signed-in customer profile experience
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setSaveMessage(null);
     setSaveError(null);
+    const usernameCheck = validateUsername(username);
+    if (usernameCheck) {
+      setSaveError(usernameCheck);
+      return;
+    }
+    setSaving(true);
     try {
+      const normalizedHandle = normalizeUsername(username);
       await saveUserProfile({
         displayName,
+        username: normalizedHandle,
         phone,
         preferredContact,
         dietaryNotes,
         notifications,
       });
-      setSaveMessage('Profile and preferences saved.');
-    } catch {
-      setSaveError('Unable to save changes right now. Please try again.');
+      setUsername(normalizedHandle);
+      setSaveMessage('Profile, username, and preferences saved.');
+      setEditingProfile(false);
+    } catch (err) {
+      setSaveError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to save changes right now. Please try again.'
+      );
     } finally {
       setSaving(false);
     }
   };
+
+  const handleUnsubscribeOptional = async () => {
+    setSaving(true);
+    setSaveMessage(null);
+    setSaveError(null);
+    const optedOut: NotificationPrefs = {
+      weeklyMenu: false,
+      popupEvents: false,
+      mealPrepUpdates: false,
+      promotions: false,
+    };
+    setNotifications(optedOut);
+    try {
+      await saveUserProfile({
+        displayName: displayName || profile?.displayName || user.displayName || 'Guest',
+        username: normalizeUsername(username || profile?.username),
+        phone,
+        preferredContact,
+        dietaryNotes,
+        notifications: optedOut,
+      });
+      setSaveMessage('Unsubscribed from all optional kitchen updates. Transactional order alerts remain active.');
+    } catch {
+      setSaveError('Unable to update preferences right now. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const roleBadgeLabel =
+    adminTitle || (myRewards ? getRewardsTier(myRewards.lifetimePoints) : 'Member');
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E8DFE0]">
         <div>
           <p className="text-xs font-semibold text-[#C91852] mb-1">
-            My Account
+            {adminTitle ? `My Account · ${adminTitle}` : 'My Account'}
           </p>
-          <h1 className="font-display text-4xl font-semibold text-[#1F1D1E]">
-            {profile?.displayName || user.displayName || 'Welcome'}
-          </h1>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="font-display text-4xl font-semibold text-[#1F1D1E]">
+              {profile?.displayName || user.displayName || 'Welcome'}
+            </h1>
+            {profile?.username && (
+              <span className="text-sm font-semibold text-[#982043] inline-flex items-center gap-0.5">
+                <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
+                {profile.username}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-[#625A5C]">
             {user.email}
-            {isAdmin && (
-              <>
-                <span className="mx-2" aria-hidden="true">·</span>
-                <span className="text-[#C91852] font-semibold">
-                  Administrator
-                </span>
-              </>
-            )}
+            <span className="mx-2" aria-hidden="true">·</span>
+            <span
+              className={
+                adminTitle
+                  ? 'text-[#C91852] font-semibold'
+                  : 'text-[#4E632B] font-semibold'
+              }
+            >
+              {roleBadgeLabel}
+            </span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingProfile((prev) => !prev);
+              setSaveError(null);
+            }}
+            className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-[#FDF3F5] text-[#1F1D1E] text-xs font-semibold hover:bg-[#F9E5EB] transition-colors inline-flex items-center gap-2"
+          >
+            <Pencil className="w-3.5 h-3.5 text-[#C91852]" />
+            <span>{editingProfile ? 'Close Editor' : 'Edit Profile'}</span>
+          </button>
           {isAdmin && (
             <button
               type="button"
@@ -563,168 +637,340 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
         </div>
       )}
 
-      {/* Profile Form */}
-      <form
-        onSubmit={handleSaveProfile}
-        className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-6"
-      >
-        <div>
-          <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
-            Profile &amp; Contact Settings
-          </h2>
-          <p className="mt-1 text-sm text-[#625A5C]">
-            Your contact information stays private and is never shared with other
-            customers.
-          </p>
+      {/* Profile Summary & Editable Form */}
+      <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
+              Profile &amp; Contact Settings
+            </h2>
+            <p className="mt-1 text-sm text-[#625A5C]">
+              Keep your display name, @username, contact method, and dietary notes up to date. Your contact information stays private.
+            </p>
+          </div>
+          {!editingProfile && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProfile(true);
+                setSaveMessage(null);
+                setSaveError(null);
+              }}
+              className="min-h-[42px] px-5 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-2 self-start sm:self-auto shrink-0"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              <span>Edit Profile</span>
+            </button>
+          )}
         </div>
 
         {saveMessage && (
-          <div className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-sm text-[#3C4D20] flex items-center gap-2">
+          <div
+            role="status"
+            className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-sm text-[#3C4D20] flex items-center gap-2"
+          >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{saveMessage}</span>
           </div>
         )}
         {saveError && (
-          <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-sm text-[#A51141]">
+          <div
+            role="alert"
+            className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-sm text-[#A51141]"
+          >
             {saveError}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <label
-              htmlFor="profile-name"
-              className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
-            >
-              Customer Name
-            </label>
-            <input
-              id="profile-name"
-              type="text"
-              required
-              maxLength={120}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="profile-email"
-              className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
-            >
-              Email Address
-            </label>
-            <input
-              id="profile-email"
-              type="email"
-              disabled
-              value={user.email || ''}
-              className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#F5F1F0] px-3.5 text-sm text-[#625A5C]"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div>
-            <label
-              htmlFor="profile-phone"
-              className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
-            >
-              Phone Number
-            </label>
-            <input
-              id="profile-phone"
-              type="tel"
-              maxLength={40}
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
-              placeholder="(555) 123-4567"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="profile-contact-pref"
-              className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
-            >
-              Preferred Contact Method
-            </label>
-            <select
-              id="profile-contact-pref"
-              value={preferredContact}
-              onChange={(e) =>
-                setPreferredContact(e.target.value as 'email' | 'sms' | 'phone')
-              }
-              className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
-            >
-              <option value="email">Email</option>
-              <option value="sms">Text Message (SMS)</option>
-              <option value="phone">Phone Call</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="profile-dietary"
-            className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
-          >
-            Dietary Notes &amp; Allergies (Optional)
-          </label>
-          <textarea
-            id="profile-dietary"
-            rows={3}
-            maxLength={500}
-            value={dietaryNotes}
-            onChange={(e) => setDietaryNotes(e.target.value)}
-            className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3.5 text-sm"
-            placeholder="Share any preferences or allergies for future ordering…"
-          />
-        </div>
-
-        <div className="pt-4 border-t border-[#E8DFE0]">
-          <h3 className="font-sans text-sm font-semibold text-[#1F1D1E] mb-3">
-            Notification Preferences
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            {(
-              [
-                ['weeklyMenu', 'Weekly menu drops'],
-                ['popupEvents', 'Pop-up event reminders'],
-                ['mealPrepUpdates', 'Meal prep availability updates'],
-                ['promotions', 'Seasonal notes & promotions'],
-              ] as const
-            ).map(([key, label]) => (
-              <label
-                key={key}
-                className="flex items-center gap-3 p-3 rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] cursor-pointer min-h-[48px]"
+        {!editingProfile ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4">
+              <p className="text-xs font-semibold text-[#625A5C]">Display Name</p>
+              <p className="mt-1 font-semibold text-[#1F1D1E]">
+                {profile?.displayName || user.displayName || 'Not set'}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4">
+              <p className="text-xs font-semibold text-[#625A5C]">Username</p>
+              <p className="mt-1 font-semibold text-[#1F1D1E]">
+                {profile?.username ? `@${profile.username}` : 'Not set yet'}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4">
+              <p className="text-xs font-semibold text-[#625A5C]">Account Title</p>
+              <p
+                className={`mt-1 font-semibold ${
+                  adminTitle ? 'text-[#C91852]' : 'text-[#4E632B]'
+                }`}
               >
-                <input
-                  type="checkbox"
-                  checked={notifications[key]}
-                  onChange={(e) =>
-                    setNotifications((prev) => ({
-                      ...prev,
-                      [key]: e.target.checked,
-                    }))
-                  }
-                  className="w-4 h-4 accent-[#C91852]"
-                />
-                <span className="text-[#1F1D1E]">{label}</span>
-              </label>
-            ))}
+                {roleBadgeLabel}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4">
+              <p className="text-xs font-semibold text-[#625A5C]">Phone &amp; Preferred Contact</p>
+              <p className="mt-1 font-medium text-[#1F1D1E]">
+                {profile?.phone || 'No phone on file'} · Prefers{' '}
+                {(profile?.preferredContact || 'email').toUpperCase()}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4 sm:col-span-2">
+              <p className="text-xs font-semibold text-[#625A5C]">Dietary Notes &amp; Allergies</p>
+              <p className="mt-1 text-[#1F1D1E]">
+                {profile?.dietaryNotes || 'None listed. Tap Edit Profile to add allergies or preferences.'}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <form onSubmit={handleSaveProfile} className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label
+                  htmlFor="profile-name"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Display Name
+                </label>
+                <input
+                  id="profile-name"
+                  type="text"
+                  required
+                  maxLength={120}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="profile-username"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Username (@handle)
+                </label>
+                <div className="relative flex items-center">
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-3.5 text-sm font-semibold text-[#982043]"
+                  >
+                    @
+                  </span>
+                  <input
+                    id="profile-username"
+                    type="text"
+                    maxLength={30}
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) =>
+                      setUsername(
+                        e.target.value
+                          .replace(/^@+/, '')
+                          .toLowerCase()
+                          .replace(/[^a-z0-9._-]/g, '')
+                          .slice(0, 30)
+                      )
+                    }
+                    className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] pl-8 pr-3.5 text-sm"
+                    placeholder="your_username"
+                  />
+                </div>
+                <p className="mt-1 text-[11px] text-[#625A5C]">
+                  3–30 characters: lowercase letters, numbers, periods, underscores, or hyphens.
+                </p>
+              </div>
+            </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="min-h-[46px] px-7 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-60"
-        >
-          {saving ? 'Saving…' : 'Save Preferences'}
-        </button>
-      </form>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label
+                  htmlFor="profile-email"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Email Address
+                </label>
+                <input
+                  id="profile-email"
+                  type="email"
+                  disabled
+                  value={user.email || ''}
+                  className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#F5F1F0] px-3.5 text-sm text-[#625A5C]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="profile-title"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Account Role Title
+                </label>
+                <input
+                  id="profile-title"
+                  type="text"
+                  disabled
+                  value={roleBadgeLabel}
+                  className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#F5F1F0] px-3.5 text-sm font-semibold text-[#C91852]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <div>
+                <label
+                  htmlFor="profile-phone"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Phone Number
+                </label>
+                <input
+                  id="profile-phone"
+                  type="tel"
+                  maxLength={40}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
+                  placeholder="(555) 123-4567"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="profile-contact-pref"
+                  className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+                >
+                  Preferred Contact Method
+                </label>
+                <select
+                  id="profile-contact-pref"
+                  value={preferredContact}
+                  onChange={(e) =>
+                    setPreferredContact(e.target.value as 'email' | 'sms' | 'phone')
+                  }
+                  className="w-full min-h-[44px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
+                >
+                  <option value="email">Email</option>
+                  <option value="sms">Text Message (SMS)</option>
+                  <option value="phone">Phone Call</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-dietary"
+                className="block text-xs font-semibold text-[#1F1D1E] mb-1.5"
+              >
+                Dietary Notes &amp; Allergies (Optional)
+              </label>
+              <textarea
+                id="profile-dietary"
+                rows={3}
+                maxLength={500}
+                value={dietaryNotes}
+                onChange={(e) => setDietaryNotes(e.target.value)}
+                className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3.5 text-sm"
+                placeholder="Share any preferences or allergies for future ordering…"
+              />
+            </div>
+
+            <div className="pt-4 border-t border-[#E8DFE0] space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-sans text-sm font-semibold text-[#1F1D1E]">
+                    Communication &amp; Notification Consent
+                  </h3>
+                  <p className="text-xs text-[#625A5C] mt-0.5">
+                    Choose which optional updates show in your Notification Center. Order status updates stay active for open orders. Automated email and paid SMS broadcasts are not active yet.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleUnsubscribeOptional}
+                  className="min-h-[38px] px-3.5 rounded-full border border-[#EBC8D3] bg-[#FDF3F5] text-[11px] font-semibold text-[#982043] hover:bg-[#F9E5EB] whitespace-nowrap shrink-0 self-start"
+                >
+                  Unsubscribe Optional
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                {(
+                  [
+                    ['weeklyMenu', 'Weekly menu drops'],
+                    ['popupEvents', 'Pop-up event reminders'],
+                    ['mealPrepUpdates', 'Meal prep availability updates'],
+                    ['promotions', 'Seasonal notes & promotions'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="flex items-center gap-3 p-3 rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] cursor-pointer min-h-[48px]"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={notifications[key]}
+                      onChange={(e) =>
+                        setNotifications((prev) => ({
+                          ...prev,
+                          [key]: e.target.checked,
+                        }))
+                      }
+                      className="w-4 h-4 accent-[#C91852]"
+                    />
+                    <span className="text-[#1F1D1E]">{label}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={saving}
+                className="min-h-[46px] px-7 rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-60"
+              >
+                {saving ? 'Saving…' : 'Save Profile'}
+              </button>
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  setEditingProfile(false);
+                  setDisplayName(profile?.displayName || user.displayName || '');
+                  setUsername(profile?.username || '');
+                  setPhone(profile?.phone || '');
+                  setPreferredContact(profile?.preferredContact || 'email');
+                  setDietaryNotes(profile?.dietaryNotes || '');
+                  setSaveError(null);
+                }}
+                className="min-h-[46px] px-5 rounded-full border border-[#E8DFE0] bg-white text-sm font-semibold text-[#4E4649] hover:bg-[#FDF3F5]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* Privacy, Data Retention & Account Deletion Guidance (Batch 14) */}
+        <details className="pt-4 border-t border-[#E8DFE0] text-xs text-[#625A5C]">
+          <summary className="cursor-pointer font-semibold text-[#1F1D1E]">
+            Privacy, data retention &amp; account deletion
+          </summary>
+          <div className="mt-2.5 space-y-2 leading-relaxed">
+            <p>
+              Your profile details (name, @username, contact info, dietary notes, and preferences) are private to you and Simply Kate&apos;s authorized administrators. You can edit or clear optional fields above at any time, or manage on-device alerts in{' '}
+              <button
+                type="button"
+                onClick={() => navigate('notifications')}
+                className="underline font-semibold text-[#C91852]"
+              >
+                Notification Center
+              </button>
+              .
+            </p>
+            <p>
+              <strong>Account &amp; data removal:</strong> To request full account deletion, contact Simply Kate&apos;s directly
+              {siteConfig.contactEmail ? ` at ${siteConfig.contactEmail}` : ' via Instagram @simplykates_'}. Completed order and payment accounting records may be retained as required for tax and business bookkeeping, while personal profile details are removed upon request.
+            </p>
+          </div>
+        </details>
+      </section>
 
       {/* App Install & Updates */}
       <div className="bg-[#FDF3F5] border border-[#EBC8D3] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -13,7 +13,7 @@ for(const file of readdirSync('dist',{recursive:true})){
 }
 const html=readFileSync('dist/index.html','utf8').replaceAll(legacy,base)
 writeFileSync('dist/index.html',html)
-writeFileSync("dist/404.html",html)
 writeFileSync('dist/robots.txt','User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
 writeFileSync('dist/_headers','/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n/sw.js\n  Cache-Control: no-cache\n/*.xml\n  Cache-Control: no-cache\n')
 if(!process.argv.includes('--offline-test'))run('checks/discovery.mjs')
+writeFileSync('dist/404.html',readFileSync('dist/index.html','utf8'))

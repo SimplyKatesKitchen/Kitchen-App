@@ -38,7 +38,7 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
 ];
 
 export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }) => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const {
     announcements,
     myOrders,
@@ -72,9 +72,11 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
         mySubscriptions,
         myEventRsvps,
         events,
+        preferences: profile?.notifications,
       }),
     [
       user,
+      profile?.notifications,
       announcements,
       myOrders,
       myInquiries,
@@ -147,7 +149,16 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          {!user && (
+          {user ? (
+            <button
+              type="button"
+              onClick={() => navigate('account')}
+              className="min-h-[44px] px-4 rounded-full border border-[#E8DFE0] bg-white text-xs font-semibold text-[#1B1718] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-2"
+            >
+              <User className="w-4 h-4 text-[#C91852]" />
+              <span>Notification Preferences</span>
+            </button>
+          ) : (
             <button
               type="button"
               onClick={() => navigate('account')}

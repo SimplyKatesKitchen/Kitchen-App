@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CreditCard, Shield, ShoppingBag, Smartphone, Sparkles } from 'lucide-react';
-import { AUTHORIZED_ADMIN_EMAILS } from '../../lib/constants';
+import { AUTHORIZED_ADMIN_EMAILS, getAdminRoleTitle } from '../../lib/constants';
 import { ASK_KATE_CONFIG, isAskKateConfigured } from '../../lib/askKateAdapter';
 import { useAppData } from '../../context/AppDataContext';
 import { AppUpdateCheckerButton, PWAInstallButton } from '../PWAControls';
@@ -150,23 +150,43 @@ export const AdminSettingsTab: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <Shield className="w-5 h-5 text-[#C91852]" />
           <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-            Authorized Administrators
+            Authorized Administrators &amp; Role Titles
           </h3>
         </div>
         <p className="text-sm text-[#625A5C]">
           Enforced by Firestore security rules with verified email checks. Both
-          accounts hold equal administrative privileges:
+          accounts hold full administrative privileges with distinct profile titles:
         </p>
         <ul className="space-y-2 pt-1 text-sm font-medium text-[#1F1D1E]">
-          {AUTHORIZED_ADMIN_EMAILS.map((email) => (
-            <li
-              key={email}
-              className="rounded-xl bg-[#FCF9F7] border border-[#E8DFE0] px-4 py-2.5"
-            >
-              {email}
-            </li>
-          ))}
+          {AUTHORIZED_ADMIN_EMAILS.map((email) => {
+            const title = getAdminRoleTitle(email, true) || 'Administrator';
+            return (
+              <li
+                key={email}
+                className="rounded-xl bg-[#FCF9F7] border border-[#E8DFE0] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>{email}</span>
+                <span className="text-xs font-semibold text-[#C91852]">
+                  {title}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+        <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-4 text-xs text-[#4E4649] space-y-1.5 leading-relaxed">
+          <p className="font-semibold text-[#1F1D1E]">
+            Security, MFA &amp; Future Staff Access Readiness
+          </p>
+          <p>
+            • <strong>Admin 2-Step Verification (MFA):</strong> Both admin accounts sign in via Google. Keep Google 2-Step Verification enabled on both Google accounts (plus GitHub 2FA on repository maintainers).
+          </p>
+          <p>
+            • <strong>Private Vault &amp; Access Boundaries:</strong> Internal kitchen notes stay isolated in <code className="bg-white px-1 rounded">/staffNotes</code>, payment verification requires manual Square/Venmo receipt matching, and no additional staff roles are active until explicitly added to Firestore rules.
+          </p>
+          <p>
+            • <strong>Multi-Location Readiness:</strong> Current pickup windows and pop-up venues operate under one kitchen database. Expanding to separate kitchens later will add a <code className="bg-white px-1 rounded">locationId</code> partition on orders, inventory, and staff roles before granting new logins.
+          </p>
+        </div>
       </section>
 
       {/* PWA & Update Push Management */}
@@ -218,18 +238,24 @@ export const AdminSettingsTab: React.FC = () => {
       {/* External Configuration Reminders */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-2 text-sm text-[#625A5C]">
         <h3 className="font-display text-2xl font-semibold text-[#1F1D1E] mb-2">
-          External Configuration Checklist
+          Production Hosting &amp; External Checklist
         </h3>
         <ul className="list-disc list-inside space-y-1.5 leading-relaxed">
-          <li>Enable Email/Password sign-in in Firebase Console if desired alongside Google Sign-In.</li>
           <li>
-            Add <strong className="text-[#1F1D1E]">simplykateskitchen.github.io</strong> to Firebase Authentication Authorized Domains.
+            Primary production storefront runs at root on Cloudflare Workers:{' '}
+            <strong className="text-[#1F1D1E]">https://simply-kates-kitchen.mynewline2025s.workers.dev/</strong>.
           </li>
           <li>
-            In GitHub repo <strong className="text-[#1F1D1E]">SimplyKatesKitchen/Kitchen-App</strong>, set Pages Source to <strong>GitHub Actions</strong>.
+            Legacy GitHub Pages (<strong className="text-[#1F1D1E]">simplykateskitchen.github.io/Kitchen-App/</strong>) acts strictly as a forwarding mirror and unregisters old service workers after live Cloudflare uptime checks pass.
           </li>
           <li>
-            When moving to <strong className="text-[#1F1D1E]">simplykateskitchen.shop</strong>, set <code className="text-xs">VITE_BASE_PATH=&quot;/&quot;</code> and update DNS + Firebase Authorized Domains.
+            After publishing major menu changes, trigger a Cloudflare production rebuild so static <code className="text-xs">/discover/</code> search pages and sitemaps stay fresh (the live app itself reads Firestore immediately).
+          </li>
+          <li>
+            When Kate is ready to connect <strong className="text-[#1F1D1E]">simplykateskitchen.shop</strong>, attach the custom domain in Cloudflare, add it to Firebase Authorized Domains, and keep DNS untouched until ready.
+          </li>
+          <li>
+            Square and Venmo remain manual checkout links until Kate explicitly completes Square Merchant OAuth authorization.
           </li>
         </ul>
       </section>

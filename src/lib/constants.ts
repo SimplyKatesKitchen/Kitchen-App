@@ -5,6 +5,22 @@ export const AUTHORIZED_ADMIN_EMAILS = [
   'mynewline2025s@gmail.com',
 ] as const;
 
+export const ADMIN_ROLE_TITLES: Record<string, string> = {
+  'simplykatesllc@gmail.com': 'Master Chef',
+  'mynewline2025s@gmail.com': 'Administrator',
+};
+
+export function getAdminRoleTitle(
+  email?: string | null,
+  isAdmin?: boolean
+): string | null {
+  const normalized = (email || '').trim().toLowerCase();
+  if (normalized && Object.hasOwn(ADMIN_ROLE_TITLES, normalized)) {
+    return ADMIN_ROLE_TITLES[normalized];
+  }
+  return isAdmin ? 'Administrator' : null;
+}
+
 export function resolveAssetPath(path: string): string {
   if (!path) return '';
   if (
@@ -16,7 +32,7 @@ export function resolveAssetPath(path: string): string {
   ) {
     return path;
   }
-  const base = import.meta.env.BASE_URL || '/';
+  const base = import.meta.env?.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
   if (normalizedBase !== '/' && path.startsWith(normalizedBase)) {
     return path;
@@ -270,7 +286,7 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   instagramUrl: 'https://www.instagram.com/simplykates_/',
   tiktokUrl: '',
   facebookUrl: '',
-  websiteUrl: (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.github.io/Kitchen-App/'),
+  websiteUrl: (import.meta.env?.VITE_KITCHEN_URL || 'https://simply-kates-kitchen.mynewline2025s.workers.dev/'),
   contactEmail: '',
   contactPhone: '',
   serviceArea: '',
@@ -403,12 +419,22 @@ export const FUTURE_ROADMAP_MODULES = [
     tab: 'overview',
   },
   {
-    name: 'Direct Square POS Webhook Auto-Reconciliation',
-    phase: 'Roadmap (Next)',
+    name: 'Weekly Kitchen Plan, 4-Week Forecast, Waste & Suppliers',
+    phase: 'Active (Live)',
+    tab: 'operations',
+  },
+  {
+    name: 'Cloudflare Production Hosting, Discovery SEO & Nightly Vault Prep',
+    phase: 'Active (Live)',
+    tab: 'settings',
+  },
+  {
+    name: 'Direct Square Merchant OAuth & Webhook Auto-Reconciliation',
+    phase: 'Deferred (Awaiting Kate’s Square Auth)',
     tab: null,
   },
   {
-    name: 'Automated Two-Way SMS Gateway & Delivery Routing',
+    name: 'Automated Email / Background Push & Paid SMS Gateway',
     phase: 'Roadmap (Next)',
     tab: null,
   },

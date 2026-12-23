@@ -22,7 +22,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { AUTHORIZED_ADMIN_EMAILS } from '../lib/constants';
+import { AUTHORIZED_ADMIN_EMAILS, getAdminRoleTitle } from '../lib/constants';
 import {
   OperationType,
   auth,
@@ -31,7 +31,12 @@ import {
   handleFirestoreError,
   testConnection,
 } from '../lib/firebase';
-import { clampText, LIMITS } from '../lib/validation';
+import {
+  clampText,
+  LIMITS,
+  normalizeUsername,
+  validateUsername,
+} from '../lib/validation';
 import type { NotificationPrefs, UserProfile } from '../types';
 
 interface AuthContextValue {
@@ -39,6 +44,7 @@ interface AuthContextValue {
   profile: UserProfile | null;
   authReady: boolean;
   isAdmin: boolean;
+  adminTitle: string | null;
   authError: string | null;
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -54,12 +60,36 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   saveUserProfile: (updates: {
     displayName: string;
+    username?: string;
     phone?: string;
     preferredContact: 'email' | 'sms' | 'phone';
     dietaryNotes?: string;
     notifications: NotificationPrefs;
   }) => Promise<void>;
   toggleFavoriteMenuItem: (menuItemId: string) => Promise<void>;
+}
+
+const USERNAME_STORAGE_PREFIX = 'sk_profile_username_v1_';
+
+function readCachedUsername(uid: string): string {
+  try {
+    return normalizeUsername(localStorage.getItem(`${USERNAME_STORAGE_PREFIX}${uid}`));
+  } catch {
+    return '';
+  }
+}
+
+function writeCachedUsername(uid: string, username: string): void {
+  try {
+    const clean = normalizeUsername(username);
+    if (clean) {
+      localStorage.setItem(`${USERNAME_STORAGE_PREFIX}${uid}`, clean);
+    } else {
+      localStorage.removeItem(`${USERNAME_STORAGE_PREFIX}${uid}`);
+    }
+  } catch {
+    // ignore storage limits
+  }
 }
 
 const DEFAULT_NOTIFICATIONS: NotificationPrefs = {
@@ -150,6 +180,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [user]);
 
   const isAdmin = authReady && (isEmailAdmin || (!!user && user.uid === adminUid));
+  const adminTitle = useMemo(
+    () => (isAdmin ? getAdminRoleTitle(user?.email, isAdmin) : null),
+    [user?.email, isAdmin]
+  );
 
   const ensureProfileLoaded = useCallback(async (firebaseUser: User, current: () => boolean) => {
     const profilePath = `users/${firebaseUser.uid}`;
@@ -157,8 +191,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const ref = doc(db, 'users', firebaseUser.uid);
       const snap = await getDoc(ref);
       if (!current()) return;
+      const cachedUsername = readCachedUsername(firebaseUser.uid);
       if (snap.exists()) {
-        setProfile(snap.data() as UserProfile);
+        const data = snap.data() as UserProfile;
+        const resolvedUsername = normalizeUsername(data.username) || cachedUsername;
+        if (resolvedUsername) writeCachedUsername(firebaseUser.uid, resolvedUsername);
+        setProfile({
+          ...data,
+          username: resolvedUsername || null,
+        });
       } else {
         const newProfile = {
           uid: firebaseUser.uid,
@@ -178,7 +219,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         track('signup');
         const created = await getDoc(ref);
         if (current() && created.exists()) {
-          setProfile(created.data() as UserProfile);
+          const data = created.data() as UserProfile;
+          setProfile({
+            ...data,
+            username: normalizeUsername(data.username) || cachedUsername || null,
+          });
         }
       }
     } catch (error) {
@@ -346,6 +391,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const saveUserProfile = useCallback(
     async (updates: {
       displayName: string;
+      username?: string;
       phone?: string;
       preferredContact: 'email' | 'sms' | 'phone';
       dietaryNotes?: string;
@@ -354,26 +400,66 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!auth.currentUser) {
         throw new Error('Please sign in to save your profile.');
       }
+      const usernameError = validateUsername(updates.username);
+      if (usernameError) {
+        throw new Error(usernameError);
+      }
       const uid = auth.currentUser.uid;
+      const cleanName = clampText(updates.displayName, LIMITS.displayName);
+      const cleanUsername = normalizeUsername(updates.username);
       const ref = doc(db, 'users', uid);
+
+      const basePayload = {
+        displayName: cleanName,
+        email: clampText(auth.currentUser.email || '', LIMITS.email),
+        phone: clampText(updates.phone, LIMITS.phone),
+        preferredContact: updates.preferredContact,
+        dietaryNotes: clampText(updates.dietaryNotes, LIMITS.dietaryNotes),
+        notifications: {
+          weeklyMenu: Boolean(updates.notifications.weeklyMenu),
+          popupEvents: Boolean(updates.notifications.popupEvents),
+          mealPrepUpdates: Boolean(updates.notifications.mealPrepUpdates),
+          promotions: Boolean(updates.notifications.promotions),
+        },
+        updatedAt: serverTimestamp(),
+      };
+
       try {
-        await updateDoc(ref, {
-          displayName: clampText(updates.displayName, LIMITS.displayName),
-          email: clampText(auth.currentUser.email || '', LIMITS.email),
-          phone: clampText(updates.phone, LIMITS.phone),
-          preferredContact: updates.preferredContact,
-          dietaryNotes: clampText(updates.dietaryNotes, LIMITS.dietaryNotes),
-          notifications: {
-            weeklyMenu: Boolean(updates.notifications.weeklyMenu),
-            popupEvents: Boolean(updates.notifications.popupEvents),
-            mealPrepUpdates: Boolean(updates.notifications.mealPrepUpdates),
-            promotions: Boolean(updates.notifications.promotions),
-          },
-          updatedAt: serverTimestamp(),
-        });
+        try {
+          await updateDoc(ref, {
+            ...basePayload,
+            username: cleanUsername || null,
+          });
+        } catch (err) {
+          const code =
+            typeof err === 'object' && err && 'code' in err
+              ? String((err as { code: unknown }).code)
+              : '';
+          // Graceful fallback if live Firestore rules have not been updated with optional `username` yet
+          if (code === 'permission-denied') {
+            await updateDoc(ref, basePayload);
+          } else {
+            throw err;
+          }
+        }
+
+        writeCachedUsername(uid, cleanUsername);
+
+        if (cleanName && auth.currentUser.displayName !== cleanName) {
+          try {
+            await updateProfile(auth.currentUser, { displayName: cleanName });
+          } catch {
+            // Firestore write succeeded; ignore non-blocking Auth displayName sync issue
+          }
+        }
+
         const refreshed = await getDoc(ref);
         if (auth.currentUser?.uid === uid && refreshed.exists()) {
-          setProfile(refreshed.data() as UserProfile);
+          const data = refreshed.data() as UserProfile;
+          setProfile({
+            ...data,
+            username: normalizeUsername(data.username) || cleanUsername || null,
+          });
         }
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
@@ -424,6 +510,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       profile,
       authReady,
       isAdmin,
+      adminTitle,
       authError,
       clearAuthError,
       signInWithGoogle,
@@ -441,6 +528,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       profile,
       authReady,
       isAdmin,
+      adminTitle,
       authError,
       clearAuthError,
       signInWithGoogle,

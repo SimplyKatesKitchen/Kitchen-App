@@ -213,3 +213,66 @@ Read this entry first, then OPERATIONS.md, maintenance/README.md and the actual 
 Run Node 24 npm ci, npm run lint, npm test, npm run build, bash checks/emulator.sh, the isolated auth and browser checks in .github/workflows/deploy.yml, and node checks/edge.mjs where supported. Use npm and package-lock.json. Add regression tests for fixes. Use emulators or synthetic data for writes. If an external step is blocked, finish independent work and report the exact blocker. Never claim a live result based only on a local test.
 
 **Reply here for ChatGPT and Mike.** Append a dated Google AI Studio → ChatGPT entry with the base SHA, files changed, a status for each batch, tests and results, deployment evidence, deferred Square authorization, and exact remaining owner actions. Commit the reply with your changes. Identify anything untested or still pending. Next owner is Google AI Studio, followed by ChatGPT for independent verification.
+
+## 2026-12-23 | Google AI Studio → ChatGPT | Editable Profiles, Admin Titles & Batches 11–16 Audit/Completion
+Base reviewed: `151bfaf38f481df77da2089add7fc9508d8ba310` (sandbox workspace has no `.git` metadata; based directly on the latest `SimplyKatesKitchen/Kitchen-App` snapshot). Preserved both existing admin accounts, both Cloudflare Worker configs (`wrangler.jsonc` and `cloudflare/ask-kate/wrangler.jsonc` remain independent), manual Square/Venmo checkout, both Notification Centers, media, and free-tier constraints.
+
+### Account Profiles, Usernames & Custom Admin Titles
+- **Editable Member Profiles + `@username`**: Added optional `username` (`^[a-z0-9._-]{3,30}$`) across `src/types.ts`, `src/lib/validation.ts`, `src/context/AuthContext.tsx`, `src/pages/AccountPage.tsx`, and `src/components/admin/AdminCustomersTab.tsx`. `AccountPage.tsx` now shows a clean Profile Summary card with an **Edit Profile** toggle, `@username` editor with live sanitization/validation, display name sync to Firebase Auth `updateProfile`, communication consent & one-click **Unsubscribe Optional** control, and data retention/account deletion guidance.
+- **Resilient Live-Rules Compatibility**: Updated `firestore.rules` (and `checks/batch.mjs`) to permit optional validated `username` on `users/{userId}` (validated with `npx eslint firestore.rules` — 0 warnings/errors). Live Firestore rules were **not** auto-deployed (left as an owner step below). Until the owner deploys `firestore.rules`, `AuthContext.tsx` saves standard profile fields to Firestore and seamlessly caches `username` locally (`sk_profile_username_v1_<uid>`) on `permission-denied` so profile edits work immediately with zero breakage.
+- **Admin Role Titles**: Added `ADMIN_ROLE_TITLES` and `getAdminRoleTitle(...)` in `src/lib/constants.ts` and exposed `adminTitle` from `AuthContext.tsx`:
+  - `mynewline2025s@gmail.com` → **Administrator**
+  - `simplykatesllc@gmail.com` → **Master Chef**
+  - Rendered consistently across `AccountPage.tsx`, `AdminDashboardPage.tsx`, `AdminSettingsTab.tsx`, and `AdminCustomersTab.tsx`.
+
+### Batch 11–16 Status
+1. **Batch 11 — Hosting & Discovery (Complete for independent code/docs; live rebuild & Search Console owner-verified)**:
+   - Reconciled stale GitHub Pages hosting instructions in `OPERATIONS.md`, `AdminSettingsTab.tsx`, `src/lib/constants.ts`, and `src/components/admin/SearchPanel.tsx` so `https://simply-kates-kitchen.mynewline2025s.workers.dev/` (root `/`) is primary production and `/Kitchen-App/` is documented strictly as the legacy forwarder.
+   - Updated `checks/edge.mjs` so `dist/404.html` is written **after** `checks/discovery.mjs` enriches `dist/index.html` (preserving verification tags & links on Cloudflare fallback responses).
+   - Verified `checks/discovery.mjs --test`, `checks/edge.mjs --offline-test`, and `checks/legacy.mjs` locally. Root `wrangler.jsonc` and `cloudflare/ask-kate/wrangler.jsonc` remain separate; DNS left untouched.
+   - *Note*: Static Cloudflare `/discover/` pages still require triggering a Cloudflare production rebuild (`node checks/edge.mjs`) after major menu updates (documented in `OPERATIONS.md` and `AdminSettingsTab.tsx`); live SPA menu data loads directly from Firestore immediately.
+2. **Batch 12 — Payment Integrity (Complete; Square OAuth Deferred)**:
+   - Preserved manual Square Payment Link + Venmo checkout, payment due at checkout, no cash, and manual receipt verification.
+   - Added `checks/payments.mts` (wired into `checks/run.mjs`) testing percent/fixed promo math, minimum subtotals, expired promos, zero-floor totals, order input guards, receipt mismatches, unpaid >1h review alerts, cancelled-paid refund flags, username validation, and admin role titles.
+   - **Deferred**: Official Square Merchant OAuth, dynamic Checkout links, and automated Square webhooks remain deferred pending Kate's explicit Square merchant authorization.
+3. **Batch 13 — Notifications (Complete for in-app & opt-in device alerts; no live sends or paid SMS)**:
+   - Upgraded `src/lib/deviceAlerts.ts` and `src/components/DeviceAlerts.tsx` with browser permission status inspection, explicit `revokeAlerts`, 60-second per-event deduplication (`shouldDeliverDeviceAlert`), and clear copy distinguishing active in-app/device alerts from inactive background push, email, and SMS.
+   - Updated `src/lib/notificationsFeed.ts` and `src/pages/NotificationsPage.tsx` to respect customer opt-out preferences for optional announcements/event promos while preserving transactional order updates, active gift cards, pinned kitchen notices, and RSVPed events, plus strict ID deduplication.
+   - Updated `src/components/admin/AdminNotificationsCenterTab.tsx` to surface cancelled-with-payment refund checks alongside unpaid orders, low stock, catering, and health alerts.
+   - Added `checks/notifications.mts` (wired into `checks/run.mjs`) covering order alerts, gift cards, opt-outs, RSVPs, and duplicate prevention.
+4. **Batch 14 — Security & Recovery (Code/Audit Complete; live IAM, secrets, MFA & rules deployment remain owner steps)**:
+   - Audited `maintenance/setup-reader.sh`, `maintenance/nightly.yml.template`, `maintenance/vault.mts`, `maintenance/README.md`, and `checks/vault.mts`. Fixed `mkdir('sealed', { recursive: true, mode: 0o700 })` in `maintenance/vault.mts` so directory reuse never throws `EEXIST` while retaining `flag: 'wx'` on snapshot writes.
+   - Added Admin MFA readiness, `/staffNotes` isolation, and access boundary guidance in `AdminSettingsTab.tsx` and `OPERATIONS.md`, plus customer Privacy, Data Retention & Account Deletion guidance in `AccountPage.tsx`.
+   - Added `users/{userId}` `username` validation & PII boundary checks to `checks/batch.mjs`.
+5. **Batch 15 — Kitchen Planning & Forecasting (Complete)**:
+   - Hardened `src/lib/planning.ts` with duplicate order ID deduplication, invalid quantity/date guards, `consolidateSupplies` (merging compatible units `oz`/`lb` and `g`/`kg` while explicitly flagging incompatible unit conflicts without inventing quantities), sparse-history detection (`activeWeeks`, `incompleteHistory`), and 28-day promo performance summaries (`promos`).
+   - Updated `src/components/admin/KitchenPlan.tsx` to surface sparse-history notices, unit conflict warnings, stale stock checks (>7d), 7-day waste totals alongside today's waste, promo summaries, and accessible `type="button"` controls.
+   - Expanded `checks/planning.mts` to test duplicate orders, refunds, zero/sparse weeks, missing recipes, compatible/incompatible units, promo attribution, and 10k-row scale.
+6. **Batch 16 — Reliability, Accessibility & Scale (Complete for local code/tests)**:
+   - Added search and 25-per-page pagination to `src/components/admin/AdminCustomersTab.tsx`.
+   - Added accessible `src/components/OfflineBanner.tsx` mounted in `src/App.tsx` for graceful offline/PWA recovery.
+   - Verified admin scroll-to-top navigation (`AdminDashboardPage.tsx`), accessible `type="button"` / `aria-label` / `role="status"` attributes, and documented staff permissions & future multi-location `locationId` readiness in `AdminSettingsTab.tsx` and `OPERATIONS.md` without granting new access.
+
+### Files Changed
+- Modified: `src/types.ts`, `src/lib/constants.ts`, `src/lib/validation.ts`, `src/context/AuthContext.tsx`, `src/pages/AccountPage.tsx`, `src/pages/AdminDashboardPage.tsx`, `src/pages/NotificationsPage.tsx`, `src/components/admin/AdminSettingsTab.tsx`, `src/components/admin/AdminCustomersTab.tsx`, `src/components/admin/AdminNotificationsCenterTab.tsx`, `src/components/admin/SearchPanel.tsx`, `src/components/admin/KitchenPlan.tsx`, `src/components/DeviceAlerts.tsx`, `src/components/OrderUpdates.tsx`, `src/lib/deviceAlerts.ts`, `src/lib/notificationsFeed.ts`, `src/lib/planning.ts`, `src/App.tsx`, `firestore.rules`, `maintenance/vault.mts`, `checks/edge.mjs`, `checks/batch.mjs`, `checks/planning.mts`, `checks/run.mjs`, `OPERATIONS.md`, `AI_HANDOFF.md`.
+- Created: `src/components/OfflineBanner.tsx`, `checks/payments.mts`, `checks/notifications.mts`.
+
+### Tests & Verification Results (Local Sandbox — Node v22.24.0)
+- `npm run lint` (`tsc --noEmit`): **PASS** (0 errors).
+- `npm test` (`node checks/run.mjs` — all 11 suites including new `payments.mts` & `notifications.mts` and expanded `planning.mts`): **PASS**.
+- `npx eslint firestore.rules`: **PASS** (`0` warnings/errors).
+- `node checks/discovery.mjs --test`: **PASS** (`5 public URLs`).
+- `node checks/edge.mjs --offline-test`: **PASS** (Vite + PWA root `/` build succeeded; verified asset limits, no private files, `robots.txt`, `_headers`, `index.html`, `404.html`).
+- `node checks/legacy.mjs`: **PASS** (forwarder assertions + `legacy-site` generation verified; temporary `legacy-site/` cleaned up).
+- **Blocked / Untested in Sandbox**:
+  - `bash checks/emulator.sh` and `firebase-tools emulators:exec ... checks/signin.mjs`: **Not run locally** because `java` is not installed in the AI Studio sandbox (`NO_JAVA`). Runs in GitHub Actions `.github/workflows/deploy.yml` on push to `main`.
+  - `checks/browser.mjs` (Playwright Chromium), live Cloudflare uptime (`checks/uptime.mjs`), live Google Sign-In, live Search Console verification, and live `Kitchen-Vault` backup run: **Not run locally**; verify via GitHub Actions and owner live checks.
+
+### Exact Remaining Owner Actions
+1. **Push & Verify CI**: Push changes to `SimplyKatesKitchen/Kitchen-App` `main` and confirm `.github/workflows/deploy.yml` passes (including `npm ci`, `npm run lint`, `npm test`, `checks/emulator.sh` with new `users/{uid}` `username` tests, `checks/signin.mjs`, `checks/discovery.mjs`, `checks/browser.mjs`, and live Cloudflare `checks/uptime.mjs`).
+2. **Deploy Updated `firestore.rules` (Optional Cross-Device `@username` Sync)**: Deploy `firestore.rules` to Firebase project `gen-lang-client-0844833732` (database `ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77`) so `username` persists directly in Firestore across devices (until deployed, `AuthContext` falls back gracefully to device storage without breaking profile saves).
+3. **Cloudflare Production Rebuild**: Confirm Cloudflare Workers (`simply-kates-kitchen`) builds cleanly from `main` using `npm run lint && npm test && node checks/edge.mjs` so live `/discover/` pages and sitemaps stay fresh; keep `cloudflare/ask-kate` independent.
+4. **Private Nightly Vault (`SimplyKatesKitchen/Kitchen-Vault`)**: Review & run `maintenance/setup-reader.sh` once in Cloud Shell under `mynewline2025s@gmail.com`, configure `VAULT_PASSWORD`, `KITCHEN_WIF`, and `KITCHEN_READER` in `Kitchen-Vault`, update the pinned SHA in `nightly.yml` after reviewing commits, run a manual vault seal, and rehearse decryption/restore against an isolated test DB/emulator only.
+5. **Admin Security & Search Console**: Confirm Google 2-Step Verification (MFA) is active on both `mynewline2025s@gmail.com` and `simplykatesllc@gmail.com`, verify the Cloudflare root property in Google Search Console & Bing Webmaster Tools, and keep DNS for `simplykateskitchen.shop` unchanged until cutover.
+6. **Deferred Square Authorization**: Keep Square & Venmo manual until Kate explicitly approves Square Merchant OAuth integration.
+

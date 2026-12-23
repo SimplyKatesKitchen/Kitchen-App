@@ -339,6 +339,29 @@ try {
   );
   await assertFails(read(u, "receipts/paid_square_ABCD"));
   console.log("Inventory, slot race, cutoff and receipt checks passed");
+  const profileBase = {
+    uid: "owner",
+    displayName: "Owner Name",
+    email,
+    phone: "",
+    preferredContact: "email",
+    dietaryNotes: "",
+    notifications: {
+      weeklyMenu: true,
+      popupEvents: true,
+      mealPrepUpdates: false,
+      promotions: false,
+    },
+    memberSince: t,
+    updatedAt: t,
+  };
+  await set(u, "users/owner", profileBase);
+  await change(u, "users/owner", { username: "kate_fan.1" });
+  await assertFails(change(u, "users/owner", { username: "ab" }));
+  await assertFails(change(u, "users/owner", { username: "Bad Handle!" }));
+  await assertFails(change(other, "users/owner", { username: "stolen" }));
+  await assertFails(read(other, "users/owner"));
+  console.log("User profile username validation and privacy passed");
 } finally {
   await env.cleanup();
 }

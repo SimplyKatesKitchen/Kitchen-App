@@ -2,6 +2,7 @@ import type { MenuCategory, EventType } from '../types';
 
 export const EMAIL_REGEX = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+export const USERNAME_REGEX = /^[a-z0-9._-]{3,30}$/;
 
 export const LIMITS = {
   menuName: 120,
@@ -21,6 +22,7 @@ export const LIMITS = {
   additionalRequests: 2000,
   adminNotes: 2000,
   displayName: 120,
+  username: 30,
   dietaryNotes: 500,
   businessName: 120,
   tagline: 180,
@@ -62,6 +64,31 @@ export function sanitizeId(prefix: string): string {
 
 export function clampText(value: string | null | undefined, max: number): string {
   return (value ?? '').trim().slice(0, max);
+}
+
+export function normalizeUsername(value: string | null | undefined): string {
+  return (value ?? '')
+    .trim()
+    .replace(/^@+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, '')
+    .slice(0, LIMITS.username);
+}
+
+export function validateUsername(value: string | null | undefined): string | null {
+  const raw = (value ?? '').trim().replace(/^@+/, '');
+  if (!raw) return null;
+  const normalized = raw.toLowerCase();
+  if (normalized.length < 3) {
+    return 'Username must be at least 3 characters (letters, numbers, ., _, or -).';
+  }
+  if (normalized.length > LIMITS.username) {
+    return `Username must be ${LIMITS.username} characters or fewer.`;
+  }
+  if (!USERNAME_REGEX.test(normalized)) {
+    return 'Username can only use letters, numbers, periods, underscores, and hyphens.';
+  }
+  return null;
 }
 
 export function formatPrice(priceCents?: number | null, priceLabel?: string | null): string {
