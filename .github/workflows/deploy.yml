@@ -66,10 +66,15 @@ jobs:
           npm install --prefix checks --ignore-scripts --no-save --package-lock=false playwright-core@1.56.1
           node checks/browser.mjs
 
+      - name: Require healthy Cloudflare storefront before publishing forwarding pages
+        run: |
+          KITCHEN_URL=https://simply-kates-kitchen.mynewline2025s.workers.dev/ node checks/uptime.mjs
+          node checks/legacy.mjs
+
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ./dist
+          path: ./legacy-site
 
   deploy:
     permissions:
