@@ -149,6 +149,8 @@
       "properties": {
         "uid": { "type": "string", "maxLength": 128 },
         "displayName": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "pattern": "^[a-z0-9._-]{3,30}$", "maxLength": 30 },
+        "photoUrl": { "type": "string", "maxLength": 160000 },
         "email": { "type": "string", "maxLength": 160 },
         "phone": { "type": "string", "maxLength": 40 },
         "preferredContact": { "type": "string", "enum": ["email", "sms", "phone"] },

@@ -357,11 +357,17 @@ try {
   };
   await set(u, "users/owner", profileBase);
   await change(u, "users/owner", { username: "kate_fan.1" });
+  await change(u, "users/owner", { photoUrl: "https://example.com/avatar.webp" });
+  await change(u, "users/owner", { photoUrl: "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=" });
+  await change(u, "users/owner", { photoUrl: "" });
+  await assertFails(change(u, "users/owner", { photoUrl: "javascript:alert(1)" }));
+  await assertFails(change(u, "users/owner", { photoUrl: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" }));
+  await assertFails(change(other, "users/owner", { photoUrl: "https://example.com/hack.jpg" }));
   await assertFails(change(u, "users/owner", { username: "ab" }));
   await assertFails(change(u, "users/owner", { username: "Bad Handle!" }));
   await assertFails(change(other, "users/owner", { username: "stolen" }));
   await assertFails(read(other, "users/owner"));
-  console.log("User profile username validation and privacy passed");
+  console.log("User profile username, photoUrl validation and privacy passed");
 } finally {
   await env.cleanup();
 }

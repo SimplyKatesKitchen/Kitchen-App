@@ -58,7 +58,7 @@ export default defineConfig(({ command }) => {
           theme_color: '#FDF4F6',
           background_color: '#000000',
           display: 'standalone',
-          display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'any',
           start_url: basePath,
           scope: basePath,

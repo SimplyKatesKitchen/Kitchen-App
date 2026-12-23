@@ -3,12 +3,13 @@ import {PickupCalendar} from '../components/OrderUpdates'
 import {NutritionPlanner} from '../components/Nutrition'
 import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTools'
 import { PaymentOptions } from '../components/PaymentOptions';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AtSign,
   Award,
   Bell,
   CalendarCheck,
+  Camera,
   CheckCircle2,
   CreditCard,
   ExternalLink,
@@ -24,6 +25,7 @@ import {
   Smartphone,
   Star,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -38,7 +40,9 @@ import {
   normalizeUsername,
   validateUsername,
 } from '../lib/validation';
+import { compressAvatarFile } from '../lib/imageUpload';
 import { SmartImage } from '../components/SmartImage';
+import { UserAvatar } from '../components/UserAvatar';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
@@ -69,6 +73,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
   const {
     user,
     profile,
+    resolvedPhotoUrl,
     authReady,
     isAdmin,
     adminTitle,
@@ -82,6 +87,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     resendVerificationEmail,
     signOut,
     saveUserProfile,
+    updateUserPhoto,
     toggleFavoriteMenuItem,
   } = useAuth();
   const {
@@ -152,6 +158,10 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (profile) {
@@ -542,40 +552,121 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     }
   };
 
+  const handlePhotoFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoFeedback(null);
+    setPhotoError(null);
+    try {
+      const compressed = await compressAvatarFile(file);
+      await updateUserPhoto(compressed.dataUrl);
+      setPhotoFeedback(`Profile photo updated (${compressed.sizeKB} KB).`);
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not update profile photo. Please try a JPG, PNG, or WebP image.'
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setPhotoBusy(true);
+    setPhotoFeedback(null);
+    setPhotoError(null);
+    try {
+      await updateUserPhoto('');
+      setPhotoFeedback('Profile photo removed.');
+    } catch {
+      setPhotoError('Unable to remove profile photo right now.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleUseGooglePhoto = async () => {
+    setPhotoBusy(true);
+    setPhotoFeedback(null);
+    setPhotoError(null);
+    try {
+      await updateUserPhoto(null);
+      setPhotoFeedback('Restored your Google account photo.');
+    } catch {
+      setPhotoError('Unable to restore your Google photo right now.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   const roleBadgeLabel =
     adminTitle || (myRewards ? getRewardsTier(myRewards.lifetimePoints) : 'Member');
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-16 space-y-8">
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/*"
+        onChange={handlePhotoFileChange}
+        className="sr-only"
+        aria-label="Upload profile photo"
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-[#E8DFE0]">
-        <div>
-          <p className="text-xs font-semibold text-[#C91852] mb-1">
-            {adminTitle ? `My Account · ${adminTitle}` : 'My Account'}
-          </p>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-display text-4xl font-semibold text-[#1F1D1E]">
-              {profile?.displayName || user.displayName || 'Welcome'}
-            </h1>
-            {profile?.username && (
-              <span className="text-sm font-semibold text-[#982043] inline-flex items-center gap-0.5">
-                <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
-                {profile.username}
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-sm text-[#625A5C]">
-            {user.email}
-            <span className="mx-2" aria-hidden="true">·</span>
-            <span
-              className={
-                adminTitle
-                  ? 'text-[#C91852] font-semibold'
-                  : 'text-[#4E632B] font-semibold'
-              }
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="relative shrink-0">
+            <UserAvatar
+              photoUrl={resolvedPhotoUrl}
+              displayName={profile?.displayName || user.displayName}
+              email={user.email}
+              size="lg"
+            />
+            <button
+              type="button"
+              disabled={photoBusy}
+              onClick={() => photoInputRef.current?.click()}
+              aria-label="Change profile photo"
+              title="Change profile photo"
+              className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#1F1D1E] text-white border-2 border-white flex items-center justify-center hover:bg-[#C91852] transition-colors shadow-sm disabled:opacity-60"
             >
-              {roleBadgeLabel}
-            </span>
-          </p>
+              <Camera className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#C91852] mb-1">
+              {adminTitle ? `My Account · ${adminTitle}` : 'My Account'}
+            </p>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#1F1D1E] truncate">
+                {profile?.displayName || user.displayName || 'Welcome'}
+              </h1>
+              {profile?.username && (
+                <span className="text-sm font-semibold text-[#982043] inline-flex items-center gap-0.5">
+                  <AtSign className="w-3.5 h-3.5" aria-hidden="true" />
+                  {profile.username}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-[#625A5C] truncate">
+              {user.email}
+              <span className="mx-2" aria-hidden="true">·</span>
+              <span
+                className={
+                  adminTitle
+                    ? 'text-[#C91852] font-semibold'
+                    : 'text-[#4E632B] font-semibold'
+                }
+              >
+                {roleBadgeLabel}
+              </span>
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -664,21 +755,21 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           )}
         </div>
 
-        {saveMessage && (
+        {(saveMessage || photoFeedback) && (
           <div
             role="status"
             className="rounded-2xl bg-[#EEF2E6] border border-[#CBD6B6] px-4 py-3 text-sm text-[#3C4D20] flex items-center gap-2"
           >
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{saveMessage}</span>
+            <span>{photoFeedback || saveMessage}</span>
           </div>
         )}
-        {saveError && (
+        {(saveError || photoError) && (
           <div
             role="alert"
             className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] px-4 py-3 text-sm text-[#A51141]"
           >
-            {saveError}
+            {photoError || saveError}
           </div>
         )}
 
@@ -722,6 +813,63 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           </div>
         ) : (
           <form onSubmit={handleSaveProfile} className="space-y-6">
+            <div className="rounded-2xl bg-[#FCF9F7] border border-[#E8DFE0] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <UserAvatar
+                  photoUrl={resolvedPhotoUrl}
+                  displayName={displayName || profile?.displayName || user.displayName}
+                  email={user.email}
+                  size="lg"
+                />
+                <div>
+                  <p className="text-xs font-semibold text-[#1F1D1E]">
+                    Profile Photo
+                  </p>
+                  <p className="text-xs text-[#625A5C] mt-0.5">
+                    Upload a JPG, PNG, or WebP photo. Automatically center-cropped and optimized.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={photoBusy}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="min-h-[38px] px-4 rounded-full bg-[#1F1D1E] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>
+                    {photoBusy
+                      ? 'Optimizing…'
+                      : resolvedPhotoUrl
+                      ? 'Change Photo'
+                      : 'Upload Photo'}
+                  </span>
+                </button>
+                {user.photoURL && profile?.photoUrl !== null && profile?.photoUrl !== undefined && (
+                  <button
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={handleUseGooglePhoto}
+                    className="min-h-[38px] px-3.5 rounded-full border border-[#E8DFE0] bg-white text-xs font-semibold text-[#4E4649] hover:bg-[#FDF3F5] transition-colors disabled:opacity-60"
+                  >
+                    Use Google Photo
+                  </button>
+                )}
+                {resolvedPhotoUrl && (
+                  <button
+                    type="button"
+                    disabled={photoBusy}
+                    onClick={handleRemovePhoto}
+                    className="min-h-[38px] px-3.5 rounded-full border border-[#EBC8D3] bg-[#FDF3F5] text-xs font-semibold text-[#982043] hover:bg-[#F9E5EB] transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Remove</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <label

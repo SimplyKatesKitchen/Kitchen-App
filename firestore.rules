@@ -70,6 +70,12 @@ service cloud.firestore {
         (url.size() >= 24 && url.size() <= 350000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
     }
 
+    function isSafeAvatarUrl(url) {
+      return url == '' ||
+        (url.size() <= 500 && url.matches('^https://[^\\s]+$')) ||
+        (url.size() >= 24 && url.size() <= 160000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
     // ------------------------------------------------------------------
     // Validation Blueprints
     // ------------------------------------------------------------------
@@ -191,7 +197,7 @@ service cloud.firestore {
           'uid', 'displayName', 'email', 'preferredContact', 'notifications', 'memberSince', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'uid', 'displayName', 'username', 'email', 'phone', 'preferredContact',
+          'uid', 'displayName', 'username', 'photoUrl', 'email', 'phone', 'preferredContact',
           'dietaryNotes', 'notifications', 'favoriteMenuIds', 'memberSince', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId &&
@@ -200,6 +206,10 @@ service cloud.firestore {
           data.username is string &&
           data.username.size() <= 30 &&
           (data.username == '' || data.username.matches('^[a-z0-9._-]{3,30}$'))
+        )) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (
+          data.photoUrl is string &&
+          isSafeAvatarUrl(data.photoUrl)
         )) &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
         isOptionalString(data, 'phone', 40) &&
@@ -767,7 +777,7 @@ service cloud.firestore {
         incoming().memberSince == existing().memberSince &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'username', 'email', 'phone', 'preferredContact',
+          'displayName', 'username', 'photoUrl', 'email', 'phone', 'preferredContact',
           'dietaryNotes', 'notifications', 'favoriteMenuIds', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(userId);

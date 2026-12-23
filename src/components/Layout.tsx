@@ -31,6 +31,7 @@ import {
   ShareAppLinkControl,
 } from './PWAControls';
 import { SmartImage } from './SmartImage';
+import { UserAvatar } from './UserAvatar';
 
 interface LayoutProps {
   currentRoute: RoutePath;
@@ -66,7 +67,7 @@ export const Layout: React.FC<LayoutProps> = ({
   navigate,
   children,
 }) => {
-  const { user, isAdmin } = useAuth();
+  const { user, profile, resolvedPhotoUrl, isAdmin } = useAuth();
   const {
     siteConfig,
     announcements,
@@ -225,13 +226,24 @@ export const Layout: React.FC<LayoutProps> = ({
             <button
               type="button"
               onClick={() => handleNav('account')}
-              className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`hidden md:inline-flex items-center gap-1.5 min-h-[38px] ${
+                user ? 'pl-1.5 pr-3.5' : 'px-4'
+              } rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 currentRoute === 'account'
                   ? 'bg-[#1B1718] text-white'
                   : 'border border-[#1B1718] text-[#1B1718] hover:bg-[#1B1718] hover:text-white'
               }`}
             >
-              <User className="w-3.5 h-3.5 shrink-0" />
+              {user ? (
+                <UserAvatar
+                  photoUrl={resolvedPhotoUrl}
+                  displayName={profile?.displayName || user.displayName}
+                  email={user.email}
+                  size="xs"
+                />
+              ) : (
+                <User className="w-3.5 h-3.5 shrink-0" />
+              )}
               <span>{user ? 'Account' : 'Sign In'}</span>
             </button>
 
@@ -347,6 +359,29 @@ export const Layout: React.FC<LayoutProps> = ({
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => handleNav('account')}
+                  className="mb-6 w-full flex items-center gap-3 p-3 rounded-2xl bg-white/80 border border-[#E8D5DA] text-left hover:bg-white transition-colors"
+                >
+                  <UserAvatar
+                    photoUrl={resolvedPhotoUrl}
+                    displayName={profile?.displayName || user.displayName}
+                    email={user.email}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#1F1D1E] truncate">
+                      {profile?.displayName || user.displayName || 'My Account'}
+                    </p>
+                    <p className="text-xs text-[#625A5C] truncate">
+                      {profile?.username ? `@${profile.username}` : user.email}
+                    </p>
+                  </div>
+                </button>
+              )}
 
               <p className="text-xs text-[#625A5C] mb-3 font-medium">
                 Explore

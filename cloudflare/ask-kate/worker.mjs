@@ -139,13 +139,32 @@ function summarizeSnapshot(snapshot, activeTab) {
   ].join("\n");
 }
 
+function parseAllowedOrigins(raw) {
+  const source = typeof raw === "string" && raw.trim() ? raw : "https://simplykateskitchen.github.io";
+  const set = new Set();
+  for (const part of source.split(",")) {
+    const trimmed = part.trim().replace(/\/+$/, "");
+    if (!trimmed || trimmed === "*") continue;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" && parsed.origin === trimmed) {
+        set.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin entries
+    }
+  }
+  return set;
+}
+
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     const origin = request.headers.get("Origin");
     const headers = {"Cache-Control":"no-store", Vary:"Origin"};
     const send = (data,status=200) => Response.json(data,{status,headers});
-    if (origin && origin !== (env.KITCHEN_ORIGIN || "https://simplykateskitchen.github.io")) return send({error:"Forbidden"},403);
+    const allowedOrigins = parseAllowedOrigins(env.KITCHEN_ORIGIN);
+    if (origin && !allowedOrigins.has(origin)) return send({error:"Forbidden"},403);
     if (origin) headers["Access-Control-Allow-Origin"]=origin;
     if (path==="/api/area" && request.method==="GET") {
       const { country, region, city } = request.cf || {};

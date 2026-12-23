@@ -53,6 +53,40 @@ export function isSafeSlotRef(url: string | null | undefined): boolean {
   return isSafeUrl(trimmed) || /^media:[a-zA-Z0-9_-]+$/.test(trimmed);
 }
 
+export const MAX_AVATAR_URL_CHARS = 160_000;
+const AVATAR_DATA_URL_REGEX = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export function isSafeAvatarUrl(url: string | null | undefined): boolean {
+  if (url === null || url === undefined || url === '') return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.length <= 500 && /^https:\/\/[^\s]+$/.test(trimmed)) {
+    return true;
+  }
+  return (
+    trimmed.length >= 24 &&
+    trimmed.length <= MAX_AVATAR_URL_CHARS &&
+    AVATAR_DATA_URL_REGEX.test(trimmed)
+  );
+}
+
+export function getUserInitials(
+  displayName?: string | null,
+  email?: string | null
+): string {
+  const source = (displayName || '').trim();
+  if (source) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  }
+  const emailName = (email || '').split('@')[0]?.trim() || '';
+  if (emailName) return emailName.slice(0, 2).toUpperCase();
+  return 'SK';
+}
+
 export function sanitizeId(prefix: string): string {
   const random =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'

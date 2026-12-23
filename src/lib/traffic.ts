@@ -134,10 +134,13 @@ export function track(kind: string, product = "", seconds = 0) {
   try {
     if (
       !import.meta.env.PROD ||
-      (location.origin + "/" !== import.meta.env.VITE_KITCHEN_URL && location.hostname !== "simplykateskitchen.github.io" &&
-        !["simplykateskitchen.shop", "www.simplykateskitchen.shop"].includes(
-          location.hostname,
-        )) ||
+      (location.origin + "/" !== import.meta.env.VITE_KITCHEN_URL &&
+        location.hostname !== "simplykateskitchen.github.io" &&
+        ![
+          "simply-kates-kitchen.pages.dev",
+          "simplykateskitchen.shop",
+          "www.simplykateskitchen.shop",
+        ].includes(location.hostname)) ||
       disabled() ||
       !navigator.onLine ||
       !current ||

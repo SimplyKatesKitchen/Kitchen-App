@@ -356,7 +356,7 @@ export const OfflineIndicator: React.FC = () => {
 
 export function getDirectAppDownloadUrl(): string {
   if (typeof window === 'undefined') {
-    return (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.github.io/Kitchen-App/') + '?install=1';
+    return (import.meta.env?.VITE_KITCHEN_URL || 'https://simply-kates-kitchen.pages.dev/') + '?install=1';
   }
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
@@ -620,19 +620,29 @@ export const ServiceWorkerUpdater: React.FC = () => {
         // Safe no-op in non-SW environments
       });
 
-    // Check whenever the user returns to the app or reconnects
+    // Check whenever the user returns to the app, focuses the window, or reconnects
+    let lastFocusCheck = 0;
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') triggerCheck();
+    };
+    const handleFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusCheck > 60_000) {
+        lastFocusCheck = now;
+        triggerCheck();
+      }
     };
     const handleOnline = () => triggerCheck();
 
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
 
     return () => {
       cancelled = true;
       if (intervalId) window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.removeEventListener(
@@ -720,6 +730,29 @@ export const AppUpdateCheckerButton: React.FC = () => {
             setStatus('found');
             return;
           }
+          // Wait for a newly discovered service worker to finish installing before claiming up-to-date
+          if (reg.installing) {
+            const installing = reg.installing;
+            const becameReady = await new Promise<boolean>((resolve) => {
+              const timer = window.setTimeout(() => resolve(Boolean(reg.waiting)), 8000);
+              const onState = () => {
+                if (installing.state === 'installed') {
+                  window.clearTimeout(timer);
+                  installing.removeEventListener('statechange', onState);
+                  resolve(Boolean(navigator.serviceWorker.controller));
+                } else if (installing.state === 'redundant' || installing.state === 'activated') {
+                  window.clearTimeout(timer);
+                  installing.removeEventListener('statechange', onState);
+                  resolve(Boolean(reg.waiting));
+                }
+              };
+              installing.addEventListener('statechange', onState);
+            });
+            if (becameReady || reg.waiting) {
+              setStatus('found');
+              return;
+            }
+          }
         }
       }
       setStatus('current');
@@ -732,9 +765,18 @@ export const AppUpdateCheckerButton: React.FC = () => {
 
   const applyWaiting = useCallback(async () => {
     if ('serviceWorker' in navigator) {
+      let reloaded = false;
+      const reloadNow = () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener('controllerchange', reloadNow, { once: true });
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg?.waiting) {
         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        window.setTimeout(reloadNow, 1200);
+        return;
       }
     }
     window.location.reload();

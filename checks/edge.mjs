@@ -14,6 +14,31 @@ for(const file of readdirSync('dist',{recursive:true})){
 const html=readFileSync('dist/index.html','utf8').replaceAll(legacy,base)
 writeFileSync('dist/index.html',html)
 writeFileSync('dist/robots.txt','User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
-writeFileSync('dist/_headers','/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: SAMEORIGIN\n/sw.js\n  Cache-Control: no-cache\n/*.xml\n  Cache-Control: no-cache\n')
+writeFileSync(
+  'dist/_headers',
+  [
+    '/*',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '  X-Frame-Options: SAMEORIGIN',
+    '/',
+    '  Cache-Control: no-cache',
+    '/index.html',
+    '  Cache-Control: no-cache',
+    '/404.html',
+    '  Cache-Control: no-cache',
+    '/manifest.webmanifest',
+    '  Cache-Control: no-cache',
+    '/sw.js',
+    '  Cache-Control: no-cache',
+    '/registerSW.js',
+    '  Cache-Control: no-cache',
+    '/*.xml',
+    '  Cache-Control: no-cache',
+    '/assets/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+  ].join('\n')
+)
 if(!process.argv.includes('--offline-test'))run('checks/discovery.mjs')
 writeFileSync('dist/404.html',readFileSync('dist/index.html','utf8'))

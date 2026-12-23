@@ -5,6 +5,7 @@ import {
   AUTHORIZED_ADMIN_EMAILS,
   getAdminRoleTitle,
 } from '../../lib/constants';
+import { UserAvatar } from '../UserAvatar';
 
 const PAGE_SIZE = 25;
 
@@ -121,11 +122,19 @@ export const AdminCustomersTab: React.FC = () => {
                   key={customer.uid}
                   className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-[#1F1D1E]">
-                        {customer.displayName || 'Unnamed Customer'}
-                      </p>
+                  <div className="flex items-start gap-3 min-w-0">
+                    <UserAvatar
+                      photoUrl={customer.photoUrl}
+                      displayName={customer.displayName}
+                      email={customer.email}
+                      size="sm"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-[#1F1D1E]">
+                          {customer.displayName || 'Unnamed Customer'}
+                        </p>
                       {customer.username && (
                         <span className="text-xs font-medium text-[#625A5C]">
                           @{customer.username}
@@ -144,11 +153,12 @@ export const AdminCustomersTab: React.FC = () => {
                         ? ` · Prefers ${customer.preferredContact}`
                         : ''}
                     </p>
-                    {customer.dietaryNotes && (
-                      <p className="text-xs text-[#8F8588] mt-1">
-                        Notes: {customer.dietaryNotes}
-                      </p>
-                    )}
+                      {customer.dietaryNotes && (
+                        <p className="text-xs text-[#8F8588] mt-1">
+                          Notes: {customer.dietaryNotes}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
                   <div className="text-xs text-[#625A5C] sm:text-right shrink-0">

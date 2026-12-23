@@ -33,6 +33,7 @@ import {
 } from '../lib/firebase';
 import {
   clampText,
+  isSafeAvatarUrl,
   LIMITS,
   normalizeUsername,
   validateUsername,
@@ -42,6 +43,7 @@ import type { NotificationPrefs, UserProfile } from '../types';
 interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
+  resolvedPhotoUrl: string | null;
   authReady: boolean;
   isAdmin: boolean;
   adminTitle: string | null;
@@ -61,15 +63,19 @@ interface AuthContextValue {
   saveUserProfile: (updates: {
     displayName: string;
     username?: string;
+    photoUrl?: string | null;
     phone?: string;
     preferredContact: 'email' | 'sms' | 'phone';
     dietaryNotes?: string;
     notifications: NotificationPrefs;
   }) => Promise<void>;
+  updateUserPhoto: (photoUrl: string | null) => Promise<void>;
   toggleFavoriteMenuItem: (menuItemId: string) => Promise<void>;
 }
 
 const USERNAME_STORAGE_PREFIX = 'sk_profile_username_v1_';
+const PHOTO_STORAGE_PREFIX = 'sk_profile_photo_v1_';
+const PHOTO_REMOVED_SENTINEL = '__removed__';
 
 function readCachedUsername(uid: string): string {
   try {
@@ -89,6 +95,31 @@ function writeCachedUsername(uid: string, username: string): void {
     }
   } catch {
     // ignore storage limits
+  }
+}
+
+function readCachedPhoto(uid: string): string | null | undefined {
+  try {
+    const raw = localStorage.getItem(`${PHOTO_STORAGE_PREFIX}${uid}`);
+    if (raw === null) return undefined;
+    if (raw === PHOTO_REMOVED_SENTINEL) return '';
+    return isSafeAvatarUrl(raw) ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCachedPhoto(uid: string, photoUrl: string | null | undefined): void {
+  try {
+    if (photoUrl === undefined || photoUrl === null) {
+      localStorage.removeItem(`${PHOTO_STORAGE_PREFIX}${uid}`);
+    } else if (photoUrl === '') {
+      localStorage.setItem(`${PHOTO_STORAGE_PREFIX}${uid}`, PHOTO_REMOVED_SENTINEL);
+    } else if (isSafeAvatarUrl(photoUrl)) {
+      localStorage.setItem(`${PHOTO_STORAGE_PREFIX}${uid}`, photoUrl);
+    }
+  } catch {
+    // ignore storage quota errors
   }
 }
 
@@ -192,13 +223,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const snap = await getDoc(ref);
       if (!current()) return;
       const cachedUsername = readCachedUsername(firebaseUser.uid);
+      const cachedPhoto = readCachedPhoto(firebaseUser.uid);
       if (snap.exists()) {
         const data = snap.data() as UserProfile;
         const resolvedUsername = normalizeUsername(data.username) || cachedUsername;
         if (resolvedUsername) writeCachedUsername(firebaseUser.uid, resolvedUsername);
+        const resolvedPhoto =
+          data.photoUrl !== undefined && data.photoUrl !== null
+            ? data.photoUrl
+            : cachedPhoto !== undefined
+            ? cachedPhoto
+            : null;
+        if (data.photoUrl !== undefined && data.photoUrl !== null) {
+          writeCachedPhoto(firebaseUser.uid, data.photoUrl);
+        }
         setProfile({
           ...data,
           username: resolvedUsername || null,
+          photoUrl: resolvedPhoto,
         });
       } else {
         const newProfile = {
@@ -223,6 +265,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setProfile({
             ...data,
             username: normalizeUsername(data.username) || cachedUsername || null,
+            photoUrl:
+              data.photoUrl !== undefined && data.photoUrl !== null
+                ? data.photoUrl
+                : cachedPhoto !== undefined
+                ? cachedPhoto
+                : null,
           });
         }
       }
@@ -392,6 +440,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     async (updates: {
       displayName: string;
       username?: string;
+      photoUrl?: string | null;
       phone?: string;
       preferredContact: 'email' | 'sms' | 'phone';
       dietaryNotes?: string;
@@ -403,6 +452,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const usernameError = validateUsername(updates.username);
       if (usernameError) {
         throw new Error(usernameError);
+      }
+      const hasPhotoUpdate = updates.photoUrl !== undefined;
+      const nextPhoto = hasPhotoUpdate ? updates.photoUrl : profile?.photoUrl;
+      if (nextPhoto !== undefined && nextPhoto !== null && !isSafeAvatarUrl(nextPhoto)) {
+        throw new Error('Invalid profile photo format. Please upload a JPG, PNG, or WebP image.');
       }
       const uid = auth.currentUser.uid;
       const cleanName = clampText(updates.displayName, LIMITS.displayName);
@@ -424,18 +478,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: serverTimestamp(),
       };
 
+      const extendedPayload: Record<string, unknown> = {
+        ...basePayload,
+        username: cleanUsername || null,
+      };
+      if (hasPhotoUpdate) {
+        extendedPayload.photoUrl = updates.photoUrl;
+      }
+
       try {
         try {
-          await updateDoc(ref, {
-            ...basePayload,
-            username: cleanUsername || null,
-          });
+          await updateDoc(ref, extendedPayload);
         } catch (err) {
           const code =
             typeof err === 'object' && err && 'code' in err
               ? String((err as { code: unknown }).code)
               : '';
-          // Graceful fallback if live Firestore rules have not been updated with optional `username` yet
+          // Graceful fallback if live Firestore rules have not been updated with optional `username`/`photoUrl` yet
           if (code === 'permission-denied') {
             await updateDoc(ref, basePayload);
           } else {
@@ -444,12 +503,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         writeCachedUsername(uid, cleanUsername);
+        if (hasPhotoUpdate) {
+          writeCachedPhoto(uid, updates.photoUrl);
+        }
 
+        const authUpdates: { displayName?: string; photoURL?: string } = {};
         if (cleanName && auth.currentUser.displayName !== cleanName) {
+          authUpdates.displayName = cleanName;
+        }
+        if (
+          hasPhotoUpdate &&
+          typeof updates.photoUrl === 'string' &&
+          updates.photoUrl.startsWith('https://') &&
+          updates.photoUrl.length <= 500
+        ) {
+          authUpdates.photoURL = updates.photoUrl;
+        }
+        if (Object.keys(authUpdates).length > 0) {
           try {
-            await updateProfile(auth.currentUser, { displayName: cleanName });
+            await updateProfile(auth.currentUser, authUpdates);
           } catch {
-            // Firestore write succeeded; ignore non-blocking Auth displayName sync issue
+            // Firestore write succeeded; ignore non-blocking Auth sync issue
           }
         }
 
@@ -459,14 +533,62 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setProfile({
             ...data,
             username: normalizeUsername(data.username) || cleanUsername || null,
+            photoUrl: hasPhotoUpdate
+              ? updates.photoUrl ?? null
+              : data.photoUrl !== undefined
+              ? data.photoUrl
+              : nextPhoto ?? null,
           });
         }
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
       }
     },
-    []
+    [profile?.photoUrl]
   );
+
+  const updateUserPhoto = useCallback(async (photoUrl: string | null) => {
+    if (!auth.currentUser) {
+      throw new Error('Please sign in to update your profile photo.');
+    }
+    if (photoUrl !== null && !isSafeAvatarUrl(photoUrl)) {
+      throw new Error('Invalid profile photo format. Please choose a JPG, PNG, or WebP photo.');
+    }
+    const uid = auth.currentUser.uid;
+    const ref = doc(db, 'users', uid);
+
+    try {
+      await updateDoc(ref, {
+        photoUrl,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err && 'code' in err
+          ? String((err as { code: unknown }).code)
+          : '';
+      // Keep photo functional on device if live Firestore rules are pending owner deployment
+      if (code !== 'permission-denied') {
+        handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+      }
+    }
+
+    writeCachedPhoto(uid, photoUrl);
+    if (
+      typeof photoUrl === 'string' &&
+      photoUrl.startsWith('https://') &&
+      photoUrl.length <= 500
+    ) {
+      try {
+        await updateProfile(auth.currentUser, { photoURL: photoUrl });
+      } catch {
+        // non-blocking
+      }
+    }
+    setProfile((prev) =>
+      prev?.uid === uid ? { ...prev, photoUrl } : prev
+    );
+  }, []);
 
   const toggleFavoriteMenuItem = useCallback(
     async (menuItemId: string) => {
@@ -504,10 +626,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [profile?.favoriteMenuIds]
   );
 
+  const resolvedPhotoUrl = useMemo(() => {
+    if (!user) return null;
+    if (profile?.photoUrl === '') return null;
+    if (profile?.photoUrl && isSafeAvatarUrl(profile.photoUrl)) {
+      return profile.photoUrl;
+    }
+    if (user.photoURL && isSafeAvatarUrl(user.photoURL)) {
+      return user.photoURL;
+    }
+    return null;
+  }, [user, profile?.photoUrl]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       profile,
+      resolvedPhotoUrl,
       authReady,
       isAdmin,
       adminTitle,
@@ -521,11 +656,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      updateUserPhoto,
       toggleFavoriteMenuItem,
     }),
     [
       user,
       profile,
+      resolvedPhotoUrl,
       authReady,
       isAdmin,
       adminTitle,
@@ -539,6 +676,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      updateUserPhoto,
       toggleFavoriteMenuItem,
     ]
   );

@@ -124,3 +124,86 @@ export async function compressImageFile(
     'This photo could not be compressed small enough to upload. Please try a slightly smaller image.'
   );
 }
+
+export const MAX_AVATAR_DATA_URL_CHARS = 150_000; // Safely within Firestore 160k avatar rule cap
+
+function renderSquareAvatarCanvas(
+  img: HTMLImageElement,
+  size: number
+): HTMLCanvasElement {
+  const naturalW = img.naturalWidth || img.width || 1;
+  const naturalH = img.naturalHeight || img.height || 1;
+  const side = Math.min(naturalW, naturalH);
+  const sx = Math.max(0, Math.floor((naturalW - side) / 2));
+  const sy = Math.max(0, Math.floor((naturalH - side) / 2));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Image processing is not supported in this browser.');
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+  return canvas;
+}
+
+export async function compressAvatarFile(
+  file: File
+): Promise<CompressedImageResult> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a photo (JPG, PNG, or WebP).');
+  }
+  if (file.size > MAX_RAW_IMAGE_BYTES) {
+    throw new Error('Photo is too large (max 15 MB before optimization).');
+  }
+
+  const img = await loadImageElement(file);
+  const sizeSteps = [320, 256, 192];
+  const qualitySteps = [0.84, 0.72, 0.6];
+
+  for (const size of sizeSteps) {
+    const canvas = renderSquareAvatarCanvas(img, size);
+
+    for (const q of qualitySteps) {
+      const webpUrl = canvas.toDataURL('image/webp', q);
+      if (
+        webpUrl.startsWith('data:image/webp;base64,') &&
+        webpUrl.length <= MAX_AVATAR_DATA_URL_CHARS
+      ) {
+        return {
+          dataUrl: webpUrl,
+          width: size,
+          height: size,
+          sizeKB: Math.max(1, Math.round((webpUrl.length * 0.75) / 1024)),
+          format: 'webp',
+        };
+      }
+    }
+
+    for (const q of qualitySteps) {
+      const jpegUrl = canvas.toDataURL('image/jpeg', q);
+      if (
+        jpegUrl.startsWith('data:image/jpeg;base64,') &&
+        jpegUrl.length <= MAX_AVATAR_DATA_URL_CHARS
+      ) {
+        return {
+          dataUrl: jpegUrl,
+          width: size,
+          height: size,
+          sizeKB: Math.max(1, Math.round((jpegUrl.length * 0.75) / 1024)),
+          format: 'jpeg',
+        };
+      }
+    }
+  }
+
+  throw new Error(
+    'This profile photo could not be optimized small enough. Please choose a smaller image.'
+  );
+}
+

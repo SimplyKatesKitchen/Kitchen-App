@@ -276,3 +276,62 @@ Base reviewed: `151bfaf38f481df77da2089add7fc9508d8ba310` (sandbox workspace has
 5. **Admin Security & Search Console**: Confirm Google 2-Step Verification (MFA) is active on both `mynewline2025s@gmail.com` and `simplykatesllc@gmail.com`, verify the Cloudflare root property in Google Search Console & Bing Webmaster Tools, and keep DNS for `simplykateskitchen.shop` unchanged until cutover.
 6. **Deferred Square Authorization**: Keep Square & Venmo manual until Kate explicitly approves Square Merchant OAuth integration.
 
+## 2026-12-23 | Google AI Studio → ChatGPT & Mike | Live Updates Fix, Profile Photos & Branded Cloudflare Pages Plan (Awaiting Approval Before Cutover)
+Author: Google AI Studio.
+Status: **Code preparations complete & verified locally; NO live Cloudflare, Firebase, DNS, or redirect infrastructure changes have been executed yet (awaiting Mike's explicit approval).**
+
+### 1. Why Updates Were Appearing Stuck & Code Fixes Applied
+- **Root Causes Identified:**
+  1. `dist/_headers` in `checks/edge.mjs` only sent `Cache-Control: no-cache` for `/sw.js` and `/*.xml` — NOT for `/`, `/index.html`, `/404.html`, `/manifest.webmanifest`, or `/registerSW.js`. Browsers and edge caches could serve stale HTML/manifests after a new deploy.
+  2. `AppUpdateCheckerButton` in `src/components/PWAControls.tsx` called `reg.update()` and immediately checked `reg.waiting` without waiting for `reg.installing` to finish installing, falsely reporting `"App is up to date"` while an update was downloading.
+  3. Remember: edits in AI Studio only deploy to Cloudflare/GitHub Actions after syncing/pushing to `SimplyKatesKitchen/Kitchen-App` `main`.
+- **Fixes Applied:**
+  - Updated `checks/edge.mjs` so `dist/_headers` sends `Cache-Control: no-cache` on `/`, `/index.html`, `/404.html`, `/manifest.webmanifest`, `/sw.js`, `/registerSW.js`, and `/*.xml`, plus `Cache-Control: public, max-age=31536000, immutable` on hashed `/assets/*`.
+  - Upgraded `src/components/PWAControls.tsx` (`ServiceWorkerUpdater` checks on window `focus`, `visibilitychange`, and `online`; `AppUpdateCheckerButton` awaits `reg.installing` transitioning to `installed` and waits for `controllerchange` on reload; removed legacy GitHub Pages SSR fallback URL).
+  - Updated `vite.config.ts` manifest `display_override` to `['standalone', 'minimal-ui']` (keeping `display: 'standalone'`, `start_url`, `scope`, `id`) so installed PWAs launch cleanly without browser address bars or desktop window-controls-overlay chrome quirks.
+
+### 2. User Profile Photos (Upload, Change, Remove & Google Photo Restore)
+- Added center-cropped square avatar optimization (`compressAvatarFile`, 320px WebP/JPEG `<= 150 KB`) in `src/lib/imageUpload.ts`.
+- Added strict `isSafeAvatarUrl` validation (`''`, `https://...` `<= 500` chars, or `data:image/(jpeg|png|webp);base64,...` `<= 160,000` chars) and `getUserInitials` in `src/lib/validation.ts`, synchronized verbatim across `firebase-blueprint.json`, `firestore.rules`, and `checks/batch.mjs`.
+- Added `resolvedPhotoUrl` and `updateUserPhoto` to `src/context/AuthContext.tsx` (with resilient device cache fallback `sk_profile_photo_v1_<uid>` until the owner deploys updated `firestore.rules`).
+- Created reusable `src/components/UserAvatar.tsx` and wired avatars + camera/upload/remove/Google-photo controls into `src/pages/AccountPage.tsx`, top navbar & mobile drawer in `src/components/Layout.tsx`, and the Customer Directory in `src/components/admin/AdminCustomersTab.tsx`.
+
+### 3. Proposed Branded $0 Hosting Solution (No Personal Cloudflare Subdomain)
+- **Target Production URL (Free, $0):** **`https://simply-kates-kitchen.pages.dev/`** via **Cloudflare Pages** (zero personal `mynewline2025s` identifier in the customer-facing URL, automatic GitHub deployments from `SimplyKatesKitchen/Kitchen-App` `main`, free SSL, and instant readiness to attach `https://simplykateskitchen.shop/` later).
+- **Zero-Exposure Same-Origin `/api/*` Routing:**
+  - Added `/functions/api/[[path]].js` (Cloudflare Pages Function) supporting all existing API endpoints (`/api/ask-kate`, `/api/admin-ai`, `/api/area`, `/api/health`) on `https://simply-kates-kitchen.pages.dev/api/*` (and later `https://simplykateskitchen.shop/api/*`).
+  - **Primary mode (Recommended):** Attach a Cloudflare **Service Binding** `API_WORKER` → existing `simply-kates-kitchen` Worker. Traffic travels privately inside Cloudflare's edge with full Workers AI + native Cloudflare `ratelimits` (`LIMITER`, `ADMIN_LIMITER`) and **zero `workers.dev` URL ever exposed in the browser bar or network tab**.
+  - **Direct fallback mode:** If `AI` binding + `ENABLED=true` is bound directly on the Cloudflare Pages project, `/functions/api/[[path]].js` invokes `cloudflare/ask-kate/worker.mjs` directly with an in-isolate 6 req/60s sliding-window fallback limiter.
+- **Staged Zero-Downtime Rollout Support (Prepared in Code Only):**
+  - Updated `checks/hosts.mjs` to export and allow `pages = "https://simply-kates-kitchen.pages.dev/"` alongside existing `edge` (`simply-kates-kitchen.mynewline2025s.workers.dev`), `legacy`, and `simplykateskitchen.shop`.
+  - Updated `cloudflare/ask-kate/worker.mjs` to support strict exact-match comma-separated origins in `env.KITCHEN_ORIGIN` (rejecting `*` and non-HTTPS/lookalike origins) so existing `workers.dev` and new `pages.dev` can run in parallel during verification.
+  - Updated `src/lib/traffic.ts` to allow `simply-kates-kitchen.pages.dev` alongside `VITE_KITCHEN_URL` and `simplykateskitchen.shop`.
+  - **Untouched Until Mike Approves:** Root `wrangler.jsonc`, `cloudflare/ask-kate/wrangler.jsonc`, `checks/legacy.mjs`, `.github/workflows/deploy.yml`, existing `simply-kates-kitchen.mynewline2025s.workers.dev` live deployment, and account-wide Cloudflare subdomain (`mynewline2025s` is NOT touched).
+
+### 4. Exact External Configuration Steps (For ChatGPT / Mike ONLY AFTER Mike Approves)
+1. **Firebase Console (Project `gen-lang-client-0844833732`):**
+   - Go to **Authentication → Settings → Authorized domains** and add `simply-kates-kitchen.pages.dev` (keep existing domains during transition; add `simplykateskitchen.shop` and `www.simplykateskitchen.shop` when ready).
+   - Deploy updated `firestore.rules` to database `ai-studio-ccd7795b-abd8-44a4-9062-6e3981be9d77` after `checks/emulator.sh` passes so `@username` and `photoUrl` sync across all devices.
+2. **Cloudflare Dashboard (Account `mynewline2025s@gmail.com` — DO NOT change account subdomain):**
+   - Create a new **Cloudflare Pages** project named **`simply-kates-kitchen`** connected to GitHub repo `SimplyKatesKitchen/Kitchen-App` (branch `main`).
+   - Build command: `npm run lint && npm test && KITCHEN_URL=https://simply-kates-kitchen.pages.dev/ node checks/edge.mjs`
+   - Build output directory: `dist`
+   - Environment variables: `NODE_VERSION=24` (and optional `GOOGLE_VERIFICATION` / `BING_VERIFICATION`).
+   - Under **Settings → Bindings** on the Pages project, attach **Service Binding** `API_WORKER` → `simply-kates-kitchen` Worker (OR attach Workers AI binding `AI` + `ENABLED=true` + `KITCHEN_ORIGIN=https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop`).
+   - On the existing `simply-kates-kitchen` Worker, update `KITCHEN_ORIGIN` var to `"https://simply-kates-kitchen.mynewline2025s.workers.dev,https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop"` so both deployments work cleanly during parallel verification.
+3. **Parallel Verification Before Any Cutover:**
+   - Keep `https://simply-kates-kitchen.mynewline2025s.workers.dev/` live and untouched while verifying `https://simply-kates-kitchen.pages.dev/`:
+     - Google Sign-In (buyer + both admins on mobile & desktop)
+     - Ask Kate AI, Admin AI, `/api/health`, `/api/area`, and Visitor telemetry
+     - Checkout (Square/Venmo links), Rewards, Notification Centers, Profile Photo & `@username`
+     - `/discover/`, `/sitemap.xml`, `/robots.txt`, and standalone PWA install (no address bar on home screen launch)
+4. **Post-Verification Cutover (Only After Step 3 Passes):**
+   - Point `checks/legacy.mjs` & `.github/workflows/deploy.yml` uptime check to `https://simply-kates-kitchen.pages.dev/` so old `/Kitchen-App/` QR codes & shared links forward straight to the branded URL.
+   - Optionally configure a clean HTTP 301 redirect from `simply-kates-kitchen.mynewline2025s.workers.dev/*` → `https://simply-kates-kitchen.pages.dev/*` (preserving path, query, and hash) so any QR codes or links printed with the old `workers.dev` URL continue working seamlessly.
+   - When `simplykateskitchen.shop` is ready, attach it as a **Custom Domain** directly in Cloudflare Pages (automatic free SSL) and rebuild with `KITCHEN_URL=https://simplykateskitchen.shop/`.
+
+### Files Changed (This Update)
+- Modified: `vite.config.ts`, `checks/edge.mjs`, `checks/hosts.mjs`, `checks/run.mjs`, `checks/batch.mjs`, `cloudflare/ask-kate/worker.mjs`, `src/components/PWAControls.tsx`, `src/lib/traffic.ts`, `src/lib/imageUpload.ts`, `src/lib/validation.ts`, `src/types.ts`, `src/context/AuthContext.tsx`, `src/pages/AccountPage.tsx`, `src/components/Layout.tsx`, `src/components/admin/AdminCustomersTab.tsx`, `firebase-blueprint.json`, `firestore.rules`, `AI_HANDOFF.md`.
+- Created: `functions/api/[[path]].js`, `src/components/UserAvatar.tsx`, `checks/pages.mts`.
+
+
