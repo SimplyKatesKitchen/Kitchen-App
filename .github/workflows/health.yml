@@ -1,0 +1,23 @@
+name: Kitchen uptime
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_run:
+    workflows: ["Deploy Simply Kate's to GitHub Pages"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node checks/uptime.mjs

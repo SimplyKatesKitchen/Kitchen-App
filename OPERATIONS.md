@@ -1,0 +1,28 @@
+# Simply Kate’s operating guide
+
+Use only SimplyKatesKitchen/Kitchen-App. The production site is https://simplykateskitchen.github.io/Kitchen-App/. Never copy another project's credentials, Worker, database, domain or rules here.
+
+## Opening and closing
+
+1. Sign in and open Admin → Operations. Review incomplete collection warnings. Check services and look at the most recent successful deployment and uptime checks under GitHub Actions.
+2. Confirm ordering status, published dishes, actual stock and pickup slots. Review both dates and the displayed time zone before saving a menu window. A new window replaces the current window. Pending orders reserve inventory immediately.
+3. Check pending orders against the actual Square or Venmo account. Payment is due at checkout. No cash. Match reference, amount and order before confirming. A click or screenshot is insufficient. Do not store card numbers. If a connection drops, look up the existing order before retrying.
+4. Prep Sheet filters drive printed labels and groceries. Confirm allergies directly. Review order notes before packing. Check the handoff, mark ready, then confirm pickup. In-app reminders require an open signed-in app.
+5. Reconcile cancellations, refunds and pending reservations manually before restoring stock or adjusting rewards. Confirm orders against provider statements. Insights uses order creation dates and current recipe estimates, not bank settlement dates.
+6. Close ordering if inventory or payment records appear inconsistent. Take a fresh backup after service or before major edits. Keep private downloads off shared devices.
+
+## Backup and recovery
+
+Admin → Operations → System health & recovery. Estimate reads first. Work when orders and admin edits are paused because the export reads collections in sequence. Use a unique long passphrase and save it separately in a password manager. Download the encrypted .skbk file, then select the downloaded file and verify with the same passphrase. Keep a protected second copy and rotate according to business retention needs. Never commit customer data or share it in a support ticket.
+
+The snapshot covers the application collections listed in src/lib/recovery.ts, including staff notes, profiles, receipts, orders, inventory settings, rewards, media records and activity. It excludes Firebase authentication, admin access records, raw visitor traffic, actual external media files, Worker configuration, secrets and external payment accounts. The backup is manual. Losing the passphrase makes the file unusable.
+
+For an incident, stop order intake, preserve the current state separately and verify the last known good file. A developer should decrypt locally with openBackup using the original project and named database from firebase-applet-config.json. Rehearse with an isolated, access-controlled emulator and compare IDs, timestamps, totals, inventory, receipt links and reward ledgers. checks/recovery.mts demonstrates a round trip with synthetic fixtures only. Do not point its clearing step at a real database. Plan an explicit diff and preserve valid later orders and payments. Obtain owner approval before a live restore. Apply approved changes with a trusted server-side administrator, then repeat reconciliation and sign-in checks. The browser verifier never writes to production.
+
+## Releases, limits and incidents
+
+- On Node 24 run npm ci, npm run lint, npm test and npm run build. Use Java 21 and bash checks/emulator.sh for the isolated checkout and restore tests. The deploy workflow includes a separate local Firebase Authentication test. Never supply live credentials to these checks.
+- Before a release, sync main, review AI_HANDOFF.md and keep the named Firestore database and Pages base path. Check the GitHub Actions jobs after pushing. Test Google sign-in with both roles, a buyer and an administrator, after provider or domain changes. The emulator tests do not validate real Google redirects.
+- For a broken release, revert only the offending commit on the latest branch, run checks and redeploy. Refresh the installed app. A code revert does not revert database writes, deployed rules or the Worker.
+- Uptime checks test public HTML, its script, manifest, the assistant health endpoint and a masked public Firestore read. Inspect failures in GitHub Actions. These checks do not prove chat quality, payment processing or customer delivery. Check provider status before retrying operations.
+- Operations samples new records from four collections every 15 minutes while visible. This is an activity indicator. Actual provider usage includes other collections, reads, rule lookups, edits and retries. Confirm the correct project and plan in provider consoles. At 80% of the daily allowance, defer full history reports and exports. Verify actual recovery of capacity in the console. Do not enable billing automatically.

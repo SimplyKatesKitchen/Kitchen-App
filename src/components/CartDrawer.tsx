@@ -50,6 +50,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const { siteConfig, events, promoCodes, submitOrder } = useAppData();
   const { user, profile } = useAuth();
 
+  const sending = React.useRef(false);
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -155,6 +156,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending.current) return;
+    if (!navigator.onLine) { setError("You’re offline. Reconnect before placing your order."); return; }
     setError(null);
     if (items.length > 4 || hasUnpricedItems) { setError('Choose up to four priced items per order. You can increase quantities.'); return; }
 
@@ -177,6 +180,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       return;
     }
 
+    sending.current = true;
     setSubmitting(true);
     try {
       begin();track('checkout'); const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
@@ -220,6 +224,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     } catch {
       setError('Unable to reserve your order. Check stock, pickup slots and ordering deadlines, then refresh.');
     } finally {
+      sending.current = false;
       setSubmitting(false);
     }
   };

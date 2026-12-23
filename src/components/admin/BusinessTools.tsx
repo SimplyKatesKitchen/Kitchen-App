@@ -1,3 +1,4 @@
+import Recovery from './Recovery'
 import {Performance} from './Performance'
 import {Campaigns} from './Campaigns'
 import {Receipts} from './Dispatch'
@@ -1435,6 +1436,7 @@ export function Operations() {
     .map(([k]) => k);
   return (
     <div className="space-y-5">
+      <Recovery />
       <section className={panel}>
         <h2 className="text-3xl font-display">Kitchen operations</h2>
         <select

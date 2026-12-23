@@ -21,7 +21,7 @@ import {
   updateProfile,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDocFromServer, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { AUTHORIZED_ADMIN_EMAILS } from '../lib/constants';
 import {
   OperationType,
@@ -139,7 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [isAdminDoc, setIsAdminDoc] = useState(false);
+  const [adminUid, setAdminUid] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
   const isEmailAdmin = useMemo(() => {
@@ -149,13 +149,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, [user]);
 
-  const isAdmin = isEmailAdmin || isAdminDoc;
+  const isAdmin = authReady && (isEmailAdmin || (!!user && user.uid === adminUid));
 
-  const ensureProfileLoaded = useCallback(async (firebaseUser: User) => {
+  const ensureProfileLoaded = useCallback(async (firebaseUser: User, current: () => boolean) => {
     const profilePath = `users/${firebaseUser.uid}`;
     try {
       const ref = doc(db, 'users', firebaseUser.uid);
       const snap = await getDoc(ref);
+      if (!current()) return;
       if (snap.exists()) {
         setProfile(snap.data() as UserProfile);
       } else {
@@ -176,7 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         await setDoc(ref, newProfile);
         track('signup');
         const created = await getDoc(ref);
-        if (created.exists()) {
+        if (current() && created.exists()) {
           setProfile(created.data() as UserProfile);
         }
       }
@@ -186,10 +187,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Optional explicit UID admin registry check
     try {
-      const adminSnap = await getDoc(doc(db, 'admins', firebaseUser.uid));
-      setIsAdminDoc(adminSnap.exists());
+      const adminSnap = await getDocFromServer(doc(db, 'admins', firebaseUser.uid));
+      if (current()) setAdminUid(adminSnap.exists() ? firebaseUser.uid : null);
     } catch {
-      setIsAdminDoc(false);
+      if (current()) setAdminUid(null);
     }
   }, []);
 
@@ -204,26 +205,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       })
       .catch((err) => {
-        console.error('Google redirect sign-in error:', err);
         setAuthError(friendlyAuthError(err));
       });
 
+    let generation = 0;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const id = ++generation;
+      const current = () => generation === id && auth.currentUser?.uid === firebaseUser?.uid;
+      setAuthReady(false);
+      setProfile(null);
+      setAdminUid(null);
       setUser(firebaseUser);
       if (firebaseUser) {
         try {
-          await ensureProfileLoaded(firebaseUser);
+          await ensureProfileLoaded(firebaseUser, current);
         } catch (err) {
-          console.error('Profile sync notice:', err);
+          console.warn("Profile sync unavailable");
         }
-      } else {
-        setProfile(null);
-        setIsAdminDoc(false);
       }
-      setAuthReady(true);
+      if (current()) setAuthReady(true);
     });
 
-    return unsubscribe;
+    return () => { generation++; unsubscribe(); };
   }, [ensureProfileLoaded]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
@@ -234,7 +237,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const provider = buildGoogleProvider();
       await signInWithRedirect(auth, provider);
     } catch (err) {
-      console.error('Google redirect start error:', err);
       const msg = friendlyAuthError(err);
       setAuthError(msg);
       throw new Error(msg);
@@ -263,14 +265,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           await signInWithRedirect(auth, provider);
           return;
         } catch (redirectErr) {
-          console.error('Google redirect fallback error:', redirectErr);
           const msg = friendlyAuthError(redirectErr);
           setAuthError(msg);
           throw new Error(msg);
         }
       }
 
-      console.error('Google sign-in error:', code || err, err);
       const msg = friendlyAuthError(err);
       setAuthError(msg);
       throw new Error(msg);
@@ -372,7 +372,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           updatedAt: serverTimestamp(),
         });
         const refreshed = await getDoc(ref);
-        if (refreshed.exists()) {
+        if (auth.currentUser?.uid === uid && refreshed.exists()) {
           setProfile(refreshed.data() as UserProfile);
         }
       } catch (error) {
@@ -398,7 +398,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       // Optimistic local update
       setProfile((prev) =>
-        prev ? { ...prev, favoriteMenuIds: nextList } : prev
+        prev?.uid === uid ? { ...prev, favoriteMenuIds: nextList } : prev
       );
 
       const ref = doc(db, 'users', uid);
@@ -410,7 +410,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch (error) {
         // Revert optimistic update on failure
         setProfile((prev) =>
-          prev ? { ...prev, favoriteMenuIds: currentList } : prev
+          prev?.uid === uid ? { ...prev, favoriteMenuIds: currentList } : prev
         );
         handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
       }

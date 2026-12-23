@@ -1,7 +1,7 @@
 import {view} from './lib/traffic'
 import {OrderUpdates,MetricsControl} from './components/OrderUpdates'
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { CartProvider } from './context/CartContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -10,14 +10,14 @@ import { CartDrawer } from './components/CartDrawer';
 import { AskKateDrawer } from './components/AskKateDrawer';
 import { HomePage } from './pages/HomePage';
 import { WeeklyMenuPage } from './pages/WeeklyMenuPage';
-import { MealPrepPage } from './pages/MealPrepPage';
-import { EventsPage } from './pages/EventsPage';
-import { CateringPage } from './pages/CateringPage';
-import { GalleryPage } from './pages/GalleryPage';
-import { GiftCardsPage } from './pages/GiftCardsPage';
-import { AboutPage } from './pages/AboutPage';
-import { AccountPage } from './pages/AccountPage';
-import { AdminDashboardPage } from './pages/AdminDashboardPage';
+const MealPrepPage = lazy(() => import('./pages/MealPrepPage').then(m => ({ default: m.MealPrepPage })));
+const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
+const CateringPage = lazy(() => import('./pages/CateringPage').then(m => ({ default: m.CateringPage })));
+const GalleryPage = lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
+const GiftCardsPage = lazy(() => import('./pages/GiftCardsPage').then(m => ({ default: m.GiftCardsPage })));
+const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
+const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })));
+const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SplashScreen } from './components/SplashScreen';
 import { ServiceWorkerUpdater } from './components/PWAControls';
@@ -167,7 +167,7 @@ function RouterShell() {
   return (
     <>
       <Layout currentRoute={route} navigate={navigate}>
-        <OrderUpdates />{renderPage()}<MetricsControl />
+        <OrderUpdates /><Suspense fallback={<p role="status" className="p-8 text-center">Loading page…</p>}>{renderPage()}</Suspense><MetricsControl />
       </Layout>
       <CartDrawer navigate={navigate} />
       {route !== 'admin' && <AskKateDrawer navigate={navigate} />}
@@ -176,15 +176,18 @@ function RouterShell() {
   );
 }
 
+function Session() {
+  const { user, isAdmin } = useAuth();
+  return <AppDataProvider key={(user?.uid ?? 'guest') + ':' + isAdmin}>
+    <CartProvider><RouterShell /></CartProvider>
+  </AppDataProvider>;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppDataProvider>
-          <CartProvider>
-            <RouterShell />
-          </CartProvider>
-        </AppDataProvider>
+        <Session />
       </AuthProvider>
     </ErrorBoundary>
   );

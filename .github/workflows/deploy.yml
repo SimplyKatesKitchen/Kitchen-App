@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: 'pages'
@@ -17,9 +15,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v7
@@ -32,6 +33,15 @@ jobs:
 
       - name: Type-check
         run: npm run lint
+
+      - name: Business rules and Worker checks
+        run: npm test
+
+      - name: Firestore checkout, authorization and recovery
+        run: bash checks/emulator.sh
+
+      - name: Isolated account sign-in and sign-out
+        run: npx --yes firebase-tools@14.27.0 emulators:exec --config firebase.emulator.json --only auth --project demo-kate "node checks/signin.mjs"
 
       - name: Build production bundle
         env:
@@ -47,6 +57,10 @@ jobs:
           path: ./dist
 
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
