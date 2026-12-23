@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
@@ -67,7 +68,7 @@ export const CateringPage: React.FC = () => {
         eventLocation,
         additionalRequests,
       });
-      setSubmittedRef(refId);
+      track('catering'); setSubmittedRef(refId);
     } catch (err) {
       setError(
         err instanceof Error && err.message.includes('permission')

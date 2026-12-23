@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import { useEffect, useState } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -53,9 +54,9 @@ export function usePWAInstall() {
 
   const install = async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
+    track('prompt'); await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
+    track(outcome==='accepted'?'accept':'dismiss'); if (outcome === 'accepted') {
       setIsInstalled(true);
       setDeferredPrompt(null);
       return true;

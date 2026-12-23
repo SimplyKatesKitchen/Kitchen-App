@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, {
   createContext,
   useCallback,
@@ -98,7 +99,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({
   const closeCart = useCallback(() => setIsOpen(false), []);
 
   const addItem = useCallback((item: MenuItem, quantity = 1) => {
-    const qtyToAdd = Math.max(1, Math.min(20, Math.round(quantity)));
+    track('cart',item.id); const qtyToAdd = Math.max(1, Math.min(20, Math.round(quantity)));
     setState((prev) => {
       const idx = prev.items.findIndex((i) => i.menuItemId === item.id);
       if (idx >= 0) {

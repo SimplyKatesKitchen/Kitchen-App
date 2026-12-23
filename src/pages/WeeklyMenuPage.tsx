@@ -1,3 +1,5 @@
+import {useCycle} from '../lib/operations'
+import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Check, Heart, Search, ShoppingBag, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
@@ -9,6 +11,7 @@ import { SmartImage } from '../components/SmartImage';
 import type { DietaryTag, MenuCategory, MenuItem } from '../types';
 
 export const WeeklyMenuPage: React.FC = () => {
+  const {data:cycle,upcoming,closed}=useCycle()
   const { siteConfig, menuItems, loadingPublic } = useAppData();
   const { user, profile, toggleFavoriteMenuItem } = useAuth();
   const { addItem, openCart, itemCount } = useCart();
@@ -109,8 +112,14 @@ export const WeeklyMenuPage: React.FC = () => {
     return MENU_CATEGORIES.filter((c) => set.has(c));
   }, [publishedItems]);
 
+  React.useEffect(()=>{
+    if(!searchQuery.trim() || loadingPublic)return
+    const timer=window.setTimeout(()=>track(filteredItems.length?'search':'empty_search'),700)
+    return ()=>window.clearTimeout(timer)
+  },[searchQuery,loadingPublic,filteredItems.length])
   return (
     <div>
+      {(upcoming||closed||cycle.closes||cycle.instructions) && <div className="bg-[#50243a] text-white p-4 text-center">{upcoming?'Opens '+cycle.opens?.toDate().toLocaleString():closed?'Ordering closed':cycle.closes?'Order by '+cycle.closes.toDate().toLocaleString():''} {cycle.instructions}</div>}
       <section className="bg-hero-blush border-b border-[#EED9DF]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -324,7 +333,7 @@ export const WeeklyMenuPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveItem(item)}
+                  onClick={() => {track('product',item.id); if(searchQuery.trim())track('search_open',item.id);setActiveItem(item)}}
                   className="text-left flex-1 flex flex-col"
                 >
                   <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
@@ -338,6 +347,7 @@ export const WeeklyMenuPage: React.FC = () => {
                   <div className="p-6 pb-4 flex-1 flex flex-col">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1.5">
                       <span>{item.category}</span>
+                      {cycle.stock[item.id]>0 && <span className='bg-white rounded-full px-3 text-sm'>{cycle.stock[item.id]} left</span>}
                       {item.availability === 'sold_out' && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -419,7 +429,7 @@ export const WeeklyMenuPage: React.FC = () => {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setActiveItem(item)}
+                        onClick={() => {track('product',item.id); if(searchQuery.trim())track('search_open',item.id);setActiveItem(item)}}
                         className="text-xs font-medium text-[#C91852] hover:underline"
                       >
                         View details

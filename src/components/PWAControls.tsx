@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Check,
@@ -94,10 +95,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       : 'min-h-[40px] inline-flex items-center gap-2 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] px-4 py-2 text-xs font-semibold hover:bg-[#F9E5EB] transition-colors whitespace-nowrap shrink-0';
 
   const handleClick = async () => {
-    if (isInstallable) {
+    track('install_click'); if (isInstallable) {
       await install();
     } else {
-      setShowGuide(true);
+      track('guide'); setShowGuide(true);
     }
   };
 
@@ -266,11 +267,11 @@ export const PWAInstallPromptBanner: React.FC = () => {
   const guide = getPlatformGuide(platform);
 
   const handleAction = async () => {
-    if (isInstallable) {
+    track('install_click'); if (isInstallable) {
       const accepted = await install();
       if (accepted) dismiss();
     } else {
-      setShowGuide(true);
+      track('guide'); setShowGuide(true);
     }
   };
 
@@ -418,7 +419,7 @@ export const ShareAppLinkControl: React.FC = () => {
           text: "Download Simply Kate's for fresh weekly menus, meal prep, pop-up events, and catering.",
           url: shareUrl,
         });
-        setStatusMessage('Share sheet opened!');
+        track('share'); setStatusMessage('Share sheet opened!');
         window.setTimeout(() => setStatusMessage(null), 2000);
         return;
       } catch (err) {

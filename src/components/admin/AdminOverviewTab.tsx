@@ -17,7 +17,7 @@ export type AdminTabKey =
   | 'prep'
   | 'alerts'
   | 'promos'
-  | 'insights'
+  | 'insights' | 'visitors' | 'operations'
   | 'menu'
   | 'plans'
   | 'events'

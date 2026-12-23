@@ -1,63 +1,344 @@
-import {initializeTestEnvironment,assertFails} from '@firebase/rules-unit-testing'
-import {doc,setDoc,updateDoc,getDoc,serverTimestamp,setLogLevel,writeBatch} from 'firebase/firestore'
-import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-setLogLevel('silent')
-const env=await initializeTestEnvironment({projectId:'demo-kate',firestore:{host:'127.0.0.1',port:8282,rules:readFileSync('firestore.rules','utf8')}})
-const as=(uid,email=uid+'@example.org',verified=true)=>env.authenticatedContext(uid,{email,email_verified:verified}).firestore()
-const a=as('a','mynewline2025s@gmail.com'), b=as('b','simplykatesllc@gmail.com'),u=as('owner'),other=as('other'),guest=env.unauthenticatedContext().firestore(),unverified=as('unverified','mynewline2025s@gmail.com',false)
-const t=serverTimestamp(),dates={createdAt:t,updatedAt:t},email='owner@example.org',customerName='Test',userId='owner',base={...dates,customerName,email,userId,phone:'5555555555'}
-const item=i=>({menuItemId:'food'+i,quantity:1,name:'Meal',unitPriceCents:1000,priceLabel:null})
-const order={...base,notes:'notes',preferredDate:'2099-01-01',pickupWindow:'test',orderNumber:'TEST01',orderType:'menu_pickup',items:[item(0)],subtotalCents:1000,hasUnpricedItems:false,status:'pending',paymentStatus:'unpaid',eventId:'',promoId:null,promoCode:null,discountCents:null}
-const event={status:'published',preorderEnabled:true,isDevelopmentSample:false,title:'Pop',date:'2099-01-01'}
-const promo={code:'SAVE',active:true,discountType:'percent',discountValue:10,expiresAt:'2099-01-01',minSubtotalCents:500}
-const set=(db,path,v)=>setDoc(doc(db,path),v)
-const change=(db,path,v)=>updateDoc(doc(db,path),{...v,updatedAt:t})
-const read=(db,path)=>getDoc(doc(db,path))
-try{
-await env.withSecurityRulesDisabled(async c=>{
-const db=c.firestore()
-for(let i=0;i<8;i++)await set(db,'menuItems/food'+i,{status:'published',availability:'available',name:'Meal',priceCents:1000,isDevelopmentSample:false})
-await set(db,'siteConfig/business',{orderingEnabled:true})
-await set(db,'events/gym',event)
-await set(db,'promoCodes/sale',promo)
-await set(db,'promoCodes/expired',{...promo,expiresAt:'2020-01-01'})
-})
-const card={...dates,senderName:'Sender',senderEmail:email,recipientName:'Receiver',recipientEmail:email,requestedByUid:userId,amountCents:2000,balanceCents:2000,status:'requested',paymentStatus:'unpaid'}
-await set(u,'giftCards/card',card)
-await assertFails(change(a,'giftCards/card',{status:'active',code:'ABC'}))
-await assertFails(change(a,'giftCards/card',{paymentStatus:'paid_cash'}))
-await change(b,'giftCards/card',{status:'active',code:'ABC',paymentStatus:'paid_venmo'})
-await assertFails(read(other,'giftCards/card'))
-await set(guest,'orders/guest',{...order,userId:null})
-await set(u,'orders/test',order);console.log('small passed')
-const big={...order,orderType:'popup_preorder',eventId:'gym',eventTitle:'Pop',items:Array.from({length:4},(_,i)=>item(i)),subtotalCents:3600,discountCents:400,promoId:'sale',promoCode:'SAVE'}
-await set(u,'orders/big',big)
-console.log('Guest, owner and four-item event/promo checkout passed')
-for(const edit of [{subtotalCents:1},{discountCents:50},{promoId:'expired'},{items:[item(0),{...item(1),quantity:0},item(2)]},{status:'confirmed'},{paymentStatus:'paid_square'},{adminNotes:'secret'},{eventTitle:'wrong'},{items:[...big.items,item(7)]}])await assertFails(set(u,'orders/bad',{...big,...edit}))
-await assertFails(change(u,'orders/test',{paymentStatus:'paid_square'}))
-await assertFails(change(a,'orders/test',{status:'preparing'}))
-await assertFails(change(b,'orders/test',{paymentStatus:'paid_cash'}))
-await change(b,'orders/test',{paymentStatus:'paid_square',status:'confirmed'})
-await change(a,'orders/big',{paymentStatus:'paid_venmo'})
-console.log('Pricing, discount and payment controls passed')
-for(const col of ['orders','giftCards','cateringInquiries','mealPrepSubscriptions']){
- const id=col+'__test',path='staffNotes/'+id
- await set(a,path,{targetCollection:col,targetId:'test',note:'internal',updatedBy:'a',...dates})
- await change(b,path,{note:'edited',updatedBy:'b'})
- for(const db of [guest,u,other,unverified]){await assertFails(read(db,path));await assertFails(change(db,path,{note:'private'}))}
+import {
+  initializeTestEnvironment,
+  assertFails,
+} from "@firebase/rules-unit-testing";
+import {
+  doc,
+  setDoc,
+  updateDoc,
+  getDoc,
+  serverTimestamp,
+  setLogLevel,
+  writeBatch,
+} from "firebase/firestore";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+setLogLevel("silent");
+const env = await initializeTestEnvironment({
+  projectId: "demo-kate",
+  firestore: {
+    host: "127.0.0.1",
+    port: 8282,
+    rules: readFileSync("firestore.rules", "utf8"),
+  },
+});
+const as = (uid, email = uid + "@example.org", verified = true) =>
+  env
+    .authenticatedContext(uid, { email, email_verified: verified })
+    .firestore();
+const a = as("a", "mynewline2025s@gmail.com"),
+  b = as("b", "simplykatesllc@gmail.com"),
+  u = as("owner"),
+  other = as("other"),
+  guest = env.unauthenticatedContext().firestore(),
+  unverified = as("unverified", "mynewline2025s@gmail.com", false);
+const t = serverTimestamp(),
+  dates = { createdAt: t, updatedAt: t },
+  email = "owner@example.org",
+  customerName = "Test",
+  userId = "owner",
+  base = { ...dates, customerName, email, userId, phone: "5555555555" };
+const item = (i) => ({
+  menuItemId: "food" + i,
+  quantity: 1,
+  name: "Meal",
+  unitPriceCents: 1000,
+  priceLabel: null,
+});
+const order = {
+  ...base,
+  notes: "notes",
+  preferredDate: "2099-01-01",
+  pickupWindow: "test",
+  orderNumber: "TEST01",
+  orderType: "menu_pickup",
+  items: [item(0)],
+  subtotalCents: 1000,
+  hasUnpricedItems: false,
+  status: "pending",
+  paymentStatus: "unpaid",
+  eventId: "",
+  promoId: null,
+  promoCode: null,
+  discountCents: null,
+};
+const event = {
+  status: "published",
+  preorderEnabled: true,
+  isDevelopmentSample: false,
+  title: "Pop",
+  date: "2099-01-01",
+};
+const promo = {
+  code: "SAVE",
+  active: true,
+  discountType: "percent",
+  discountValue: 10,
+  expiresAt: "2099-01-01",
+  minSubtotalCents: 500,
+};
+const set = (db, path, v) => setDoc(doc(db, path), v);
+const change = (db, path, v) =>
+  updateDoc(doc(db, path), { ...v, updatedAt: t });
+const read = (db, path) => getDoc(doc(db, path));
+try {
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore();
+    for (let i = 0; i < 8; i++)
+      await set(db, "menuItems/food" + i, {
+        status: "published",
+        availability: "available",
+        name: "Meal",
+        priceCents: 1000,
+        isDevelopmentSample: false,
+      });
+    await set(db, "siteConfig/business", { orderingEnabled: true });
+    await set(db, "events/gym", event);
+    await set(db, "promoCodes/sale", promo);
+    await set(db, "promoCodes/expired", { ...promo, expiresAt: "2020-01-01" });
+  });
+  const card = {
+    ...dates,
+    senderName: "Sender",
+    senderEmail: email,
+    recipientName: "Receiver",
+    recipientEmail: email,
+    requestedByUid: userId,
+    amountCents: 2000,
+    balanceCents: 2000,
+    status: "requested",
+    paymentStatus: "unpaid",
+  };
+  await set(u, "giftCards/card", card);
+  await assertFails(
+    change(a, "giftCards/card", { status: "active", code: "ABC" }),
+  );
+  await assertFails(
+    change(a, "giftCards/card", { paymentStatus: "paid_cash" }),
+  );
+  await change(b, "giftCards/card", {
+    status: "active",
+    code: "ABC",
+    paymentStatus: "paid_venmo",
+  });
+  await assertFails(read(other, "giftCards/card"));
+  await set(guest, "orders/guest", { ...order, userId: null });
+  await set(u, "orders/test", order);
+  console.log("small passed");
+  const big = {
+    ...order,
+    orderType: "popup_preorder",
+    eventId: "gym",
+    eventTitle: "Pop",
+    items: Array.from({ length: 4 }, (_, i) => item(i)),
+    subtotalCents: 3600,
+    discountCents: 400,
+    promoId: "sale",
+    promoCode: "SAVE",
+  };
+  await set(u, "orders/big", big);
+  console.log("Guest, owner and four-item event/promo checkout passed");
+  for (const edit of [
+    { subtotalCents: 1 },
+    { discountCents: 50 },
+    { promoId: "expired" },
+    { items: [item(0), { ...item(1), quantity: 0 }, item(2)] },
+    { status: "confirmed" },
+    { paymentStatus: "paid_square" },
+    { adminNotes: "secret" },
+    { eventTitle: "wrong" },
+    { items: [...big.items, item(7)] },
+  ])
+    await assertFails(set(u, "orders/bad", { ...big, ...edit }));
+  await assertFails(change(u, "orders/test", { paymentStatus: "paid_square" }));
+  await assertFails(change(a, "orders/test", { status: "preparing" }));
+  await assertFails(change(b, "orders/test", { paymentStatus: "paid_cash" }));
+  await assertFails(
+    change(b, "orders/test", {
+      paymentStatus: "paid_square",
+      status: "confirmed",
+    }),
+  );
+  function verify(db, by, id, method, amount, reference, status) {
+    const w = writeBatch(db),
+      key = method + "_" + reference;
+    w.update(doc(db, "orders", id), {
+      paymentStatus: method,
+      status,
+      updatedAt: t,
+    });
+    w.set(doc(db, "paymentLinks", id), { receipt: key });
+    w.set(doc(db, "receipts", key), {
+      order: id,
+      method,
+      amount,
+      reference,
+      by,
+      at: t,
+    });
+    return w.commit();
+  }
+  await assertFails(
+    verify(b, "b", "test", "paid_square", 1, "ABCD", "confirmed"),
+  );
+  await verify(b, "b", "test", "paid_square", 1000, "ABCD", "confirmed");
+  await assertFails(
+    verify(a, "a", "big", "paid_square", 3600, "ABCD", "pending"),
+  );
+  await verify(a, "a", "big", "paid_venmo", 3600, "REF2", "pending");
+  console.log("Pricing, discount and payment controls passed");
+  for (const col of [
+    "orders",
+    "giftCards",
+    "cateringInquiries",
+    "mealPrepSubscriptions",
+  ]) {
+    const id = col + "__test",
+      path = "staffNotes/" + id;
+    await set(a, path, {
+      targetCollection: col,
+      targetId: "test",
+      note: "internal",
+      updatedBy: "a",
+      ...dates,
+    });
+    await change(b, path, { note: "edited", updatedBy: "b" });
+    for (const db of [guest, u, other, unverified]) {
+      await assertFails(read(db, path));
+      await assertFails(change(db, path, { note: "private" }));
+    }
+  }
+  await assertFails(change(a, "orders/test", { adminNotes: "secret" }));
+  await assertFails(read(other, "orders/test"));
+  assert.equal((await read(u, "orders/test")).data().adminNotes, undefined);
+  console.log("Four private note scopes passed");
+  const ledger = "rewardAwards/order_test",
+    award = {
+      userId,
+      points: 10,
+      orderId: "test",
+      orderNumber: "TEST01",
+      awardedBy: "a",
+      createdAt: t,
+    };
+  await assertFails(set(a, ledger, award));
+  const grant = () => {
+    const w = writeBatch(a);
+    w.set(doc(a, ledger), award);
+    w.update(doc(a, "orders/test"), { pointsAwarded: 10, updatedAt: t });
+    w.set(doc(a, "rewardsAccounts/owner"), {
+      userId,
+      customerName,
+      email,
+      pointsBalance: 10,
+      lifetimePoints: 10,
+      updatedAt: t,
+    });
+    return w.commit();
+  };
+  const attempts = await Promise.allSettled([grant(), grant()]);
+  assert.equal(
+    attempts.filter((x) => x.status === "fulfilled").length,
+    1,
+    attempts[0].reason?.message,
+  );
+  await assertFails(read(u, ledger));
+  await assertFails(change(u, "rewardsAccounts/owner", { pointsBalance: 11 }));
+  assert.equal(
+    (await read(u, "rewardsAccounts/owner")).data().pointsBalance,
+    10,
+  );
+  console.log("Concurrent rewards and ledger privacy passed");
+  const op = "operations/live",
+    cfg = {
+      opens: null,
+      closes: null,
+      last: "",
+      stock: { food0: 1, food1: 2, food2: 5, food3: 9 },
+      slots: { test: 1 },
+    };
+  await set(a, op, cfg);
+  const guestBatch = writeBatch(guest);
+  guestBatch.set(doc(guest, "orders/visitor"), { ...order, userId: null });
+  guestBatch.update(doc(guest, op), {
+    last: "visitor",
+    stock: { ...cfg.stock, food0: 0 },
+    slots: { test: 0 },
+  });
+  await guestBatch.commit();
+  await set(a, op, cfg);
+  const reserve = (id, d, changes) => {
+    let w = writeBatch(u);
+    w.set(doc(u, "orders", id), d);
+    w.update(doc(u, op), { last: id, ...changes });
+    return w.commit();
+  };
+  await assertFails(set(u, "orders/skip", order));
+  await assertFails(reserve("bypass", order, {}));
+  await reserve("complex", big, {
+    stock: { food0: 0, food1: 1, food2: 4, food3: 8 },
+  });
+  await assertFails(
+    reserve("out", order, {
+      stock: { food0: -1, food1: 1, food2: 4, food3: 8 },
+      slots: { test: 0 },
+    }),
+  );
+  await set(a, op, cfg);
+  const attempt = (id) =>
+    reserve(id, order, {
+      stock: { ...cfg.stock, food0: 0 },
+      slots: { test: 0 },
+    });
+  assert.equal(
+    (await Promise.allSettled([attempt("one"), attempt("two")])).filter(
+      (x) => x.status === "fulfilled",
+    ).length,
+    1,
+  );
+  await set(a, op, { ...cfg, closes: new Date(0) });
+  await assertFails(attempt("late"));
+  const metric = {
+    kind: "view",
+    visit: "00000000-0000-0000-0000-000000000000",
+    at: t,
+    seconds: 0,
+    returning: false,
+    device: "Phone",
+    source: "tiktok",
+    medium: "social",
+    campaign: "menu",
+    platform: "Android",
+    mode: "Web",
+    browser: "Chrome",
+    country: "US",
+    city: "",
+    region: "",
+    product: "",
+    page: "home",
+  };
+  await set(guest, "traffic/event", metric);
+  await assertFails(set(guest, "traffic/event2", { ...metric, email }));
+  await assertFails(read(u, "traffic/event"));
+  await read(b, "traffic/event");
+  await set(a, "activity/evt", {
+    by: "a",
+    actor: "mynewline2025s@gmail.com",
+    at: t,
+    action: "edit",
+  });
+  await assertFails(read(u, "activity/evt"));
+  console.log("Visitor privacy and activity access passed");
+  await assertFails(
+    set(b, "receipts/paid_square_ABCD", {
+      at: t,
+      by: "b",
+      order: "test",
+      method: "paid_square",
+    }),
+  );
+  await assertFails(read(u, "receipts/paid_square_ABCD"));
+  console.log("Inventory, slot race, cutoff and receipt checks passed");
+} finally {
+  await env.cleanup();
 }
-await assertFails(change(a,'orders/test',{adminNotes:'secret'}))
-await assertFails(read(other,'orders/test'))
-assert.equal((await read(u,'orders/test')).data().adminNotes,undefined)
-console.log('Four private note scopes passed')
-const ledger='rewardAwards/order_test',award={userId,points:10,orderId:'test',orderNumber:'TEST01',awardedBy:'a',createdAt:t}
-await assertFails(set(a,ledger,award))
-const grant=()=>{const w=writeBatch(a);w.set(doc(a,ledger),award);w.update(doc(a,'orders/test'),{pointsAwarded:10,updatedAt:t});w.set(doc(a,'rewardsAccounts/owner'),{userId,customerName,email,pointsBalance:10,lifetimePoints:10,updatedAt:t});return w.commit()}
-const attempts=await Promise.allSettled([grant(),grant()])
-assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1,attempts[0].reason?.message)
-await assertFails(read(u,ledger))
-await assertFails(change(u,'rewardsAccounts/owner',{pointsBalance:11}))
-assert.equal((await read(u,'rewardsAccounts/owner')).data().pointsBalance,10)
-console.log('Concurrent rewards and ledger privacy passed')
-}finally{await env.cleanup()}

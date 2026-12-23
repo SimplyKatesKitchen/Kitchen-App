@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, MessageCircle, Send, Sparkles, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
@@ -59,7 +60,7 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
     setInput('');
     setBusy(true);
     try {
-      const reply = await askKate(trimmed, context);
+      track('ask'); const reply = await askKate(trimmed, context);
       setMessages((prev) => [
         ...prev,
         {

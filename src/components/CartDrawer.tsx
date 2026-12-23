@@ -1,3 +1,5 @@
+import {useCycle} from '../lib/operations'
+import {track} from '../lib/traffic'
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useState } from 'react';
 import {
@@ -79,7 +81,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     (e) => e.status === 'published' && e.preorderEnabled
   );
 
-  const pickupWindowOptions = (siteConfig.pickupWindows || '')
+  const {data:cycle}=useCycle()
+  const limited=Object.keys(cycle.slots).length>0
+  const pickupWindowOptions = limited ? Object.keys(cycle.slots) : (siteConfig.pickupWindows || '')
     .split(/[\n,]+/)
     .map((slot) => slot.trim())
     .filter(Boolean)
@@ -140,6 +144,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setError(null);
     if (items.length > 4 || hasUnpricedItems) { setError('Choose up to four priced items per order. You can increase quantities.'); return; }
 
+    if(orderType!=='popup_preorder' && limited && !cycle.slots[pickupWindow]){setError('Select an available pickup window.');return}
+    if(items.some(i=>cycle.stock[i.menuItemId]<i.quantity)){setError('Some quantities exceed remaining stock. Reduce quantities and try again.');return}
     const validationError = validateOrderInput({
       customerName,
       email,
@@ -157,7 +163,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
     setSubmitting(true);
     try {
-      const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
+      track('checkout'); const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
       const orderNumber = await submitOrder({
         orderType,
         eventId: orderType === 'popup_preorder' ? eventId : '',
@@ -196,7 +202,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       setPickupWindow('');
       setNotes('');
     } catch {
-      setError('Unable to submit your order right now. Please try again.');
+      setError('Unable to reserve your order. Check stock, pickup slots and ordering deadlines, then refresh.');
     } finally {
       setSubmitting(false);
     }
@@ -242,7 +248,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </h3>
               <p className="text-sm text-[#5C5255] leading-relaxed">
                 Order <strong className="text-[#1B1718]">{confirmation.orderNumber}</strong>{' '}
-                is pending. Kate verifies payment before preparing your order.</p>
+                is pending. {cycle.instructions} Kate verifies payment before preparing your order.</p>
               <p className="text-base font-semibold text-[#1B1718] tabular-nums">
                 Total:{' '}
                 {confirmation.hasUnpriced && confirmation.totalCents === 0
@@ -458,7 +464,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5C5255] leading-snug">
-                  Payment is due at checkout via Square or Venmo. No cash or payment at pickup.</p>
+                  {cycle.instructions} Payment is due at checkout via Square or Venmo. No cash or payment at pickup.</p>
               </div>
 
               {/* Checkout Form */}
@@ -614,7 +620,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           htmlFor="cart-pickup-window"
                           className="block text-xs font-semibold text-[#1B1718] mb-1"
                         >
-                          Preferred Pickup Window (Optional)
+                          {limited?'Pickup window (required)':'Preferred pickup window (optional)'}
                         </label>
                         <select
                           id="cart-pickup-window"
@@ -622,10 +628,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           onChange={(e) => setPickupWindow(e.target.value)}
                           className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-xs text-[#1B1718]"
                         >
-                          <option value="">Any available pickup window</option>
+                          <option value="">{limited?'Choose a pickup window':'Any available pickup window'}</option>
                           {pickupWindowOptions.map((slot) => (
-                            <option key={slot} value={slot}>
-                              {slot}
+                            <option key={slot} value={slot} disabled={cycle.slots[slot]===0}>
+                              {slot} {limited?' · '+cycle.slots[slot]+' left':''}
                             </option>
                           ))}
                         </select>

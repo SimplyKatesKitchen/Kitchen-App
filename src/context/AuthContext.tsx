@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, {
   createContext,
   useCallback,
@@ -135,7 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           memberSince: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
-        await setDoc(ref, newProfile);
+        await setDoc(ref, newProfile); track('signup');
         const created = await getDoc(ref);
         if (created.exists()) {
           setProfile(created.data() as UserProfile);
@@ -182,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
-      await signInWithPopup(auth, provider);
+      await signInWithPopup(auth, provider); track('login');
     } catch (err) {
       const msg = friendlyAuthError(err);
       setAuthError(msg);
@@ -194,7 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     async (email: string, password: string) => {
       setAuthError(null);
       try {
-        await signInWithEmailAndPassword(auth, email.trim(), password);
+        await signInWithEmailAndPassword(auth, email.trim(), password); track('login');
       } catch (err) {
         const msg = friendlyAuthError(err);
         setAuthError(msg);

@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, CalendarCheck, CheckCircle2, X } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
@@ -75,7 +76,7 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
         startDate: startDate || undefined,
         dietaryNotes: dietaryNotes.trim() || undefined,
       });
-      setConfirmedPlanName(selectedPlan.name);
+      track('plan'); setConfirmedPlanName(selectedPlan.name);
     } catch (err) {
       setError(
         err instanceof Error

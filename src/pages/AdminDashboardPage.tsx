@@ -1,3 +1,4 @@
+import {Operations,Visitors} from '../components/admin/BusinessTools'
 import React, { useState } from 'react';
 import {
   Award,
@@ -54,6 +55,8 @@ const TABS: Array<{
   { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
   { key: 'promos', label: 'Promos & Reviews', icon: Tag },
+  { key: 'visitors', label: 'Visitors', icon: BarChart3 },
+  { key: 'operations', label: 'Operations', icon: CalendarCheck },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
   { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'plans', label: 'Plans', icon: CalendarCheck },
@@ -185,6 +188,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {activeTab === 'prep' && <AdminProductionTab />}
       {activeTab === 'alerts' && <AdminNotificationsTab />}
       {activeTab === 'promos' && <AdminPromosReviewsTab />}
+      {activeTab === 'visitors' && <Visitors />}
+      {activeTab === 'operations' && <Operations />}
       {activeTab === 'insights' && <AdminAnalyticsTab />}
       {activeTab === 'menu' && <AdminMenuTab />}
       {activeTab === 'plans' && <AdminMealPrepTab />}

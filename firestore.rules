@@ -317,6 +317,85 @@ service cloud.firestore {
         d.discountCents == (discount > gross ? gross : discount) &&
         d.subtotalCents == gross - d.discountCents;
     }
+    // One shared inventory document per current selling cycle. No buyer data.
+    function reserved(id) {
+      return !exists(/databases/$(database)/documents/operations/live) ||
+        getAfter(/databases/$(database)/documents/operations/live).data.last == id;
+    }
+    function took(old, next, k, qty) {
+      return k in old ? next[k] == old[k] - qty && next[k] >= 0 : !(k in next);
+    }
+    function lineKey(v,i) {
+      return v.size() > i ? v[i].menuItemId : '';
+    }
+    function stockOK(v,i,a,b) {
+      return v.size() <= i || took(a,b,v[i].menuItemId,v[i].quantity);
+    }
+    function availability(o,a,b) {
+      let v = o.items;
+      let keys = [lineKey(v,0),lineKey(v,1),lineKey(v,2),lineKey(v,3)].removeAll(['']);
+      let slot = o.pickupWindow;
+      return (a.opens == null || request.time >= a.opens) &&
+        (a.closes == null || request.time < a.closes) &&
+        keys.toSet().size() == v.size() &&
+        a.stock.diff(b.stock).affectedKeys().hasOnly(keys) &&
+        stockOK(v,0,a.stock,b.stock) && stockOK(v,1,a.stock,b.stock) &&
+        stockOK(v,2,a.stock,b.stock) && stockOK(v,3,a.stock,b.stock) &&
+        (o.orderType == 'popup_preorder' || a.slots.size() == 0
+          ? b.slots == a.slots
+          : slot in a.slots && took(a.slots,b.slots,slot,1) && a.slots.diff(b.slots).affectedKeys().hasOnly([slot]));
+    }
+    function booking(a,b) {
+      let p = /databases/$(database)/documents/orders/$(b.last);
+      return b.last.matches('^[a-zA-Z0-9_-]{1,128}$') && b.last != a.last &&
+        b.diff(a).affectedKeys().hasOnly(['stock','slots','last']) &&
+        !exists(p) && availability(getAfter(p).data,a,b);
+    }
+    match /operations/live {
+      allow get: if true;
+      allow create: if isAdmin();
+      allow update: if isAdmin() || booking(existing(),incoming());
+    }
+    match /activity/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && incoming().by == request.auth.uid && incoming().actor == request.auth.token.email && incoming().at == request.time;
+    }
+    function checkReceipt(id,d) {
+      let o = getAfter(/databases/$(database)/documents/orders/$(d.order)).data;
+      return d.by == request.auth.uid && d.at == request.time && d.amount == o.subtotalCents &&
+        d.method in ['paid_square','paid_venmo'] && o.paymentStatus == d.method &&
+        d.reference.matches('^[A-Z0-9_-]{4,80}$') && id == d.method+'_'+d.reference &&
+        getAfter(/databases/$(database)/documents/paymentLinks/$(d.order)).data.receipt == id;
+    }
+    match /receipts/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && checkReceipt(id,incoming());
+    }
+    match /paymentLinks/{id} {
+      allow read: if isAdmin();
+      allow create,update: if isAdmin() && linked(id,incoming().receipt);
+    }
+    function linked(id,key) {
+      let receipt = getAfter(/databases/$(database)/documents/receipts/$(key)).data;
+      return receipt.order == id && receipt.at == request.time;
+    }
+    function reconciled(id) {
+      return incoming().paymentStatus == existing().paymentStatus ||
+        !(incoming().paymentStatus in ['paid_square','paid_venmo']) ||
+        linked(id,getAfter(/databases/$(database)/documents/paymentLinks/$(id)).data.receipt);
+    }
+    match /traffic/{id} {
+      allow read: if isAdmin();
+      allow create: if incoming().keys().hasOnly(['at','visit','kind','page','device','source','medium','campaign','country','region','city','browser','platform','returning','mode','seconds','product']) &&
+        incoming().at == request.time && incoming().visit.matches('^[a-f0-9-]{36}$') &&
+        incoming().kind in ['visit','view','engagement','cart','checkout','order','square','venmo','gift','plan','catering','ask','signup','login','install','prompt','accept','dismiss','share','instagram','product','rsvp','error','guide','install_click','search','empty_search','search_open','performance','paint','directions'] &&
+        incoming().seconds is int && incoming().seconds >= 0 && incoming().seconds <= 1800 &&
+        incoming().returning is bool && safeTag(incoming().product) && safeTag(incoming().page) &&
+        safeTag(incoming().device) && safeTag(incoming().browser) && safeTag(incoming().platform) &&
+        safeTag(incoming().mode) && safeTag(incoming().source) && safeTag(incoming().medium) &&
+        safeTag(incoming().campaign) && safeTag(incoming().country) && safeTag(incoming().region) && safeTag(incoming().city);
+    }
+    function safeTag(v) { return v.matches('^[a-zA-Z0-9 _-]{0,64}$'); }
     function priced(d) {
       let v = d.items;
       let gross = costAt(v,0)+costAt(v,1)+costAt(v,2)+costAt(v,3);
@@ -741,9 +820,9 @@ service cloud.firestore {
           (d.orderType == 'popup_preorder' || d.get('eventTitle','') == '') &&
           priced(d);
       }
-      allow create: if orderId.matches('^[a-zA-Z0-9_-]{1,128}$') && validNew(incoming());
+      allow create: if orderId.matches('^[a-zA-Z0-9_-]{1,128}$') && validNew(incoming()) && reserved(orderId);
       allow update: if isSignedIn() && isValidId(orderId) &&
-        isValidOrder(incoming()) && !('adminNotes' in incoming()) && validStatusChange(incoming()) &&
+        isValidOrder(incoming()) && !('adminNotes' in incoming()) && validStatusChange(incoming()) && reconciled(orderId) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (isAdmin() &&
@@ -757,7 +836,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
           )
         );
-      allow delete: if isAdmin() && isValidId(orderId);
+      allow delete: if false;
     }
 
     // Weekly / Biweekly Meal Prep Plans (public catalog, admin managed)

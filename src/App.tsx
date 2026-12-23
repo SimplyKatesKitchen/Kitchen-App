@@ -1,3 +1,5 @@
+import {view} from './lib/traffic'
+import {OrderUpdates,MetricsControl} from './components/OrderUpdates'
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
@@ -74,6 +76,7 @@ function RouterShell() {
     }
   });
 
+  useEffect(()=>view(hasEntered?route:'welcome'),[route,hasEntered])
   const scrollPageToTop = useCallback(() => {
     try {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
@@ -164,7 +167,7 @@ function RouterShell() {
   return (
     <>
       <Layout currentRoute={route} navigate={navigate}>
-        {renderPage()}
+        <OrderUpdates />{renderPage()}<MetricsControl />
       </Layout>
       <CartDrawer navigate={navigate} />
       <AskKateDrawer navigate={navigate} />

@@ -1,3 +1,4 @@
+import {track} from '../lib/traffic'
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CreditCard, ExternalLink, Gift, Heart } from 'lucide-react';
@@ -66,7 +67,7 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
         amountCents: effectiveAmountCents,
         message: message.trim() || undefined,
       });
-      setSubmittedAmount(effectiveAmountCents);
+      track('gift'); setSubmittedAmount(effectiveAmountCents);
       setRecipientName('');
       setRecipientEmail('');
       setMessage('');

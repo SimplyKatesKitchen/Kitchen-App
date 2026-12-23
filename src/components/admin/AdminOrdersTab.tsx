@@ -93,15 +93,21 @@ export const AdminOrdersTab: React.FC = () => {
         !window.confirm('Have you verified receipt of ' + formatCurrencyCents(order.subtotalCents) + ' for ' + order.orderNumber + ' in ' + nextPayment.slice(5) + '?')) {
       setBusyId(null); return;
     }
+    let reference:string|undefined
+    if(nextPayment!==order.paymentStatus && nextPayment.startsWith('paid_')){
+      reference=window.prompt('Enter the unique Square or Venmo transaction ID. Never enter card numbers.')?.trim().toUpperCase()
+      if(!reference||!/^[A-Z0-9_-]{4,80}$/.test(reference)){setError('Use a transaction ID with 4–80 letters, numbers, underscores or hyphens.');setBusyId(null);return}
+    }
     try {
       await updateOrderAdmin(order.id, {
+        reference, expected: order.status+'|'+order.paymentStatus,
         status: nextStatus,
         paymentStatus: nextPayment,
 
       });
       setMessage(`Updated order ${order.orderNumber}.`);
     } catch {
-      setError(`Could not update order ${order.orderNumber}.`);
+      setError(`Could not update order ${order.orderNumber}. Check for a duplicate receipt or refresh.`);
     } finally {
       setBusyId(null);
     }

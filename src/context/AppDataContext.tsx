@@ -1,3 +1,5 @@
+import {useCycle,reserve,reconcile,record,logRef,entry} from '../lib/operations'
+import {track} from '../lib/traffic'
 import React, {
   createContext,
   useCallback,
@@ -345,6 +347,7 @@ interface AppDataContextValue {
     updates: {
       status: OrderStatus;
       paymentStatus: PaymentStatus;
+      reference?: string; expected?: string;
       adminNotes?: string;
       pointsAwarded?: number | null;
     }
@@ -1365,6 +1368,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             updatedAt: serverTimestamp(),
           });
 
+          tx.set(logRef(),entry('Award points',params.orderId));
           tx.set(awardRef, {
             orderId: params.orderId,
             orderNumber: clampText(params.orderNumber, 40),
@@ -1461,7 +1465,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: serverTimestamp(),
       };
       try {
-        await setDoc(doc(db, 'menuItems', id), payload);
+        await record('save',doc(db, 'menuItems', id), payload);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `menuItems/${id}`);
@@ -1511,7 +1515,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updates.isDevelopmentSample = Boolean(draft.isDevelopmentSample);
 
       try {
-        await updateDoc(doc(db, 'menuItems', id), updates);
+        await record('edit',doc(db, 'menuItems', id), updates);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `menuItems/${id}`);
@@ -1523,7 +1527,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteMenuItem = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'menuItems', id));
+        await record('remove',doc(db, 'menuItems', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `menuItems/${id}`);
@@ -1556,7 +1560,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: serverTimestamp(),
       };
       try {
-        await setDoc(doc(db, 'events', id), payload);
+        await record('save',doc(db, 'events', id), payload);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `events/${id}`);
@@ -1592,7 +1596,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updates.isDevelopmentSample = Boolean(draft.isDevelopmentSample);
 
       try {
-        await updateDoc(doc(db, 'events', id), updates);
+        await record('edit',doc(db, 'events', id), updates);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `events/${id}`);
@@ -1604,7 +1608,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteEvent = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'events', id));
+        await record('remove',doc(db, 'events', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `events/${id}`);
@@ -1704,7 +1708,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             false
           );
         }
-        await updateDoc(doc(db, 'cateringInquiries', id), payload);
+        await record('edit',doc(db, 'cateringInquiries', id), payload);
         await refreshAdminData();
         if (user?.uid) refreshCustomerData().catch(() => {});
       } catch (error) {
@@ -1721,7 +1725,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteInquiry = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'cateringInquiries', id));
+        await record('remove',doc(db, 'cateringInquiries', id));
         await deleteDoc(
           doc(db, 'staffNotes', getStaffNoteDocId('cateringInquiries', id))
         ).catch(() => {});
@@ -1838,7 +1842,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           )
         ).slice(0, 100);
 
-        await setDoc(doc(db, 'siteConfig', 'business'), {
+        await record('save',doc(db, 'siteConfig', 'business'), {
           businessName: merged.businessName,
           tagline: merged.tagline,
           instagramHandle: merged.instagramHandle,
@@ -1898,7 +1902,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         : clampText(trimmedUrl, LIMITS.url);
 
       try {
-        await setDoc(doc(db, 'mediaAssets', id), {
+        await record('save',doc(db, 'mediaAssets', id), {
           title: clampText(draft.title, LIMITS.assetTitle),
           url: safeUrl,
           category: draft.category,
@@ -1947,7 +1951,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updates.showInGallery = Boolean(draft.showInGallery);
       }
       try {
-        await updateDoc(doc(db, 'mediaAssets', id), updates);
+        await record('edit',doc(db, 'mediaAssets', id), updates);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `mediaAssets/${id}`);
@@ -1959,7 +1963,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteMediaAsset = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'mediaAssets', id));
+        await record('remove',doc(db, 'mediaAssets', id));
         const refToken = `media:${id}`;
         const slotKeys: Array<keyof SiteConfig> = [
           'heroImageUrl',
@@ -2139,7 +2143,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: serverTimestamp(),
       };
       try {
-        await setDoc(doc(db, 'orders', id), payload);
+        await reserve(id,payload); track('order');
         if (user?.uid) refreshCustomerData().catch(() => {});
         if (isAdmin) refreshAdminData().catch(() => {});
         return orderNumber;
@@ -2172,6 +2176,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       updates: {
         status: OrderStatus;
         paymentStatus: PaymentStatus;
+      reference?: string; expected?: string;
         adminNotes?: string;
         pointsAwarded?: number | null;
       }
@@ -2191,7 +2196,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         if (updates.adminNotes !== undefined) {
           await persistPrivateStaffNote('orders', id, updates.adminNotes, false);
         }
-        await updateDoc(doc(db, 'orders', id), payload);
+        await reconcile(id,payload,updates.reference,updates.expected);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `orders/${id}`);
@@ -2207,7 +2212,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!uid) throw new Error('Admin sign-in required.');
       const id = sanitizeId('plan');
       try {
-        await setDoc(doc(db, 'mealPrepPlans', id), {
+        await record('save',doc(db, 'mealPrepPlans', id), {
           name: clampText(draft.name, 120),
           description: clampText(draft.description, 1000),
           mealsPerWeek: Math.max(1, Math.min(50, Math.round(draft.mealsPerWeek))),
@@ -2257,7 +2262,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       if (draft.sortOrder !== undefined) updates.sortOrder = draft.sortOrder;
 
       try {
-        await updateDoc(doc(db, 'mealPrepPlans', id), updates);
+        await record('edit',doc(db, 'mealPrepPlans', id), updates);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `mealPrepPlans/${id}`);
@@ -2269,7 +2274,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteMealPrepPlan = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'mealPrepPlans', id));
+        await record('remove',doc(db, 'mealPrepPlans', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `mealPrepPlans/${id}`);
@@ -2362,7 +2367,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         if (updates.adminNotes !== undefined) {
           payload.adminNotes = deleteField();
         }
-        await updateDoc(doc(db, 'mealPrepSubscriptions', id), payload);
+        await record('edit',doc(db, 'mealPrepSubscriptions', id), payload);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(
@@ -2378,7 +2383,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteSubscription = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'mealPrepSubscriptions', id));
+        await record('remove',doc(db, 'mealPrepSubscriptions', id));
         await deleteDoc(
           doc(db, 'staffNotes', getStaffNoteDocId('mealPrepSubscriptions', id))
         ).catch(() => {});
@@ -2499,7 +2504,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         if (updates.adminNotes !== undefined) {
           payload.adminNotes = deleteField();
         }
-        await updateDoc(doc(db, 'giftCards', id), payload);
+        await record('edit',doc(db, 'giftCards', id), payload);
         await refreshAdminData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `giftCards/${id}`);
@@ -2511,7 +2516,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteGiftCard = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'giftCards', id));
+        await record('remove',doc(db, 'giftCards', id));
         await deleteDoc(
           doc(db, 'staffNotes', getStaffNoteDocId('giftCards', id))
         ).catch(() => {});
@@ -2530,7 +2535,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       if (!uid) throw new Error('Admin sign-in required.');
       const id = sanitizeId('ann');
       try {
-        await setDoc(doc(db, 'announcements', id), {
+        await record('save',doc(db, 'announcements', id), {
           title: clampText(draft.title, 140),
           message: clampText(draft.message, 1000),
           category: draft.category,
@@ -2565,7 +2570,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       if (draft.pinned !== undefined) payload.pinned = Boolean(draft.pinned);
       if (draft.status !== undefined) payload.status = draft.status;
       try {
-        await updateDoc(doc(db, 'announcements', id), payload);
+        await record('edit',doc(db, 'announcements', id), payload);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(
@@ -2581,7 +2586,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteAnnouncement = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'announcements', id));
+        await record('remove',doc(db, 'announcements', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(
@@ -2605,7 +2610,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         32
       );
       try {
-        await setDoc(doc(db, 'promoCodes', id), {
+        await record('save',doc(db, 'promoCodes', id), {
           code: normalizedCode,
           description: clampText(draft.description, 200),
           discountType: draft.discountType,
@@ -2652,7 +2657,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         payload.expiresAt = clampText(draft.expiresAt, 10);
       if (draft.active !== undefined) payload.active = Boolean(draft.active);
       try {
-        await updateDoc(doc(db, 'promoCodes', id), payload);
+        await record('edit',doc(db, 'promoCodes', id), payload);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `promoCodes/${id}`);
@@ -2664,7 +2669,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deletePromoCode = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'promoCodes', id));
+        await record('remove',doc(db, 'promoCodes', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `promoCodes/${id}`);
@@ -2706,7 +2711,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       updates: { status: ReviewStatus; featured: boolean; adminReply?: string }
     ) => {
       try {
-        await updateDoc(doc(db, 'reviews', id), {
+        await record('edit',doc(db, 'reviews', id), {
           status: updates.status,
           featured: Boolean(updates.featured),
           adminReply: clampText(updates.adminReply, 500),
@@ -2724,7 +2729,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const deleteReview = useCallback(
     async (id: string) => {
       try {
-        await deleteDoc(doc(db, 'reviews', id));
+        await record('remove',doc(db, 'reviews', id));
         await refreshPublicData();
         if (user?.uid) await refreshCustomerData();
       } catch (error) {
@@ -2750,7 +2755,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        if (user?.uid) refreshCustomerData().catch(() => {});
+        track('rsvp'); if (user?.uid) refreshCustomerData().catch(() => {});
         if (isAdmin) refreshAdminData().catch(() => {});
         return id;
       } catch (error) {
@@ -2773,10 +2778,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
+  const cycle=useCycle()
   const value = useMemo<AppDataContextValue>(
     () => ({
-      siteConfig,
-      menuItems,
+      siteConfig: isAdmin ? siteConfig : {...siteConfig,orderingEnabled:siteConfig.orderingEnabled && !cycle.upcoming && !cycle.closed},
+      menuItems: isAdmin ? menuItems : !cycle.ready || cycle.upcoming ? [] : menuItems.map(m=>cycle.data.stock[m.id]===0?{...m,availability:'sold_out' as const}:m),
       events,
       mediaAssets,
       mealPrepPlans,
@@ -2856,7 +2862,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteEventRsvp,
     }),
     [
-      siteConfig,
+      cycle.ready,cycle.data,cycle.upcoming,cycle.closed,isAdmin,siteConfig,
       menuItems,
       events,
       mediaAssets,
