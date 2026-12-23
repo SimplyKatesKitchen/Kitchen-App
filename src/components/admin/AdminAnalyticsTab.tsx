@@ -1,3 +1,4 @@
+import {Finance} from './Finance'
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -364,7 +365,7 @@ export const AdminAnalyticsTab: React.FC = () => {
             ? inq.depositAmountCents || 0
             : inq.paymentStatus && inq.paymentStatus.startsWith('paid_')
               ? inq.quotedAmountCents || 0
-              : inq.quotedAmountCents || 0;
+              : 0;
         rows.push(
           [
             inq.paymentStatus === 'deposit_paid'
@@ -445,6 +446,7 @@ export const AdminAnalyticsTab: React.FC = () => {
         </div>
       )}
 
+      <Finance/>
       {/* Data Coverage & Query Health Banner */}
       <section className="bg-[#FCF9F7] border border-[#E8DFE0] rounded-3xl p-5 space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
