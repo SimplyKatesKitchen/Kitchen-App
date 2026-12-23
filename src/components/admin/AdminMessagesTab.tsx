@@ -30,6 +30,7 @@ import {
   toggleMessageReaction,
   type DmActor,
 } from '../../lib/dmService';
+import { sendAdminPushNotification } from '../../lib/webPush';
 import type { DmMessage, DmReactionEmoji, DmThread, UserProfile } from '../../types';
 
 type InboxFilter = 'all' | 'admin_team' | 'customer_support';
@@ -215,6 +216,31 @@ export const AdminMessagesTab: React.FC = () => {
   const handleSend = async (text: string) => {
     if (!activeThread) return;
     await sendDmMessage({ thread: activeThread, actor, text });
+
+    // Best-effort background push to the recipient's opted-in device(s)
+    const preview = text.trim().slice(0, 140);
+    if (activeThread.kind === 'customer_support' && activeThread.customerUid) {
+      void sendAdminPushNotification({
+        title: "New message from Simply Kate's",
+        body: preview,
+        route: 'notifications',
+        topic: 'messages',
+        targetUids: [activeThread.customerUid],
+        tag: `dm-${activeThread.id.slice(0, 32)}`,
+        urgency: 'high',
+      });
+    } else if (activeThread.kind === 'admin_team') {
+      void sendAdminPushNotification({
+        title: `${actor.displayName} · Admin Chat`,
+        body: preview,
+        route: 'admin',
+        topic: 'messages',
+        targetRole: 'admin',
+        excludeUids: [actor.uid],
+        tag: `dm-${activeThread.id.slice(0, 32)}`,
+        urgency: 'high',
+      });
+    }
   };
 
   const handleToggleReaction = async (

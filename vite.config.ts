@@ -46,6 +46,7 @@ export default defineConfig(({ command }) => {
           'pwa-maskable-512x512-v2.png',
           'pwa-maskable-512x512.png',
           'robots.txt',
+          'push-sw.js',
         ],
         manifest: {
           id: basePath,
@@ -122,10 +123,11 @@ export default defineConfig(({ command }) => {
           ],
         },
         workbox: {
+          importScripts: ['push-sw.js'],
           cleanupOutdatedCaches: true,
           skipWaiting: false,
           clientsClaim: true,
-          globIgnores: ['404.html', 'version.json'],
+          globIgnores: ['404.html', 'version.json', 'push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: joinBase('index.html'),

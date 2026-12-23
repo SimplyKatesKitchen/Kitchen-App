@@ -51,9 +51,24 @@ function findAiBinding(env) {
 export async function onRequest(context) {
   const { request, env } = context;
 
+  const url = new URL(request.url);
+  const hasPagesVapid = Boolean(
+    typeof env?.VAPID_PUBLIC_KEY === "string" &&
+      env.VAPID_PUBLIC_KEY.trim().length >= 40 &&
+      typeof env?.VAPID_PRIVATE_KEY === "string" &&
+      env.VAPID_PRIVATE_KEY.trim().length >= 20
+  );
+  const isPushRoute =
+    url.pathname === "/api/push-key" || url.pathname === "/api/push";
+
   // Preferred $0 architecture: internal Cloudflare Service Binding (API_WORKER -> simply-kates-kitchen)
   // Keeps Workers AI + native Cloudflare rate limits private inside Cloudflare's edge with zero workers.dev exposure.
-  if (env?.API_WORKER && typeof env.API_WORKER.fetch === "function") {
+  // If VAPID keys are configured directly on Cloudflare Pages, handle /api/push* locally so Pages env vars work seamlessly.
+  if (
+    env?.API_WORKER &&
+    typeof env.API_WORKER.fetch === "function" &&
+    !(isPushRoute && hasPagesVapid)
+  ) {
     return env.API_WORKER.fetch(request);
   }
 

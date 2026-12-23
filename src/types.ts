@@ -499,3 +499,24 @@ export interface DmMessage {
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
+
+export type PushTopicKey = 'orders' | 'messages' | 'announcements';
+
+export interface PushTopics {
+  orders: boolean;
+  messages: boolean;
+  announcements: boolean;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  userRole: 'admin' | 'customer';
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  topics: PushTopics;
+  deviceLabel?: string | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}

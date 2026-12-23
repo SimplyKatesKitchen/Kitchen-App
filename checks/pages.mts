@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { edge, host, legacy, pages } from "./hosts.mjs";
 import worker from "../cloudflare/ask-kate/worker.mjs";
+import {
+  base64UrlDecode,
+  base64UrlEncode,
+  createVapidAuthHeader,
+  encryptWebPushPayload,
+  generateVapidKeyPair,
+  isAllowedPushEndpoint,
+  sanitizePushRoute,
+} from "../cloudflare/ask-kate/webPush.mjs";
 import { onRequest } from "../functions/api/[[path]].js";
 import { getUserInitials, isSafeAvatarUrl } from "../src/lib/validation.ts";
 import {
@@ -279,4 +288,192 @@ assert.equal(
   true
 );
 
-console.log("Cloudflare Pages routing, multi-origin allowlist, avatar validation, menu/passport, quiz, and DM checks passed");
+// 9. Web Push SSRF allowlist, route sanitizer, RFC 8292 VAPID ES256 & RFC 8291 aes128gcm round-trip verification
+assert.equal(isAllowedPushEndpoint("https://fcm.googleapis.com/fcm/send/dGVzdC10b2tlbg"), true);
+assert.equal(isAllowedPushEndpoint("https://web.push.apple.com/QBSm6aTestEndpointToken123"), true);
+assert.equal(isAllowedPushEndpoint("https://updates.push.services.mozilla.com/wpush/v2/gAAAAABtest"), true);
+assert.equal(isAllowedPushEndpoint("https://wns2-bl2p.notify.windows.com/?token=AwYAAAtest"), true);
+assert.equal(isAllowedPushEndpoint("http://fcm.googleapis.com/fcm/send/insecure"), false);
+assert.equal(isAllowedPushEndpoint("https://localhost/push/1234567890"), false);
+assert.equal(isAllowedPushEndpoint("https://169.254.169.254/latest/meta-data/"), false);
+assert.equal(isAllowedPushEndpoint("https://10.0.0.1/internal/push"), false);
+assert.equal(isAllowedPushEndpoint("https://fcm.googleapis.com.evil.com/fcm/send/abc"), false);
+assert.equal(isAllowedPushEndpoint("https://user:pass@fcm.googleapis.com/fcm/send/abc"), false);
+
+assert.equal(sanitizePushRoute("menu"), "menu");
+assert.equal(sanitizePushRoute("#/account"), "account");
+assert.equal(sanitizePushRoute("https://evil.example.com"), "notifications");
+assert.equal(sanitizePushRoute("javascript:alert(1)"), "notifications");
+
+const vapidKeys = await generateVapidKeyPair();
+assert.equal(base64UrlDecode(vapidKeys.publicKey).length, 65);
+assert.equal(base64UrlDecode(vapidKeys.privateKey).length, 32);
+
+const vapidHeader = await createVapidAuthHeader({
+  endpoint: "https://fcm.googleapis.com/fcm/send/example-token-12345",
+  publicKey: vapidKeys.publicKey,
+  privateKey: vapidKeys.privateKey,
+  subject: "mailto:simplykatesllc@gmail.com",
+});
+assert.ok(vapidHeader.startsWith("vapid t="));
+const vapidMatch = vapidHeader.match(/^vapid t=([^,\s]+), k=([^\s]+)$/);
+assert.ok(vapidMatch);
+const [, jwtToken, headerPub] = vapidMatch;
+assert.equal(headerPub, vapidKeys.publicKey);
+const [jwtHeadB64, jwtPayloadB64, jwtSigB64] = jwtToken.split(".");
+const jwtClaims = JSON.parse(new TextDecoder().decode(base64UrlDecode(jwtPayloadB64)));
+assert.equal(jwtClaims.aud, "https://fcm.googleapis.com");
+assert.equal(jwtClaims.sub, "mailto:simplykatesllc@gmail.com");
+const verifyKey = await crypto.subtle.importKey(
+  "raw",
+  base64UrlDecode(vapidKeys.publicKey),
+  { name: "ECDSA", namedCurve: "P-256" },
+  false,
+  ["verify"]
+);
+const vapidSigOk = await crypto.subtle.verify(
+  { name: "ECDSA", hash: "SHA-256" },
+  verifyKey,
+  base64UrlDecode(jwtSigB64),
+  new TextEncoder().encode(`${jwtHeadB64}.${jwtPayloadB64}`)
+);
+assert.equal(vapidSigOk, true);
+
+// Full RFC 8291 aes128gcm round-trip decrypt check
+const uaKeys = await crypto.subtle.generateKey(
+  { name: "ECDH", namedCurve: "P-256" },
+  true,
+  ["deriveBits"]
+);
+const uaPubRaw = new Uint8Array(await crypto.subtle.exportKey("raw", uaKeys.publicKey));
+const uaAuth = crypto.getRandomValues(new Uint8Array(16));
+const originalPayload = {
+  title: "Order SK-42 Ready!",
+  body: "Your Simply Kate's bowls are packed and ready for pickup.",
+  route: "account",
+  tag: "order-42",
+};
+const encrypted = await encryptWebPushPayload({
+  payload: originalPayload,
+  userPublicKeyB64Url: base64UrlEncode(uaPubRaw),
+  userAuthB64Url: base64UrlEncode(uaAuth),
+});
+const salt = encrypted.slice(0, 16);
+const rs = new DataView(encrypted.buffer, encrypted.byteOffset + 16, 4).getUint32(0, false);
+const idLen = encrypted[20];
+assert.equal(rs, 4096);
+assert.equal(idLen, 65);
+const asPubRaw = encrypted.slice(21, 21 + idLen);
+const ciphertext = encrypted.slice(21 + idLen);
+
+const asPubKey = await crypto.subtle.importKey(
+  "raw",
+  asPubRaw,
+  { name: "ECDH", namedCurve: "P-256" },
+  false,
+  []
+);
+const sharedSecret = new Uint8Array(
+  await crypto.subtle.deriveBits({ name: "ECDH", public: asPubKey }, uaKeys.privateKey, 256)
+);
+const testHmac = async (k: BufferSource, d: BufferSource) => {
+  const key = await crypto.subtle.importKey("raw", k, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, d));
+};
+const te = new TextEncoder();
+const prkKey = await testHmac(uaAuth, sharedSecret);
+const keyInfo = new Uint8Array(14 + 65 + 65 + 1);
+keyInfo.set(te.encode("WebPush: info\0"), 0);
+keyInfo.set(uaPubRaw, 14);
+keyInfo.set(asPubRaw, 79);
+keyInfo[144] = 0x01;
+const ikm = (await testHmac(prkKey, keyInfo)).slice(0, 32);
+const prk = await testHmac(salt, ikm);
+const cekInfo = new Uint8Array(28 + 1);
+cekInfo.set(te.encode("Content-Encoding: aes128gcm\0"), 0);
+cekInfo[28] = 0x01;
+const cek = (await testHmac(prk, cekInfo)).slice(0, 16);
+const nonceInfo = new Uint8Array(24 + 1);
+nonceInfo.set(te.encode("Content-Encoding: nonce\0"), 0);
+nonceInfo[24] = 0x01;
+const nonce = (await testHmac(prk, nonceInfo)).slice(0, 12);
+const aesDecKey = await crypto.subtle.importKey("raw", cek, { name: "AES-GCM" }, false, ["decrypt"]);
+const decryptedPadded = new Uint8Array(
+  await crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce }, aesDecKey, ciphertext)
+);
+assert.equal(decryptedPadded[decryptedPadded.length - 1], 0x02);
+const decryptedObj = JSON.parse(
+  new TextDecoder().decode(decryptedPadded.slice(0, decryptedPadded.length - 1))
+);
+assert.deepEqual(decryptedObj, originalPayload);
+
+// Worker /api/push-key and /api/push security tests
+const pushUnconfRes = await worker.fetch(
+  new Request("https://simply-kates-kitchen.pages.dev/api/push-key", {
+    headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
+  }),
+  multiOriginEnv
+);
+assert.equal(pushUnconfRes.status, 200);
+assert.deepEqual(await pushUnconfRes.json(), { configured: false, publicKey: null });
+
+const pushEnv = {
+  ...multiOriginEnv,
+  VAPID_PUBLIC_KEY: vapidKeys.publicKey,
+  VAPID_PRIVATE_KEY: vapidKeys.privateKey,
+  VAPID_SUBJECT: "mailto:simplykatesllc@gmail.com",
+};
+const pushConfRes = await worker.fetch(
+  new Request("https://simply-kates-kitchen.pages.dev/api/push-key", {
+    headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
+  }),
+  pushEnv
+);
+assert.equal(pushConfRes.status, 200);
+const pushConfText = await pushConfRes.text();
+assert.ok(!pushConfText.includes(vapidKeys.privateKey));
+assert.deepEqual(JSON.parse(pushConfText), {
+  configured: true,
+  publicKey: vapidKeys.publicKey,
+});
+
+// Unauthorized /api/push must be rejected with 403
+const unauthPushRes = await worker.fetch(
+  new Request("https://simply-kates-kitchen.pages.dev/api/push", {
+    method: "POST",
+    headers: {
+      Origin: "https://simply-kates-kitchen.pages.dev",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      title: "Test",
+      body: "Body",
+      subscriptions: [{ endpoint: "https://fcm.googleapis.com/fcm/send/abc", p256dh: "x".repeat(60), auth: "y".repeat(20) }],
+    }),
+  }),
+  pushEnv
+);
+assert.equal(unauthPushRes.status, 403);
+
+// Pages Function routes /api/push-key locally when Pages VAPID keys are configured (even with API_WORKER bound)
+let workerWasCalledForPush = false;
+const pagesPushKeyRes = await onRequest({
+  request: new Request("https://simply-kates-kitchen.pages.dev/api/push-key", {
+    headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
+  }),
+  env: {
+    VAPID_PUBLIC_KEY: vapidKeys.publicKey,
+    VAPID_PRIVATE_KEY: vapidKeys.privateKey,
+    API_WORKER: {
+      fetch: async () => {
+        workerWasCalledForPush = true;
+        return Response.json({ configured: false, publicKey: null });
+      },
+    },
+  },
+});
+assert.equal(workerWasCalledForPush, false);
+assert.equal(pagesPushKeyRes.status, 200);
+assert.equal((await pagesPushKeyRes.json()).publicKey, vapidKeys.publicKey);
+
+console.log("Cloudflare Pages routing, multi-origin allowlist, avatar validation, menu/passport, quiz, DM, and Web Push crypto/security checks passed");

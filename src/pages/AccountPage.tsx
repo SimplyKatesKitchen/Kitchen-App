@@ -44,6 +44,7 @@ import { compressAvatarFile } from '../lib/imageUpload';
 import { SmartImage } from '../components/SmartImage';
 import { UserAvatar } from '../components/UserAvatar';
 import { KitchenPassport } from '../components/KitchenPassport';
+import { DeviceAlerts } from '../components/DeviceAlerts';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
@@ -1142,6 +1143,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           <AppUpdateCheckerButton />
         </div>
       </div>
+
+      {/* Background Push Notifications Manager */}
+      <DeviceAlerts uid={user.uid} />
 
       {actionError && (
         <div

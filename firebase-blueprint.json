@@ -630,6 +630,32 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Browser Web Push subscription endpoint, encryption keys, and per-topic opt-in preferences (strictly isolated to owner or admins).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userRole": { "type": "string", "enum": ["admin", "customer"] },
+        "endpoint": { "type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 1000 },
+        "p256dh": { "type": "string", "pattern": "^[A-Za-z0-9_\\-+=]+$", "maxLength": 200 },
+        "auth": { "type": "string", "pattern": "^[A-Za-z0-9_\\-+=]+$", "maxLength": 100 },
+        "topics": { "type": "object" },
+        "deviceLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "userRole",
+        "endpoint",
+        "p256dh",
+        "auth",
+        "topics",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -712,6 +738,10 @@
     "/dmThreads/{threadId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/DmMessage" },
       "description": "Messages and per-user emoji reactions inside a private DM thread."
+    },
+    "/pushSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/PushSubscription" },
+      "description": "Private Web Push notification subscriptions isolated strictly to the owning user or authorized admins."
     }
   }
 }

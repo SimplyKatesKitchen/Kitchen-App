@@ -1222,5 +1222,65 @@ service cloud.firestore {
           );
       }
     }
+
+    // ------------------------------------------------------------------
+    // Web Push Notification Subscriptions (strictly owner or admin)
+    // ------------------------------------------------------------------
+    function isValidPushTopics(t) {
+      return t is map &&
+        t.keys().hasAll(['orders', 'messages', 'announcements']) &&
+        t.keys().hasOnly(['orders', 'messages', 'announcements']) &&
+        t.orders is bool &&
+        t.messages is bool &&
+        t.announcements is bool;
+    }
+
+    function isValidPushSubscription(data) {
+      return data.keys().hasAll([
+          'userId', 'userRole', 'endpoint', 'p256dh', 'auth', 'topics', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userRole', 'endpoint', 'p256dh', 'auth', 'topics', 'deviceLabel', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userRole in ['admin', 'customer'] &&
+        data.endpoint is string && data.endpoint.size() >= 20 && data.endpoint.size() <= 1000 &&
+        data.endpoint.matches('^https://[^\\s]+$') &&
+        data.p256dh is string && data.p256dh.size() >= 20 && data.p256dh.size() <= 200 &&
+        data.p256dh.matches('^[A-Za-z0-9_\\-+=]+$') &&
+        data.auth is string && data.auth.size() >= 10 && data.auth.size() <= 100 &&
+        data.auth.matches('^[A-Za-z0-9_\\-+=]+$') &&
+        isValidPushTopics(data.topics) &&
+        isOptionalString(data, 'deviceLabel', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /pushSubscriptions/{subId} {
+      allow get: if isSignedIn() && isValidId(subId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(subId) &&
+        isValidPushSubscription(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        ((isAdmin() && incoming().userRole == 'admin') || (!isAdmin() && incoming().userRole == 'customer')) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(subId) &&
+        isValidPushSubscription(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (existing().userId == request.auth.uid && incoming().userRole == existing().userRole)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'endpoint', 'p256dh', 'auth', 'topics', 'deviceLabel', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(subId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+    }
   }
 }

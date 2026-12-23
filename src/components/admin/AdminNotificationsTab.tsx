@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Copy,
   Mail,
@@ -8,15 +9,27 @@ import {
   Pencil,
   Pin,
   Plus,
+  RefreshCw,
+  Send,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useAppData } from '../../context/AppDataContext';
+import {
+  fetchAdminPushSubscriptions,
+  fetchVapidStatus,
+  sendAdminPushNotification,
+} from '../../lib/webPush';
 import type {
   Announcement,
   AnnouncementActionRoute,
   AnnouncementCategory,
   NotificationPrefs,
   PublishStatus,
+  PushSubscriptionRecord,
+  PushTopicKey,
+  RoutePath,
 } from '../../types';
 import { DigitalReadout } from './AdminTelemetryKit';
 
@@ -60,6 +73,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export const AdminNotificationsTab: React.FC = () => {
+  const { user } = useAuth();
   const {
     announcements,
     customers,
@@ -70,9 +84,51 @@ export const AdminNotificationsTab: React.FC = () => {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [alsoPushAnnouncement, setAlsoPushAnnouncement] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Web Push Broadcast state
+  const [pushSubs, setPushSubs] = useState<PushSubscriptionRecord[]>([]);
+  const [pushLoading, setPushLoading] = useState(true);
+  const [pushServerReady, setPushServerReady] = useState<boolean | null>(null);
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
+  const [pushTopic, setPushTopic] = useState<PushTopicKey>('announcements');
+  const [pushRoute, setPushRoute] = useState<RoutePath>('menu');
+  const [pushAudience, setPushAudience] = useState<'all' | 'customer' | 'admin'>('all');
+  const [pushSending, setPushSending] = useState(false);
+
+  const loadPushState = useCallback(async (forceKeyRefresh = false) => {
+    setPushLoading(true);
+    try {
+      const [vapid, subs] = await Promise.all([
+        fetchVapidStatus(forceKeyRefresh),
+        fetchAdminPushSubscriptions(),
+      ]);
+      setPushServerReady(vapid.configured);
+      setPushSubs(subs);
+    } finally {
+      setPushLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPushState(false);
+  }, [loadPushState]);
+
+  const matchedPushDevices = useMemo(() => {
+    return pushSubs.filter((s) => {
+      if (pushAudience !== 'all' && s.userRole !== pushAudience) return false;
+      return Boolean(s.topics?.[pushTopic]);
+    });
+  }, [pushSubs, pushAudience, pushTopic]);
+
+  const myDeviceCount = useMemo(
+    () => (user?.uid ? pushSubs.filter((s) => s.userId === user.uid).length : 0),
+    [pushSubs, user?.uid]
+  );
 
   const [segment, setSegment] = useState<keyof NotificationPrefs>('weeklyMenu');
   const [draftSubject, setDraftSubject] = useState("Fresh from Simply Kate's Kitchen");
@@ -127,18 +183,106 @@ export const AdminNotificationsTab: React.FC = () => {
         setFeedback('Announcement updated.');
       } else {
         await createAnnouncement(payload);
-        setFeedback(
-          form.status === 'published'
-            ? 'Announcement published live to customers.'
-            : 'Draft announcement saved.'
-        );
+        if (alsoPushAnnouncement && form.status === 'published') {
+          const pushRes = await sendAdminPushNotification({
+            title: payload.title,
+            body: payload.message,
+            route: payload.actionRoute === 'none' ? 'notifications' : payload.actionRoute,
+            topic: 'announcements',
+            tag: `sk-alert-${payload.category}`,
+          });
+          if (pushRes.error) {
+            setFeedback(`Announcement published live. Push note: ${pushRes.error}`);
+          } else {
+            setFeedback(
+              `Announcement published live and pushed to ${pushRes.sent} device${pushRes.sent === 1 ? '' : 's'}.`
+            );
+          }
+          void loadPushState(false);
+        } else {
+          setFeedback(
+            form.status === 'published'
+              ? 'Announcement published live to customers.'
+              : 'Draft announcement saved.'
+          );
+        }
       }
       setEditingId(null);
       setForm(EMPTY_FORM);
+      setAlsoPushAnnouncement(false);
     } catch {
       setError('Could not save announcement. Please try again.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSendTestPush = async () => {
+    if (!user?.uid) return;
+    setError(null);
+    setFeedback(null);
+    setPushSending(true);
+    try {
+      const res = await sendAdminPushNotification({
+        title: "Simply Kate's Test Alert",
+        body: 'Background push notifications are live on your device!',
+        route: 'notifications',
+        tag: 'sk-test-push',
+        targetUids: [user.uid],
+        ignoreTopicOptIn: true,
+        urgency: 'high',
+      });
+      if (res.error) {
+        setError(res.error);
+      } else if (res.targeted === 0) {
+        setError(
+          'Your current device is not subscribed yet. Open My Account or Notification Center and tap "Enable Push Notifications" first.'
+        );
+      } else {
+        setFeedback(
+          `Test push sent to ${res.sent} of your ${res.targeted} device${res.targeted === 1 ? '' : 's'}.`
+        );
+        if (res.pruned > 0) void loadPushState(false);
+      }
+    } finally {
+      setPushSending(false);
+    }
+  };
+
+  const handleSendPushBroadcast = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setFeedback(null);
+    if (!pushTitle.trim() || !pushBody.trim()) {
+      setError('Enter both a push headline and message body.');
+      return;
+    }
+    setPushSending(true);
+    try {
+      const res = await sendAdminPushNotification({
+        title: pushTitle.trim(),
+        body: pushBody.trim(),
+        route: pushRoute,
+        topic: pushTopic,
+        targetRole: pushAudience,
+        tag: `sk-broadcast-${pushTopic}`,
+      });
+      if (res.error) {
+        setError(res.error);
+      } else if (res.targeted === 0) {
+        setError('No subscribed devices match this audience and topic yet.');
+      } else {
+        setFeedback(
+          `Push delivered to ${res.sent}/${res.targeted} device${res.targeted === 1 ? '' : 's'}${
+            res.pruned > 0 ? ` (${res.pruned} expired cleaned up)` : ''
+          }.`
+        );
+        setPushTitle('');
+        setPushBody('');
+        if (res.pruned > 0) void loadPushState(false);
+      }
+    } finally {
+      setPushSending(false);
     }
   };
 
@@ -206,6 +350,187 @@ export const AdminNotificationsTab: React.FC = () => {
           {error}
         </div>
       )}
+
+      {/* Real Background Device Push Broadcast Center */}
+      <section className="bg-white border border-[#EBC8D3] rounded-3xl p-6 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="w-5 h-5 text-[#C91852] shrink-0 mt-0.5" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+                  Device Push Notifications
+                </h3>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                    pushServerReady
+                      ? 'bg-[#EEF2E6] text-[#3C4D20] border border-[#CBD6B6]'
+                      : 'bg-[#FDF3F5] text-[#A51141] border border-[#EBC8D3]'
+                  }`}
+                >
+                  {pushServerReady === null
+                    ? 'Checking server…'
+                    : pushServerReady
+                      ? 'Push Server Ready'
+                      : 'Add VAPID Keys in Cloudflare'}
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[#625A5C]">
+                Send instant lock-screen push notifications to opted-in Android,
+                Desktop, and installed iPhone/iPad devices at $0 cost.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={pushLoading}
+              onClick={() => void loadPushState(true)}
+              className="min-h-[38px] px-3.5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-xs font-semibold text-[#1F1D1E] hover:bg-[#FDF3F5] inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#C91852] ${pushLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              disabled={pushSending || pushServerReady === false}
+              onClick={() => void handleSendTestPush()}
+              className="min-h-[38px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>Test My Device ({myDeviceCount})</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="admin-command-banner rounded-2xl p-3.5 sm:p-4 text-white border border-[#EBC8D3]/25">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <DigitalReadout
+              label="Total Subscribed Devices"
+              value={pushSubs.length}
+              detail="Active browser endpoints"
+              tone="rose"
+              dark
+            />
+            <DigitalReadout
+              label="Matching This Broadcast"
+              value={matchedPushDevices.length}
+              detail="Filtered by audience & topic"
+              tone="berry"
+              dark
+            />
+            <DigitalReadout
+              label="Order Alert Opt-Ins"
+              value={pushSubs.filter((s) => s.topics?.orders).length}
+              detail="Auto-notified on status updates"
+              tone="sage"
+              dark
+            />
+          </div>
+        </div>
+
+        <form onSubmit={handleSendPushBroadcast} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
+                Topic Filter
+              </label>
+              <select
+                value={pushTopic}
+                onChange={(e) => setPushTopic(e.target.value as PushTopicKey)}
+                className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs font-medium"
+              >
+                <option value="announcements">Weekly Menu &amp; Kitchen Drops</option>
+                <option value="orders">Order &amp; Pickup Updates</option>
+                <option value="messages">Direct Messages</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
+                Audience
+              </label>
+              <select
+                value={pushAudience}
+                onChange={(e) =>
+                  setPushAudience(e.target.value as 'all' | 'customer' | 'admin')
+                }
+                className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs font-medium"
+              >
+                <option value="all">All Subscribed Devices</option>
+                <option value="customer">Customers Only</option>
+                <option value="admin">Admins Only</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
+                Open Page on Tap
+              </label>
+              <select
+                value={pushRoute}
+                onChange={(e) => setPushRoute(e.target.value as RoutePath)}
+                className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs font-medium"
+              >
+                <option value="menu">Weekly Menu</option>
+                <option value="events">Pop-Up Events</option>
+                <option value="notifications">Notification Center</option>
+                <option value="meal-prep">Meal Prep Plans</option>
+                <option value="account">My Account</option>
+                <option value="gift-cards">Gift Cards</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
+                Notification Headline *
+              </label>
+              <input
+                type="text"
+                maxLength={80}
+                value={pushTitle}
+                onChange={(e) => setPushTitle(e.target.value)}
+                placeholder="e.g., Fresh Weekly Menu Just Dropped!"
+                className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#1F1D1E] mb-1">
+                Lock-Screen Message *
+              </label>
+              <input
+                type="text"
+                maxLength={240}
+                value={pushBody}
+                onChange={(e) => setPushBody(e.target.value)}
+                placeholder="Order your bowls & wraps before Sunday cutoff…"
+                className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-[#625A5C]">
+              Order status updates &amp; admin DM replies also push automatically to opted-in devices.
+            </p>
+            <button
+              type="submit"
+              disabled={pushSending || pushServerReady === false}
+              className="min-h-[42px] px-6 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] inline-flex items-center gap-2 disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>
+                {pushSending
+                  ? 'Sending Push…'
+                  : `Send Push (${matchedPushDevices.length})`}
+              </span>
+            </button>
+          </div>
+        </form>
+      </section>
 
       {/* Create / Edit Announcement */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-5">
@@ -319,6 +644,18 @@ export const AdminNotificationsTab: React.FC = () => {
                 />
                 <span>Pin as top-of-app banner</span>
               </label>
+
+              {!editingId && form.status === 'published' && pushServerReady && (
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[#C91852] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alsoPushAnnouncement}
+                    onChange={(e) => setAlsoPushAnnouncement(e.target.checked)}
+                    className="w-4 h-4 accent-[#C91852]"
+                  />
+                  <span>Also send device push alert</span>
+                </label>
+              )}
 
               <select
                 value={form.status}

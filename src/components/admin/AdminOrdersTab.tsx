@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
+import { sendAdminPushNotification } from '../../lib/webPush';
 import type {
   CustomerOrder,
   OrderStatus,
@@ -107,6 +108,48 @@ export const AdminOrdersTab: React.FC = () => {
 
       });
       setMessage(`Updated order ${order.orderNumber}.`);
+
+      // Best-effort background push when order progresses for signed-in customers
+      if (
+        order.userId &&
+        nextStatus !== order.status &&
+        (nextStatus === 'confirmed' ||
+          nextStatus === 'preparing' ||
+          nextStatus === 'ready' ||
+          nextStatus === 'completed')
+      ) {
+        const statusCopy: Record<
+          'confirmed' | 'preparing' | 'ready' | 'completed',
+          { title: string; body: string }
+        > = {
+          confirmed: {
+            title: `Order ${order.orderNumber} Confirmed`,
+            body: `Your Simply Kate's order is confirmed${order.pickupWindow ? ` for ${order.pickupWindow}` : ''}.`,
+          },
+          preparing: {
+            title: `Preparing Order ${order.orderNumber}`,
+            body: `Kate's kitchen is preparing your fresh order now!`,
+          },
+          ready: {
+            title: `Order ${order.orderNumber} Is Ready for Pickup!`,
+            body: `Your fresh order is ready${order.pickupWindow ? ` (${order.pickupWindow})` : ''}. Tap to view pickup details.`,
+          },
+          completed: {
+            title: `Thanks for Picking Up ${order.orderNumber}!`,
+            body: `Enjoy your meals from Simply Kate's! Tap to view rewards & reorder anytime.`,
+          },
+        };
+        const copy = statusCopy[nextStatus];
+        void sendAdminPushNotification({
+          title: copy.title,
+          body: copy.body,
+          route: 'account',
+          topic: 'orders',
+          targetUids: [order.userId],
+          tag: `order-${order.id.slice(0, 32)}`,
+          urgency: nextStatus === 'ready' ? 'high' : 'normal',
+        });
+      }
     } catch {
       setError(`Could not update order ${order.orderNumber}. Check for a duplicate receipt or refresh.`);
     } finally {
