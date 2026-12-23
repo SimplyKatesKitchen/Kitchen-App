@@ -1,3 +1,4 @@
+import {Alerts} from './Dispatch'
 import React, { useState } from 'react';
 import {
   AlertTriangle,
@@ -267,7 +268,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   ];
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-7"><Alerts/>
       <div>
         <h2 className="font-display text-3xl font-semibold text-[#1F1D1E]">
           Business Overview &amp; Live Gauges

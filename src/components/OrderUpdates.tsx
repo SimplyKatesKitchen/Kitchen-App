@@ -1,3 +1,5 @@
+import type { CustomerOrder } from "../types";
+import { calendar, reminder, pickupDay, today } from "../lib/fulfillment";
 import React, { useState, useEffect } from "react";
 import {
   collection,
@@ -40,53 +42,121 @@ export function MetricsControl() {
     </details>
   );
 }
+export function PickupCalendar({ order }: { order: CustomerOrder }) {
+  const { events } = useAppData();
+  const date = pickupDay(order, events);
+  const file = calendar(order, date);
+  if (!file) return null;
+  return (
+    <button
+      className="underline text-sm"
+      onClick={() => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([file], { type: "text/calendar;charset=utf-8" }),
+        );
+        a.download = "kate-pickup.ics";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      }}
+    >
+      Add {date} pickup to calendar · all day
+    </button>
+  );
+}
 export function OrderUpdates() {
-  const { user } = useAuth(),
-    { refreshCustomerData } = useAppData();
-  const [msg, set] = useState("");
+  const { user } = useAuth();
+  return user ? <Updates key={user.uid} uid={user.uid} /> : null;
+}
+function Updates({ uid }: { uid: string }) {
+  const { refreshCustomerData, events } = useAppData();
+  const [live, set] = useState<CustomerOrder[]>([]),
+    [messages, show] = useState<Record<string, string>>({}),
+    [day, tick] = useState(today);
+  const seen = React.useRef(new Map<string, string>());
   useEffect(() => {
-    set("");
-    if (!user) return;
+    const t = setInterval(() => tick(today()), 30000);
+    const check = () => tick(today());
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  useEffect(() => {
     let initial = true;
     return onSnapshot(
-      query(
-        collection(db, "orders"),
-        where("userId", "==", user.uid),
-        limit(50),
-      ),
+      query(collection(db, "orders"), where("userId", "==", uid), limit(50)),
+      { includeMetadataChanges: true },
       (snap) => {
-        for (const change of snap.docChanges()) {
-          const o = change.doc.data();
-          if (change.type === "removed") continue;
-          const key = "sk-status-" + change.doc.id,
-            state = o.status + " · " + o.paymentStatus.replace("_", " ");
-          let previous = "";
-          try {
-            previous = localStorage.getItem(key) || "";
-            localStorage.setItem(key, state);
-          } catch {}
-          if (
-            previous !== state &&
-            (previous || !initial || o.status === "ready")
-          ) {
-            set("Order " + o.orderNumber + " · " + state);
-            if (!initial) void refreshCustomerData().catch(() => {});
-          }
-        }
+        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+        const rows = snap.docs.map(
+          (d) => ({ ...d.data(), id: d.id }) as CustomerOrder,
+        );
+        set(rows);
+        if (!initial && snap.docChanges().length)
+          void refreshCustomerData().catch(() => {});
         initial = false;
       },
-      () => set("Live updates paused. Check your Account for order status."),
+      () =>
+        show({ error: "Live updates paused. Check Account for order status." }),
     );
-  }, [user?.uid, refreshCustomerData]);
-  return msg && user ? (
+  }, [uid, refreshCustomerData]);
+  useEffect(() => {
+    for (const o of live) {
+      const date = pickupDay(o, events),
+        note = reminder(o, date, day);
+      const key = "sk-notice-" + uid + "-" + o.id;
+      const state = [
+        o.status,
+        o.paymentStatus,
+        date,
+        o.pickupWindow,
+        note,
+      ].join("|");
+      let previous = seen.current.get(key);
+      try {
+        previous ??= localStorage.getItem(key) || undefined;
+        if (previous !== state) localStorage.setItem(key, state);
+      } catch {}
+      seen.current.set(key, state);
+      if (previous === state) continue;
+      if (!previous && !note && !["confirmed", "preparing"].includes(o.status))
+        continue;
+      const label =
+        note ||
+        (o.status === "confirmed"
+          ? "Order confirmed"
+          : o.status === "pending"
+            ? "Request received"
+            : o.status);
+      const msg = [
+        o.orderNumber,
+        label,
+        o.paymentStatus.replaceAll("_", " "),
+        ...(["ready", "confirmed", "preparing"].includes(o.status)
+          ? [date, o.pickupWindow, o.eventTitle]
+          : []),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      show((prev) => ({ ...prev, [o.id]: msg }));
+    }
+  }, [live, day, events]);
+  if (!Object.keys(messages).length) return null;
+  return (
     <div
       role="status"
-      className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] rounded-xl shadow-lg bg-[#482033] text-white p-4"
+      className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] rounded-xl shadow-lg bg-[#482033] text-white p-4 max-h-[35vh] overflow-auto w-11/12 max-w-md text-sm"
     >
-      {msg}{" "}
-      <button className="underline ml-2" onClick={() => set("")}>
+      {Object.entries(messages).map(([id, msg]) => (
+        <p key={id} className="mb-2">
+          {msg}
+        </p>
+      ))}
+      <button className="underline" onClick={() => show({})}>
         Dismiss
       </button>
     </div>
-  ) : null;
+  );
 }

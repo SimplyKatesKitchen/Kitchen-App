@@ -1,3 +1,4 @@
+
 import {NutritionPlanner} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
@@ -313,7 +314,7 @@ export const WeeklyMenuPage: React.FC = () => {
               ? DEFAULT_SHOP_STARTING_QTY
               : null;
             const canOrder =
-              siteConfig.orderingEnabled &&
+              siteConfig.orderingEnabled && !closed && !upcoming &&
               item.availability !== 'sold_out' &&
               liveStock !== 0;
             const justAdded = addedItemId === item.id;

@@ -1,3 +1,4 @@
+import {Receipts} from './Dispatch'
 import {ASK_KATE_CONFIG} from '../../lib/askKateAdapter'
 import React, { useState, useEffect } from "react";
 import { Check, Copy, Download, RefreshCw, ShieldCheck } from "lucide-react";
@@ -1284,6 +1285,11 @@ function Schedule({ initial }: { initial: Cycle }) {
       }}
     >
       <h3 className="font-display text-2xl">Weekly availability</h3>
+      <button type="button" className={btn} disabled={busy||!draft.opens||!draft.closes} onClick={()=>{
+        function shift(t:Timestamp){const d=t.toDate();d.setDate(d.getDate()+7);return Timestamp.fromDate(d)}
+        if(draft.opens&&draft.closes){edit({...draft,opens:shift(draft.opens),closes:shift(draft.closes)});say("Draft shifted one week. Check quantities, slots and published dishes before saving. Saving replaces the current window.")}
+      }}>Move draft one week ahead</button>
+      <p>At the deadline the customer menu expires automatically. Set both dates to shift the window.</p>
       <p>
         Set when published items appear in the storefront and when ordering
         stops. All times use {Intl.DateTimeFormat().resolvedOptions().timeZone}.
@@ -1524,7 +1530,7 @@ export function Operations() {
         <button className={btn} onClick={receipts.reload}>
           Refresh receipts
         </button>
-        <p>{receipts.note}</p>
+        <p>{receipts.note}</p>{!receipts.note || receipts.rows.length ? <Receipts rows={receipts.rows}/> : null}
         <div className="max-h-72 overflow-auto">
           {receipts.rows.map((x) => (
             <p

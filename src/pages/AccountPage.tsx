@@ -1,3 +1,4 @@
+import {PickupCalendar} from '../components/OrderUpdates'
 import {NutritionPlanner} from '../components/Nutrition'
 import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTools'
 import { PaymentOptions } from '../components/PaymentOptions';
@@ -106,6 +107,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
     );
   }, [menuItems, profile?.favoriteMenuIds]);
 
+  const [orderTerm,searchOrders]=useState('')
+  const historyRows=myOrders.filter(o=>[o.orderNumber,o.status,o.eventTitle,o.preferredDate,...o.items.map(i=>i.name)].join(' ').toLowerCase().includes(orderTerm.trim().toLowerCase()))
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -858,6 +861,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           </button>
         </div>
 
+        <input type="search" value={orderTerm} onChange={e=>searchOrders(e.target.value)} aria-label="Search loaded orders" placeholder="Search orders by dish, number, date or status" className="w-full border rounded-xl p-3"/>
+        {!!myOrders.length&&!historyRows.length&&<p>No matching orders in loaded history.</p>}
         {myOrders.length === 0 ? (
           <p className="text-sm text-[#625A5C]">
             You haven&apos;t submitted any order requests yet. Add items from the
@@ -865,7 +870,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
           </p>
         ) : (
           <div className="space-y-4">
-            {myOrders.map((order) => (
+            {historyRows.map((order) => (
               <article
                 id={'order-'+order.id} key={order.id}
                 className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-5 space-y-3"
@@ -946,6 +951,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                     )}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
+                    <PickupCalendar order={order}/>
                     {siteConfig.orderingEnabled && order.items.length > 0 && (
                       <Repeat order={order} />
                     )}

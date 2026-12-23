@@ -1,3 +1,4 @@
+
 import {adjust} from '../lib/loyalty'
 import {useCycle,reserve,reconcile,record,logRef,entry,live,emptyCycle,type Cycle} from '../lib/operations'
 import {track} from '../lib/traffic'
@@ -3061,7 +3062,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<AppDataContextValue>(
     () => ({
       siteConfig: isAdmin ? siteConfig : {...siteConfig,orderingEnabled:siteConfig.orderingEnabled && !cycle.upcoming && !cycle.closed},
-      menuItems: isAdmin ? effectiveMenuItems : !cycle.ready || cycle.upcoming ? [] : effectiveMenuItems.map(m=>cycle.data.stock[m.id]===0?{...m,availability:'sold_out' as const}:m),
+      menuItems: isAdmin ? effectiveMenuItems : !cycle.ready || cycle.upcoming || cycle.closed ? [] : effectiveMenuItems.map(m=>cycle.data.stock[m.id]===0?{...m,availability:'sold_out' as const}:m),
       events,
       mediaAssets,
       mealPrepPlans,

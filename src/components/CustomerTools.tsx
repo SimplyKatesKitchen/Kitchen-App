@@ -1,3 +1,4 @@
+
 import React,{useState} from 'react'
 import {useAppData} from '../context/AppDataContext'
 import {useCart} from '../context/CartContext'
@@ -29,17 +30,20 @@ export function Loyalty(){
  </details></div>
 }
 export function Repeat({order}:{order:CustomerOrder}){
- const {menuItems}=useAppData(),{items,reorderItems,orderType}=useCart(),{data,ready,closed,upcoming}=useCycle()
+ const {menuItems,siteConfig}=useAppData(),{items,reorderItems,orderType}=useCart(),{data,ready,closed,upcoming}=useCycle()
  const [show,set]=useState(false)
- if(!show)return <button className="bg-[#271e22] text-white rounded-full px-4 py-3 text-xs" onClick={()=>set(true)}>Order again</button>
  const plan=repeatPlan(order.items,items,menuItems,data.stock)
- const blocked=orderType==='popup_preorder'||!ready||closed||upcoming
+ const blocked=!siteConfig.orderingEnabled||orderType==='popup_preorder'||!ready||closed||upcoming
+ if(!show){
+ const quick=!blocked&&!items.length&&orderType==='menu_pickup'&&order.orderType==='menu_pickup'&&plan.added>0&&!plan.changes.length
+ return <button className="bg-[#271e22] text-white rounded-full px-4 py-3 text-xs" onClick={()=>quick?reorderItems(plan.items,'menu_pickup'):set(true)}>{quick?'Add same order to bag':'Review reorder'}</button>
+ }
  return <div className="p-4 rounded-xl bg-white border border-[#eddbe2] space-y-2 text-sm">
  <b>Review your pickup bag</b><p>Includes existing items. Choose a new pickup time and apply any current offers at checkout.</p>
  {plan.items.map(i=><p key={i.menuItemId}>{i.quantity} × {i.name} · {i.unitPriceCents?money(i.quantity*i.unitPriceCents):'Check price'}</p>)}
  {plan.changes.map((c,i)=><p key={i} className="text-[#a51442]">{c}</p>)}
  {blocked&&<p>{orderType==='popup_preorder'?'Finish your pop-up bag or switch it to pickup first.':'Check ordering availability before continuing.'}</p>}
- <button className="bg-[#aa1545] rounded-full text-white p-3 disabled:opacity-40" disabled={blocked||!plan.added} onClick={()=>{reorderItems(plan.items,'menu_pickup');set(false)}}>Add {plan.added} to bag</button>
+ <button className="bg-[#aa1545] rounded-full text-white p-3 disabled:opacity-40" disabled={blocked||!plan.added} onClick={()=>{reorderItems(plan.items,items.length?orderType:'menu_pickup');set(false)}}>Add {plan.added} to bag</button>
  <button className="p-3" onClick={()=>set(false)}>Cancel</button></div>
 }
 export function GiftCode({code}:{code:string}){

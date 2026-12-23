@@ -1,3 +1,5 @@
+import {Dispatch} from './Dispatch'
+import {pickupDay,today} from '../../lib/fulfillment'
 import {Grocery} from './Grocery'
 import React, { useMemo, useState } from 'react';
 import {
@@ -30,7 +32,8 @@ interface DishSummary {
 }
 
 export const AdminProductionTab: React.FC = () => {
-  const { orders } = useAppData();
+  const { orders,events } = useAppData();
+  const [day,chooseDay]=useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | OrderType>('all');
   const [eventFilter, setEventFilter] = useState<string>('all');
   const [includeReady, setIncludeReady] = useState(false);
@@ -51,11 +54,12 @@ export const AdminProductionTab: React.FC = () => {
           ACTIVE_PREP_STATUSES.has(o.status) ||
           (includeReady && o.status === 'ready');
         if (!(o.paymentStatus.startsWith('paid_') || (o.paymentStatus === 'unpaid' && o.subtotalCents === 0 && !o.hasUnpricedItems && !!o.promoId)) || !statusOk) return false;
+        if(day && pickupDay(o,events)!==day)return false;
         if (typeFilter !== 'all' && o.orderType !== typeFilter) return false;
         if (eventFilter !== 'all' && o.eventTitle !== eventFilter) return false;
         return true;
       }),
-    [orders, typeFilter, eventFilter, includeReady]
+    [orders, day, events, typeFilter, eventFilter, includeReady]
   );
 
   const dishTotals = useMemo<DishSummary[]>(() => {
@@ -219,6 +223,9 @@ export const AdminProductionTab: React.FC = () => {
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
+        <label>Pickup date <input type="date" className="rounded-xl p-2 border" value={day} onChange={e=>chooseDay(e.target.value)}/></label>
+        <button onClick={()=>chooseDay(today())}>Today</button>
+        <button onClick={()=>chooseDay('')}>All dates</button>
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | OrderType)}
@@ -285,6 +292,7 @@ export const AdminProductionTab: React.FC = () => {
         </div>
       </section>
 
+      <Dispatch orders={activeOrders}/>
       <Grocery orders={activeOrders}/>
       {dishTotals.length === 0 ? (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 text-center space-y-2">
