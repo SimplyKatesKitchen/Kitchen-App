@@ -1,3 +1,4 @@
+import {Grocery} from './Grocery'
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
@@ -278,6 +279,7 @@ export const AdminProductionTab: React.FC = () => {
         </div>
       </div>
 
+      <Grocery orders={activeOrders}/>
       {dishTotals.length === 0 ? (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 text-center space-y-2">
           <ClipboardList className="w-8 h-8 text-[#C91852] mx-auto stroke-[1.5]" />

@@ -1,3 +1,4 @@
+import {NutritionPlanner} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
@@ -173,6 +174,7 @@ export const WeeklyMenuPage: React.FC = () => {
       <div className="bg-paper-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
 
+      <NutritionPlanner />
       {/* Interactive Filter Controls */}
       {publishedItems.length > 0 && (
         <div className="space-y-3 mb-6 pb-6 border-b border-[#E8DFE0]">

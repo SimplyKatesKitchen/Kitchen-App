@@ -1,3 +1,4 @@
+import {BagNutrition} from '../components/Nutrition'
 import {useCycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import { PaymentOptions } from '../components/PaymentOptions';
@@ -475,6 +476,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </div>
 
               {/* Checkout Form */}
+              <BagNutrition lines={items}/>
               <form id="sk-checkout-form" onSubmit={handleCheckout} className="space-y-4">
                 {error && (
                   <div

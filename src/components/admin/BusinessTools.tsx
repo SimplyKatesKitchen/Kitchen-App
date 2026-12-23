@@ -1,3 +1,4 @@
+import {ASK_KATE_CONFIG} from '../../lib/askKateAdapter'
 import React, { useState, useEffect } from "react";
 import {
   collection,
@@ -147,6 +148,18 @@ export function Visitors() {
     [channel, setChannel] = useState("tiktok");
   const { menuItems } = useAppData();
   const { rows, note, reload } = useRows("traffic", 2000, days);
+  const usage=useRows("activity",500,days)
+  const guides=usage.rows.filter(x=>x.action==="Admin Guide").map(x=>String(x.target))
+  const [health,status]=useState("Not checked")
+  async function check(){
+    status("Checking…")
+    if(!ASK_KATE_CONFIG.endpoint)return status("Endpoint unavailable")
+    try{
+      const res=await fetch(new URL("/api/health",ASK_KATE_CONFIG.endpoint),{cache:"no-store",signal:AbortSignal.timeout(8000)})
+      const body=await res.json()
+      status(res.ok&&body.configured&&body.adminAi?"Worker configured for both assistants":"Check Worker configuration")
+    }catch{status("Health check unavailable")}
+  }
   const r = rows.filter((x) => !source || x.source === source);
   const visits = [...new Map(r.map((x) => [x.visit, x])).values()];
   const events = (k: string) => r.filter((x) => x.kind === k);
@@ -207,7 +220,7 @@ export function Visitors() {
               ),
             )}
           </select>
-          <button onClick={reload} className={btn}>
+          <button onClick={()=>{reload();usage.reload()}} className={btn}>
             Refresh
           </button>
           <button
@@ -256,6 +269,9 @@ export function Visitors() {
               : "—",
             Signups: count("signup"),
             "Sign-ins": count("login"),
+            "Admin Guide questions":guides.length,
+            "Likely admin gaps":guides.filter(x=>x.endsWith("_gap")).length,
+            "Likely customer gaps":events("ask").filter(x=>String(x.product).endsWith("_gap")).length,
             "Ask Kate questions": count("ask"),
             "Menu item opens": count("product"),
             "Cart additions": count("cart"),
@@ -350,6 +366,16 @@ export function Visitors() {
         </p>
       </section>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="col-span-full space-y-2 text-sm">
+          <p>Admin Guide includes all sources in this period. {usage.note} Gaps are estimated from fallback and error wording. Older events may lack labels.</p>
+          <button className={btn} onClick={check}>Check AI connection</button> <span role="status">{health}</span>
+        </div>
+        <Ranking title="Customer topics" labels={events("ask").map(x=>x.product?.split("_")[0]||"Unclassified")}/>
+        <Ranking title="Meal mentions" labels={events("ask").map(x=>x.product?.split("_")[1]).filter(x=>x&&x!=="general")}/>
+        <Ranking title="Customer answer sources" labels={events("ask").map(x=>x.product?.split("_")[2]||"Unclassified")}/>
+        <Ranking title="Admin topics" labels={guides.map(x=>x.split("_")[0])}/>
+        <Ranking title="Admin answer sources" labels={guides.map(x=>x.split("_")[2]||"Unknown")}/>
+        <Ranking title="Order requests by campaign" labels={events("order").map(x=>x.campaign||"Untagged")}/>
         <Ranking title="Most visited pages" labels={views.map((x) => x.page)} />
         <Ranking
           title="Session starts by day"

@@ -1,3 +1,6 @@
+import {useAuth} from '../context/AuthContext'
+import {readPreferences} from './Nutrition'
+import {recommend,topic} from '../lib/kitchenMath'
 import {track} from '../lib/traffic'
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, MessageCircle, Send, Sparkles, X } from 'lucide-react';
@@ -21,6 +24,7 @@ interface ChatMessage {
 }
 
 const QUICK_PROMPTS = [
+  "Suggest a meal using my saved filters",
   "What's on the menu this week?",
   'Any upcoming pop-up events?',
   'How do meal prep plans work?',
@@ -28,6 +32,7 @@ const QUICK_PROMPTS = [
 ];
 
 export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
+  const {user}=useAuth()
   const { siteConfig, menuItems, events, mealPrepPlans } = useAppData();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -60,7 +65,10 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
     setInput('');
     setBusy(true);
     try {
-      track('ask'); const reply = await askKate(trimmed, context);
+      const answer=recommend(trimmed,menuItems,readPreferences(user?.uid))
+      const reply=answer?{answer,source:'kitchen-guide',suggestedRoute:{label:'Compare meals',route:'menu' as const}}:await askKate(trimmed, context)
+      const engine=answer?'match':reply.source==='cloudflare-workers-ai'?'cloud':'guide'
+      track('ask',topic(trimmed)+'_'+engine+(/I can help with Simply Kate|no matching|could not|don't know|not available|unable to|cannot confirm|don't have|can’t confirm/i.test(reply.answer)?'_gap':''))
       setMessages((prev) => [
         ...prev,
         {

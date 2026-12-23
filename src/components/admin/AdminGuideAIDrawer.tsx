@@ -1,3 +1,4 @@
+import {localReport,recordGuide} from '../../lib/kitchenReports'
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -47,7 +48,7 @@ function createWelcomeMessage(activeTab: AdminTabKey): AdminMessage {
   return {
     id: 'admin-welcome',
     role: 'assistant',
-    text: `Hi! I'm your private Admin Guide AI. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me how any Admin tool works, request step-by-step instructions, or ask "What needs my attention right now?" for a live summary of open orders, reviews, catering inquiries, and settings.`,
+    text: `Hi! I'm your private Admin Guide AI. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me how any Admin tool works, request step-by-step instructions, or ask "What needs my attention right now?" for a live summary of open orders, reviews, catering inquiries, and settings. Try “Best sellers this week”, “Returning customers”, “Grocery list” or “Which campaigns generated orders?”`,
     source: 'admin-playbook',
   };
 }
@@ -89,6 +90,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
       ? 'Cloudflare Workers AI · Free Tier'
       : 'Built-In Admin Playbook'
   );
+  const privateTurns=useRef(new Set<string>())
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -172,7 +174,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
     };
 
     const historyForAi: AdminChatTurn[] = messages
-      .filter((m) => m.id !== 'admin-welcome')
+      .filter((m) => m.id !== 'admin-welcome' && !privateTurns.current.has(m.id))
       .map((m) => ({ role: m.role, text: m.text }));
 
     setMessages((prev) => [...prev, userMsg]);
@@ -180,13 +182,19 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
     setThinking(true);
 
     try {
-      const reply = await queryAdminGuideAi({
+      const id='reply-'+userMsg.id
+      privateTurns.current.add(userMsg.id)
+      const result=await localReport(trimmed,orders,adminHealth.orders.truncated || !!adminHealth.orders.error)
+      if(result)privateTurns.current.add(id)
+      else privateTurns.current.delete(userMsg.id)
+      const reply=result?{answer:result,source:'admin-playbook' as const,suggestedTab:undefined,suggestedRoute:undefined}:await queryAdminGuideAi({
         question: trimmed,
         activeTab,
         snapshot: operationalSnapshot,
         history: historyForAi,
       });
 
+      recordGuide(trimmed,(result?'report':reply.source==='cloudflare-workers-ai'?'cloud':'guide')+(/could not|unable to|don't know|don't have/i.test(reply.answer)?'_gap':''))
       setActiveEngineLabel(
         reply.source === 'cloudflare-workers-ai'
           ? 'Cloudflare Workers AI · Free Tier'
@@ -196,7 +204,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
       setMessages((prev) => [
         ...prev,
         {
-          id: `admin-a-${Date.now()}`,
+          id,
           role: 'assistant',
           text: reply.answer,
           source: reply.source,
@@ -205,6 +213,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
         },
       ]);
     } catch {
+      recordGuide(trimmed,'error_gap')
       setMessages((prev) => [
         ...prev,
         {

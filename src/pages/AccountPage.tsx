@@ -1,3 +1,4 @@
+import {NutritionPlanner} from '../components/Nutrition'
 import {AccountShortcuts,Loyalty,Repeat,GiftCode} from '../components/CustomerTools'
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -532,6 +533,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
         </div>
       </div>
 
+      <NutritionPlanner />
       <AccountShortcuts />
       {!user.emailVerified && (
         <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
