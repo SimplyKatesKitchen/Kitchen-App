@@ -231,18 +231,16 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   onClick={() => navigate('menu')}
                   className="group text-left flex flex-col bg-white border border-[#E8DCE0] rounded-3xl overflow-hidden card-lift"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
-                    <SmartImage
-                      src={
-                        item.imageUrl ||
-                        siteConfig.featuredMealImageUrl ||
-                        AUTHENTIC_MEDIA.loadedWaffleBowl
-                      }
-                      alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                      fallbackLabel={item.name}
-                    />
-                  </div>
+                  {item.imageUrl?.trim() && (
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
+                      <SmartImage
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        fallbackLabel={item.name}
+                      />
+                    </div>
+                  )}
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-center gap-2 text-xs text-[#625A5C] mb-1.5">

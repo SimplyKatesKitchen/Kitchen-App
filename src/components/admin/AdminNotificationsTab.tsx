@@ -18,6 +18,7 @@ import type {
   NotificationPrefs,
   PublishStatus,
 } from '../../types';
+import { DigitalReadout } from './AdminTelemetryKit';
 
 const CATEGORY_OPTIONS: Array<{
   value: AnnouncementCategory;
@@ -470,30 +471,29 @@ export const AdminNotificationsTab: React.FC = () => {
           })}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4">
-            <p className="text-[11px] font-medium text-[#625A5C]">
-              Matched Customers
-            </p>
-            <p className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
-              {audience.matched.length}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4">
-            <p className="text-[11px] font-medium text-[#625A5C]">
-              Ready Email Addresses
-            </p>
-            <p className="font-display text-3xl font-semibold text-[#C91852] tabular-nums mt-1">
-              {audience.emails.length}
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4">
-            <p className="text-[11px] font-medium text-[#625A5C]">
-              Ready SMS Phone Numbers
-            </p>
-            <p className="font-display text-3xl font-semibold text-[#4E632B] tabular-nums mt-1">
-              {audience.phones.length}
-            </p>
+        <div className="admin-command-banner rounded-2xl p-3.5 sm:p-4 text-white border border-[#EBC8D3]/25">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <DigitalReadout
+              label="Matched Customers"
+              value={audience.matched.length}
+              detail="In selected segment"
+              tone="rose"
+              dark
+            />
+            <DigitalReadout
+              label="Ready Email Addresses"
+              value={audience.emails.length}
+              detail="Ready for BCC blast"
+              tone="berry"
+              dark
+            />
+            <DigitalReadout
+              label="Ready SMS Phone Numbers"
+              value={audience.phones.length}
+              detail="Ready for text alert"
+              tone="sage"
+              dark
+            />
           </div>
         </div>
 

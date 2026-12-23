@@ -18,6 +18,7 @@ import type {
   CateringPaymentStatus,
   InquiryStatus,
 } from '../../types';
+import { PipelineTracker } from './AdminTelemetryKit';
 
 const STATUS_OPTIONS: InquiryStatus[] = [
   'new',
@@ -186,6 +187,42 @@ export const AdminInquiriesTab: React.FC = () => {
           <span>Inquiries query issue: {adminHealth.inquiries.error}</span>
         </div>
       )}
+
+      <PipelineTracker
+        title="Catering Booking Pipeline"
+        subtitle="Track every catering lead from initial inquiry through deposit and booked payment."
+        stages={[
+          {
+            label: 'New',
+            count: inquiries.filter((i) => i.status === 'new').length,
+            tone: 'rose',
+          },
+          {
+            label: 'Reviewed',
+            count: inquiries.filter((i) => i.status === 'reviewed').length,
+            tone: 'berry',
+          },
+          {
+            label: 'Contacted',
+            count: inquiries.filter((i) => i.status === 'contacted').length,
+            tone: 'berry',
+          },
+          {
+            label: 'Paid / Deposit',
+            count: inquiries.filter(
+              (i) =>
+                i.paymentStatus === 'deposit_paid' ||
+                Boolean(i.paymentStatus?.startsWith('paid_'))
+            ).length,
+            tone: 'sage',
+          },
+          {
+            label: 'Archived',
+            count: inquiries.filter((i) => i.status === 'archived').length,
+            tone: 'charcoal',
+          },
+        ]}
+      />
 
       {inquiries.length === 0 ? (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 text-center">

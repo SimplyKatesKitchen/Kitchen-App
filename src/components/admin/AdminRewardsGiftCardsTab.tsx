@@ -15,6 +15,7 @@ import {
   getRewardsTier,
 } from '../../lib/validation';
 import type { GiftCard, GiftCardPaymentStatus, GiftCardStatus } from '../../types';
+import { PipelineTracker } from './AdminTelemetryKit';
 
 const GC_STATUSES: GiftCardStatus[] = ['requested', 'active', 'redeemed', 'cancelled'];
 const GC_PAYMENT: Array<{ value: GiftCardPaymentStatus; label: string }> = [
@@ -199,32 +200,61 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
         </form>
 
         {rewardsAccounts.length > 0 && (
-          <div className="pt-4 border-t border-[#E8DFE0] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="pt-4 border-t border-[#EBC8D3]/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {rewardsAccounts.map((acc) => (
               <div
                 key={acc.userId}
-                className="rounded-2xl border border-[#E8DFE0] bg-[#FCF9F7] p-4 flex items-center justify-between gap-2"
+                className="admin-digital-card rounded-2xl p-4 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#1F1D1E] truncate">
+                  <p className="text-xs font-semibold text-[#1B1718] truncate">
                     {acc.customerName}
                   </p>
                   <p className="text-[11px] text-[#625A5C] truncate">{acc.email}</p>
-                  <p className="text-[11px] text-[#4E632B] font-medium mt-0.5">
+                  <p className="text-[11px] text-[#4E632B] font-semibold mt-0.5">
                     {getRewardsTier(acc.lifetimePoints)}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="font-display text-2xl font-semibold text-[#C91852] tabular-nums">
+                  <p className="admin-digital-digits text-2xl font-bold text-[#C91852]">
                     {acc.pointsBalance}
                   </p>
-                  <p className="text-[10px] text-[#8F8588]">pts</p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#7A6E72]">
+                    pts
+                  </p>
                 </div>
               </div>
             ))}
           </div>
         )}
       </section>
+
+      <PipelineTracker
+        title="Gift Card Lifecycle Tracker"
+        subtitle="Live counts across requested, active balance, redeemed, and cancelled digital gift cards."
+        stages={[
+          {
+            label: 'Requested',
+            count: giftCards.filter((g) => g.status === 'requested').length,
+            tone: 'rose',
+          },
+          {
+            label: 'Active',
+            count: giftCards.filter((g) => g.status === 'active').length,
+            tone: 'berry',
+          },
+          {
+            label: 'Redeemed',
+            count: giftCards.filter((g) => g.status === 'redeemed').length,
+            tone: 'sage',
+          },
+          {
+            label: 'Cancelled',
+            count: giftCards.filter((g) => g.status === 'cancelled').length,
+            tone: 'charcoal',
+          },
+        ]}
+      />
 
       {/* Gift Cards Management */}
       <section className="space-y-4">

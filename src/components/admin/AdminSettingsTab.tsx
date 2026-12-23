@@ -187,17 +187,27 @@ export const AdminSettingsTab: React.FC = () => {
           when returning to the foreground, and every 30 minutes, prompting
           users with an <strong>Update Now</strong> banner.
         </p>
-        <div className="text-xs text-[#625A5C] space-y-1 tabular-nums">
-          <p>
-            Current Version: <strong className="text-[#1F1D1E]">{version}</strong>
-          </p>
-          <p>
-            Base Path: <strong className="text-[#1F1D1E]">{basePath}</strong>
-          </p>
-          <p>
-            Build Timestamp:{' '}
-            <strong className="text-[#1F1D1E]">{buildTime}</strong>
-          </p>
+        <div className="admin-command-banner rounded-2xl p-3.5 border border-[#EBC8D3]/25">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="admin-digital-bezel rounded-xl px-3.5 py-2.5">
+              <p className="text-[11px] text-[#D6C5CB]">Current Version</p>
+              <p className="admin-digital-digits text-sm font-bold text-[#F6B3C7] mt-1">
+                v{version}
+              </p>
+            </div>
+            <div className="admin-digital-bezel rounded-xl px-3.5 py-2.5">
+              <p className="text-[11px] text-[#D6C5CB]">Base Path</p>
+              <p className="admin-digital-digits text-sm font-bold text-[#C5DF9B] mt-1 truncate">
+                {basePath}
+              </p>
+            </div>
+            <div className="admin-digital-bezel rounded-xl px-3.5 py-2.5">
+              <p className="text-[11px] text-[#D6C5CB]">Build Timestamp</p>
+              <p className="admin-digital-digits text-sm font-bold text-[#FAF5F3] mt-1 truncate">
+                {buildTime}
+              </p>
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap gap-3 pt-1">
           <PWAInstallButton />

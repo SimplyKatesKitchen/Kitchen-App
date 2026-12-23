@@ -45,6 +45,12 @@ export function isSafeUrl(url: string | null | undefined): boolean {
   );
 }
 
+export function isSafeSlotRef(url: string | null | undefined): boolean {
+  if (!url || url.trim() === '') return true;
+  const trimmed = url.trim();
+  return isSafeUrl(trimmed) || /^media:[a-zA-Z0-9_-]+$/.test(trimmed);
+}
+
 export function sanitizeId(prefix: string): string {
   const random =
     typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -103,8 +109,8 @@ export function validateMenuInput(input: {
   ) {
     return 'Please enter a valid price.';
   }
-  if (!isSafeUrl(input.imageUrl)) {
-    return 'Image URL must start with https://, http://, or /.';
+  if (!isSafeSlotRef(input.imageUrl)) {
+    return 'Image URL must start with https://, http://, /, or be an uploaded kitchen photo.';
   }
   return null;
 }

@@ -375,7 +375,7 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
     tab: 'menu',
     label: 'Menu',
     summary:
-      'Add, edit, publish, draft, feature, or mark sold-out dishes on the Weekly Menu including prices, categories, ingredients, dietary tags, allergens, photos, and verified nutrition facts.',
+      'Import all 50 dishes from simplykateskitchen.shop/meals (starting at qty 20 each), adjust live portion quantities inline, or add, edit, publish, draft, feature, duplicate, and mark sold-out dishes including prices, categories, ingredients, dietary tags, allergens, photos, and verified nutrition facts.',
     keywords: [
       'menu',
       'dish',
@@ -383,6 +383,11 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'item',
       'meal',
       'price',
+      'qty',
+      'quantity',
+      'stock',
+      'inventory',
+      'import',
       'sold out',
       'draft',
       'publish',
@@ -393,10 +398,10 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'ingredients',
     ],
     steps: [
-      'Click Add Menu Item (or Edit on an existing dish) to open the dish editor.',
-      'Enter the Name, Category, Description, Price in dollars (or custom price label), Availability (Available, Limited, Sold Out), and Ingredients.',
-      'Optionally add verified Nutrition Facts (Calories, Protein, Carbs, Fat) and toggle Nutrition Verified only when figures are confirmed.',
-      'Attach a photo URL (from your Photos tab) or choose a gallery image, toggle Featured if you want it highlighted, set Status to Published, and click Save.',
+      'To load all 50 items from simplykateskitchen.shop/meals at once, set Start Qty (defaults to 20) in the top Shop Menu Import console and click Import All 50 Shop Items.',
+      'To change any dish quantity on the fly, use the inline Qty (- / number / + / ∞) controls directly on that dish row, or click Set All Qty to reset every dish for a new drop week.',
+      'Use the Search bar, Category pills, and Status filter (Published, Draft, Low Stock ≤5 / Sold Out) to find any dish fast.',
+      'Click New Menu Item (or the Pencil Edit button on any dish) to edit Name, Category, Description, Price, Remaining Qty, Ingredients, Dietary Tags, Allergens, verified Nutrition Facts, Photo, Visibility, and Availability, then click Save Menu Item.',
     ],
     tips: [
       'Items in Draft status stay hidden from customers and Ask Kate until you switch Status to Published.',

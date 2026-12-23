@@ -19,6 +19,7 @@ import type {
   OrderType,
   PaymentStatus,
 } from '../../types';
+import { PipelineTracker } from './AdminTelemetryKit';
 
 const STATUS_OPTIONS: OrderStatus[] = [
   'pending',
@@ -249,7 +250,7 @@ export const AdminOrdersTab: React.FC = () => {
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | OrderType)}
             aria-label="Filter orders by type"
-            className="min-h-[40px] rounded-full border border-[#E8DFE0] bg-white px-4 text-xs font-semibold text-[#1F1D1E]"
+            className="min-h-[40px] rounded-full border border-[#EBC8D3] bg-white px-4 text-xs font-semibold text-[#1F1D1E]"
           >
             <option value="all">All Types</option>
             <option value="menu_pickup">Menu Pickup</option>
@@ -296,6 +297,38 @@ export const AdminOrdersTab: React.FC = () => {
           {error}
         </div>
       )}
+
+      <PipelineTracker
+        title="Order Stage Tracker"
+        subtitle="Live breakdown across active orders from new requests through pickup completion."
+        stages={[
+          {
+            label: 'Pending',
+            count: orders.filter((o) => o.status === 'pending').length,
+            tone: 'rose',
+          },
+          {
+            label: 'Confirmed',
+            count: orders.filter((o) => o.status === 'confirmed').length,
+            tone: 'berry',
+          },
+          {
+            label: 'Preparing',
+            count: orders.filter((o) => o.status === 'preparing').length,
+            tone: 'berry',
+          },
+          {
+            label: 'Ready',
+            count: orders.filter((o) => o.status === 'ready').length,
+            tone: 'sage',
+          },
+          {
+            label: 'Completed',
+            count: orders.filter((o) => o.status === 'completed').length,
+            tone: 'charcoal',
+          },
+        ]}
+      />
 
       {filtered.length === 0 ? (
         <div className="bg-white border border-[#E8DFE0] rounded-3xl p-10 text-center space-y-2">

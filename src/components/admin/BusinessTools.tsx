@@ -13,14 +13,15 @@ import { db } from "../../lib/firebase";
 import { useAppData } from "../../context/AppDataContext";
 import { useCycle, saveCycle, type Cycle } from "../../lib/operations";
 import { formatCurrencyCents as money } from "../../lib/validation";
+import { PipelineTracker } from "./AdminTelemetryKit";
 
 type Row = Record<string, any>;
 const panel =
-  "bg-white border border-[#ecdadd] rounded-3xl p-5 space-y-4 min-w-0";
+  "admin-digital-card rounded-3xl p-5 sm:p-6 space-y-4 min-w-0";
 const btn =
-  "rounded-full bg-[#ab1449] px-4 py-2 text-white font-semibold text-sm disabled:opacity-50";
+  "rounded-full bg-[#C91852] hover:bg-[#A51141] transition-colors px-4 py-2 text-white font-semibold text-sm disabled:opacity-50";
 const field =
-  "max-w-full min-w-0 rounded-xl border border-[#dec8d0] bg-white p-2 text-sm";
+  "max-w-full min-w-0 rounded-xl border border-[#EBC8D3] bg-white p-2 text-sm text-[#1B1718]";
 const stamp = (v: any) => v?.toDate?.().toLocaleString() || "—";
 const local = (d: Date) =>
   new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -97,17 +98,35 @@ function useRows(path: string, n: number, days = 0) {
   }, [key, path, n, days]);
   return { ...state, reload: () => refresh((k) => k + 1) };
 }
+const TILE_VALUE_ACCENTS = [
+  "text-[#F6B3C7]",
+  "text-[#C5DF9B]",
+  "text-[#FAD0DE]",
+  "text-[#FAF5F3]",
+] as const;
+
 function Tiles({ values }: { values: Row }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {Object.entries(values).map(([k, v]) => (
-        <div key={k} className="bg-[#fcf2f5] rounded-2xl p-4">
-          <span className="text-xs font-semibold text-[#714557]">{k}</span>
-          <div className="text-2xl font-display font-semibold tabular-nums break-words">
-            {v}
+    <div className="admin-command-banner rounded-2xl p-3 sm:p-4 border border-[#EBC8D3]/25">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        {Object.entries(values).map(([k, v], idx) => (
+          <div
+            key={k}
+            className="admin-digital-bezel rounded-2xl px-3.5 py-3 min-w-0"
+          >
+            <span className="block text-[11px] font-medium text-[#D6C5CB] truncate">
+              {k}
+            </span>
+            <div
+              className={`mt-1.5 admin-digital-digits text-xl sm:text-2xl font-bold leading-none break-words ${
+                TILE_VALUE_ACCENTS[idx % TILE_VALUE_ACCENTS.length]
+              }`}
+            >
+              {v}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -117,27 +136,40 @@ function Ranking({ title, labels }: { title: string; labels: string[] }) {
     map.set(label || "Unknown", (map.get(label || "Unknown") || 0) + 1);
   return (
     <section className={panel}>
-      <h3 className="font-semibold">{title}</h3>
-      {!labels.length && <p>No activity yet</p>}
-      {[...map]
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10)
-        .map(([k, v]) => (
-          <div key={k}>
-            <div className="flex justify-between gap-3 text-sm">
-              <span className="truncate" title={k}>
-                {k}
-              </span>
-              <b>{v}</b>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-xl font-semibold text-[#1B1718]">
+          {title}
+        </h3>
+        <span className="admin-digital-digits text-xs font-semibold text-[#C91852]">
+          {labels.length}
+        </span>
+      </div>
+      {!labels.length && (
+        <p className="text-xs text-[#625A5C]">No activity yet</p>
+      )}
+      <div className="space-y-2.5">
+        {[...map]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 10)
+          .map(([k, v]) => (
+            <div key={k}>
+              <div className="flex justify-between gap-3 text-xs sm:text-sm">
+                <span className="truncate text-[#1B1718] font-medium" title={k}>
+                  {k}
+                </span>
+                <b className="admin-digital-digits text-[#C91852] shrink-0">
+                  {v}
+                </b>
+              </div>
+              <div className="h-2 rounded-full bg-[#F5E6EA] mt-1 overflow-hidden">
+                <div
+                  className="bg-gradient-to-r from-[#C91852] to-[#E05281] h-full rounded-full transition-all duration-300"
+                  style={{ width: (100 * v) / labels.length + "%" }}
+                />
+              </div>
             </div>
-            <div className="h-1.5 rounded-full bg-[#fae7ef] mt-1">
-              <div
-                className="bg-[#bd2256] h-full rounded-full"
-                style={{ width: (100 * v) / labels.length + "%" }}
-              />
-            </div>
-          </div>
-        ))}
+          ))}
+      </div>
     </section>
   );
 }
@@ -310,7 +342,7 @@ export function Visitors() {
             ).length,
           }}
         />
-        <p className="text-xs">
+        <p className="text-xs text-[#625A5C]">
           Estimated from browser activity, including anonymous visits. Sessions
           restart on reload or after 30 minutes of inactivity. Visible time uses
           completed page intervals. Privacy controls and blocked requests can
@@ -318,6 +350,17 @@ export function Visitors() {
           referrals only.
         </p>
       </section>
+      <PipelineTracker
+        title="Storefront Conversion Funnel"
+        subtitle="Live progression from visitor sessions through dish views, cart additions, checkout, and order requests."
+        stages={[
+          { label: "Sessions", count: visits.length, tone: "charcoal" },
+          { label: "Item Opens", count: count("product"), tone: "rose" },
+          { label: "Cart Adds", count: count("cart"), tone: "berry" },
+          { label: "Checkouts", count: count("checkout"), tone: "berry" },
+          { label: "Orders", count: count("order"), tone: "sage" },
+        ]}
+      />
       <section className={panel}>
         <h3 className="font-semibold">Campaign link for the menu</h3>
         <div className="flex flex-wrap gap-3">

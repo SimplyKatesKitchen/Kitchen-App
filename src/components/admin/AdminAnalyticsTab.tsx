@@ -11,6 +11,13 @@ import {
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents } from '../../lib/validation';
 import type { AdminCollectionKey } from '../../types';
+import {
+  DigitalBarChart,
+  DigitalReadout,
+  RadialGauge,
+  SegmentedMeter,
+  type DigitalBarItem,
+} from './AdminTelemetryKit';
 
 const COVERAGE_ITEMS: Array<{ key: AdminCollectionKey; label: string }> = [
   { key: 'orders', label: 'Orders' },
@@ -175,6 +182,64 @@ export const AdminAnalyticsTab: React.FC = () => {
           approvedReviews.length
         : null;
 
+    // Gift card liability & redemption tracker
+    const outstandingGiftLiabilityCents = paidGiftCards
+      .filter((g) => g.status === 'active')
+      .reduce((sum, g) => sum + (g.balanceCents || 0), 0);
+    const redeemedGiftValueCents = Math.max(
+      0,
+      paidGiftRevenue - outstandingGiftLiabilityCents
+    );
+    const activeGiftCardCount = giftCards.filter(
+      (g) => g.status === 'active'
+    ).length;
+
+    // Promo code adoption tracker
+    const promoOrderCount = validOrders.filter(
+      (o) => Boolean(o.promoCode) || (o.discountCents || 0) > 0
+    ).length;
+
+    // Catering quoted pipeline vs collected
+    const openCateringInquiries = inquiries.filter(
+      (inq) => inq.status !== 'archived'
+    );
+    const quotedCateringPipelineCents = openCateringInquiries.reduce(
+      (sum, inq) => sum + (inq.quotedAmountCents || 0),
+      0
+    );
+
+    // Recent drop/order date revenue bars (last 7 active dates)
+    const dateTotals = new Map<
+      string,
+      { cents: number; orders: number }
+    >();
+    validOrders.forEach((o) => {
+      const createdIso = o.createdAt?.toDate
+        ? o.createdAt.toDate().toISOString().slice(0, 10)
+        : '';
+      const rawDate = (o.preferredDate || createdIso || '').slice(0, 10);
+      if (!rawDate) return;
+      const prev = dateTotals.get(rawDate) || { cents: 0, orders: 0 };
+      prev.cents += o.subtotalCents || 0;
+      prev.orders += 1;
+      dateTotals.set(rawDate, prev);
+    });
+    const orderTrendBars: DigitalBarItem[] = Array.from(dateTotals.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([dateStr, info], idx) => {
+        const parts = dateStr.split('-');
+        const shortLabel =
+          parts.length === 3 ? `${parts[1]}/${parts[2]}` : dateStr;
+        return {
+          label: shortLabel,
+          value: info.cents,
+          displayValue: formatCurrencyCents(info.cents),
+          sublabel: `${info.orders} ord`,
+          tone: idx % 2 === 0 ? 'berry' : 'sage',
+        };
+      });
+
     return {
       validOrderCount: validOrders.length,
       paidOrderCount: paidOrders.length,
@@ -183,18 +248,25 @@ export const AdminAnalyticsTab: React.FC = () => {
       depositCateringCount: depositCatering.length,
       paidOrderRevenue,
       paidGiftRevenue,
+      outstandingGiftLiabilityCents,
+      redeemedGiftValueCents,
+      activeGiftCardCount,
       paidCateringFullCents,
       cateringDepositsCents,
       totalCateringCollectedCents,
+      quotedCateringPipelineCents,
+      openCateringCount: openCateringInquiries.length,
       combinedPaidCashflow,
       pendingOrderEstimates,
       totalDiscounts,
+      promoOrderCount,
       avgOrderValue,
       uniqueOrderers,
       repeatOrderers,
       paymentBreakdown,
       typeCounts,
       topDishes,
+      orderTrendBars,
       activeSubscriptions: subscriptions.filter((s) => s.status === 'active')
         .length,
       approvedReviewCount: approvedReviews.length,
@@ -414,24 +486,34 @@ export const AdminAnalyticsTab: React.FC = () => {
             return (
               <div
                 key={item.key}
-                className={`rounded-xl border px-3 py-2 bg-white ${
+                className={`admin-digital-card rounded-2xl px-3.5 py-2.5 ${
                   h.error
-                    ? 'border-[#EBC8D3] bg-[#FDF3F5]'
+                    ? 'border-[#C91852] bg-[#FDF3F5]'
                     : h.truncated
-                      ? 'border-[#E6C88C]'
-                      : 'border-[#E8DFE0]'
+                      ? 'border-[#C91852]/50'
+                      : ''
                 }`}
               >
-                <p className="text-[11px] text-[#625A5C]">{item.label}</p>
-                <p className="font-semibold text-[#1F1D1E] tabular-nums mt-0.5">
-                  {h.error ? 'Error' : `${h.loaded} loaded`}
+                <p className="text-[11px] font-medium text-[#625A5C]">
+                  {item.label}
                 </p>
-                <p className="text-[10px] text-[#8F8588]">
+                <p
+                  className={`admin-digital-digits text-lg font-bold mt-0.5 ${
+                    h.error
+                      ? 'text-[#C91852]'
+                      : h.truncated
+                        ? 'text-[#A51141]'
+                        : 'text-[#4E632B]'
+                  }`}
+                >
+                  {h.error ? 'ERR' : h.loaded}
+                </p>
+                <p className="text-[10px] text-[#7A6E72]">
                   {h.error
                     ? 'Query failed'
                     : h.truncated
-                      ? `Cap reached (${h.limit}+)`
-                      : 'Full range loaded'}
+                      ? `Cap (${h.limit}+)`
+                      : 'Full range'}
                 </p>
               </div>
             );
@@ -455,86 +537,118 @@ export const AdminAnalyticsTab: React.FC = () => {
         )}
       </section>
 
-      {/* Separated Revenue Streams Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">
-            Paid Meal &amp; Menu Orders
-          </p>
-          <p className="font-display text-4xl font-semibold text-[#4E632B] tabular-nums mt-1">
-            {formatCurrencyCents(metrics.paidOrderRevenue)}
-          </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
-            {metrics.paidOrderCount} paid orders · Unpaid estimates:{' '}
-            {formatCurrencyCents(metrics.pendingOrderEstimates)}
-          </p>
+      {/* Digital Gauges & Channel Share Trackers */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <RadialGauge
+            value={metrics.paidOrderCount}
+            max={Math.max(metrics.validOrderCount, 1)}
+            label="Order Paid Rate"
+            sublabel={`${metrics.paidOrderCount}/${metrics.validOrderCount} orders`}
+            tone="sage"
+            size={92}
+          />
+          <RadialGauge
+            value={metrics.repeatOrderers}
+            max={Math.max(metrics.uniqueOrderers, 1)}
+            label="Repeat Customers"
+            sublabel={`${metrics.repeatOrderers}/${metrics.uniqueOrderers} returning`}
+            tone="berry"
+            size={92}
+          />
+          <RadialGauge
+            value={metrics.avgRating ? Math.round((metrics.avgRating / 5) * 100) : 0}
+            max={100}
+            displayValue={metrics.avgRating ? `${metrics.avgRating.toFixed(1)}★` : '—'}
+            label="Customer Rating"
+            sublabel={`${metrics.approvedReviewCount} approved`}
+            tone="rose"
+            size={92}
+          />
         </div>
 
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">
-            Paid Gift Card Sales
+        <div className="lg:col-span-5 admin-digital-card rounded-2xl p-5 flex flex-col justify-center space-y-3.5">
+          <p className="text-xs font-semibold text-[#1B1718]">
+            Verified Payment Channel Mix
           </p>
-          <p className="font-display text-4xl font-semibold text-[#C91852] tabular-nums mt-1">
-            {formatCurrencyCents(metrics.paidGiftRevenue)}
-          </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
-            {metrics.paidGiftCardCount} paid cards (tracked separately from order sales)
-          </p>
+          {metrics.paymentBreakdown.slice(0, 2).map((ch, idx) => (
+            <SegmentedMeter
+              key={ch.label}
+              label={ch.label}
+              value={ch.cents}
+              max={Math.max(metrics.combinedPaidCashflow, 1)}
+              valueLabel={formatCurrencyCents(ch.cents)}
+              tone={idx === 0 ? 'berry' : 'sage'}
+              segments={12}
+            />
+          ))}
         </div>
+      </section>
 
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">
-            Paid Catering &amp; Deposits
-          </p>
-          <p className="font-display text-4xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
-            {formatCurrencyCents(metrics.totalCateringCollectedCents)}
-          </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
-            Full paid ({metrics.paidCateringCount}):{' '}
-            {formatCurrencyCents(metrics.paidCateringFullCents)} · Deposits (
-            {metrics.depositCateringCount}):{' '}
-            {formatCurrencyCents(metrics.cateringDepositsCents)}
-          </p>
+      {/* Separated Revenue Streams Row — Digital Console */}
+      <section className="admin-command-banner rounded-3xl p-4 sm:p-5 text-white border border-[#EBC8D3]/25">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <DigitalReadout
+            label="Paid Meal & Menu Orders"
+            value={formatCurrencyCents(metrics.paidOrderRevenue)}
+            detail={`${metrics.paidOrderCount} paid · Unpaid est: ${formatCurrencyCents(metrics.pendingOrderEstimates)}`}
+            tone="sage"
+            dark
+          />
+          <DigitalReadout
+            label="Paid Gift Card Sales"
+            value={formatCurrencyCents(metrics.paidGiftRevenue)}
+            detail={`${metrics.paidGiftCardCount} paid cards · Tracked separately`}
+            tone="berry"
+            dark
+          />
+          <DigitalReadout
+            label="Paid Catering & Deposits"
+            value={formatCurrencyCents(metrics.totalCateringCollectedCents)}
+            detail={`Full (${metrics.paidCateringCount}): ${formatCurrencyCents(metrics.paidCateringFullCents)} · Dep (${metrics.depositCateringCount}): ${formatCurrencyCents(metrics.cateringDepositsCents)}`}
+            tone="rose"
+            dark
+          />
         </div>
-      </div>
+      </section>
 
-      {/* Customer & Operations KPI Row */}
+      {/* Customer & Operations KPI Row — Digital Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+        <div className="admin-digital-card rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">Average Order Value</p>
-          <p className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
+          <p className="admin-digital-digits text-3xl font-bold text-[#1B1718] mt-1.5">
             {formatCurrencyCents(metrics.avgOrderValue)}
           </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
+          <p className="text-[11px] text-[#7A6E72] mt-1.5">
             Across {metrics.validOrderCount} active/completed orders
           </p>
         </div>
 
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+        <div className="admin-digital-card rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">Repeat Customers</p>
-          <p className="font-display text-3xl font-semibold text-[#C91852] tabular-nums mt-1">
+          <p className="admin-digital-digits text-3xl font-bold text-[#C91852] mt-1.5">
             {metrics.repeatOrderers}
           </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
+          <p className="text-[11px] text-[#7A6E72] mt-1.5">
             {metrics.uniqueOrderers} unique buyers · {customers.length} accounts
           </p>
         </div>
 
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+        <div className="admin-digital-card rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">
             Pop-Up RSVPs &amp; Plans
           </p>
-          <p className="font-display text-3xl font-semibold text-[#4E632B] tabular-nums mt-1">
+          <p className="admin-digital-digits text-3xl font-bold text-[#4E632B] mt-1.5">
             {metrics.totalRsvpGuests}
           </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
+          <p className="text-[11px] text-[#7A6E72] mt-1.5">
             RSVP guests · {metrics.activeSubscriptions} active meal prep plans
           </p>
         </div>
 
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
+        <div className="admin-digital-card rounded-2xl p-5">
           <p className="text-xs font-medium text-[#625A5C]">Community Rating</p>
-          <p className="font-display text-3xl font-semibold text-[#1F1D1E] tabular-nums mt-1 flex items-center gap-1.5">
+          <p className="admin-digital-digits text-3xl font-bold text-[#1B1718] mt-1.5 flex items-center gap-1.5">
             {metrics.avgRating !== null ? (
               <>
                 <span>{metrics.avgRating.toFixed(1)}</span>
@@ -544,10 +658,138 @@ export const AdminAnalyticsTab: React.FC = () => {
               '—'
             )}
           </p>
-          <p className="text-[11px] text-[#8F8588] mt-1">
+          <p className="text-[11px] text-[#7A6E72] mt-1.5">
             {metrics.approvedReviewCount} approved reviews
           </p>
         </div>
+      </div>
+
+      {/* NEW: Order Revenue Velocity Bar Chart */}
+      <DigitalBarChart
+        title="Order Revenue Velocity by Drop Date"
+        subtitle="Live order volume and subtotal totals across your most recent active pickup/event dates."
+        items={metrics.orderTrendBars}
+        emptyMessage="Revenue bars populate automatically as customer orders are scheduled."
+        dark
+      />
+
+      {/* NEW: Gift Card Liability & Promo / Catering Pipeline Trackers */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="admin-digital-card rounded-3xl p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
+                Gift Card Liability Tracker
+              </h3>
+              <p className="text-xs text-[#625A5C] mt-0.5">
+                Track issued gift card balances vs. redeemed value for clean bookkeeping.
+              </p>
+            </div>
+            <span className="admin-digital-digits text-xs font-bold px-2.5 py-1 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] shrink-0">
+              {metrics.activeGiftCardCount} active
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+            <div className="sm:col-span-5 flex justify-center">
+              <RadialGauge
+                value={metrics.redeemedGiftValueCents}
+                max={Math.max(metrics.paidGiftRevenue, 1)}
+                label="Redeemed Share"
+                sublabel={`${formatCurrencyCents(metrics.redeemedGiftValueCents)} used`}
+                tone="berry"
+                size={96}
+              />
+            </div>
+            <div className="sm:col-span-7 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium text-[#625A5C]">
+                    Open Liability
+                  </p>
+                  <p className="admin-digital-digits text-lg font-bold text-[#C91852] mt-0.5">
+                    {formatCurrencyCents(metrics.outstandingGiftLiabilityCents)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium text-[#625A5C]">
+                    Redeemed Value
+                  </p>
+                  <p className="admin-digital-digits text-lg font-bold text-[#4E632B] mt-0.5">
+                    {formatCurrencyCents(metrics.redeemedGiftValueCents)}
+                  </p>
+                </div>
+              </div>
+              <SegmentedMeter
+                label="Redeemed vs Total Gift Cards Sold"
+                value={metrics.redeemedGiftValueCents}
+                max={Math.max(metrics.paidGiftRevenue, 1)}
+                valueLabel={`${formatCurrencyCents(metrics.redeemedGiftValueCents)} / ${formatCurrencyCents(metrics.paidGiftRevenue)}`}
+                tone="sage"
+                segments={12}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="admin-digital-card rounded-3xl p-6 space-y-4">
+          <div>
+            <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
+              Promo Impact &amp; Catering Pipeline
+            </h3>
+            <p className="text-xs text-[#625A5C] mt-0.5">
+              Monitor promo code discounts honored alongside quoted vs. collected catering revenue.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-4 py-3">
+              <p className="text-[11px] font-medium text-[#625A5C]">
+                Promo Savings Honored
+              </p>
+              <p className="admin-digital-digits text-2xl font-bold text-[#C91852] mt-1">
+                {formatCurrencyCents(metrics.totalDiscounts)}
+              </p>
+              <p className="text-[11px] text-[#7A6E72] mt-0.5">
+                Across {metrics.promoOrderCount} discounted orders
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#FAF4F6] border border-[#EBC8D3]/70 px-4 py-3">
+              <p className="text-[11px] font-medium text-[#625A5C]">
+                Quoted Catering Pipeline
+              </p>
+              <p className="admin-digital-digits text-2xl font-bold text-[#4E632B] mt-1">
+                {formatCurrencyCents(metrics.quotedCateringPipelineCents)}
+              </p>
+              <p className="text-[11px] text-[#7A6E72] mt-0.5">
+                {metrics.openCateringCount} active non-archived leads
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            <SegmentedMeter
+              label="Orders Using Promo Codes"
+              value={metrics.promoOrderCount}
+              max={Math.max(metrics.validOrderCount, 1)}
+              valueLabel={`${metrics.promoOrderCount}/${metrics.validOrderCount} orders`}
+              tone="rose"
+              segments={12}
+            />
+            <SegmentedMeter
+              label="Catering Collected vs Quoted Pipeline"
+              value={metrics.totalCateringCollectedCents}
+              max={Math.max(
+                metrics.quotedCateringPipelineCents,
+                metrics.totalCateringCollectedCents,
+                1
+              )}
+              valueLabel={`${formatCurrencyCents(metrics.totalCateringCollectedCents)} / ${formatCurrencyCents(Math.max(metrics.quotedCateringPipelineCents, metrics.totalCateringCollectedCents))}`}
+              tone="sage"
+              segments={12}
+            />
+          </div>
+        </section>
       </div>
 
       {/* Payment Channels & Order Mix */}

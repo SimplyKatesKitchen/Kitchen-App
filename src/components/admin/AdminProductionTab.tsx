@@ -10,6 +10,7 @@ import {
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
 import type { OrderType } from '../../types';
+import { DigitalReadout } from './AdminTelemetryKit';
 
 const ACTIVE_PREP_STATUSES = new Set(['confirmed', 'preparing']);
 
@@ -257,27 +258,32 @@ export const AdminProductionTab: React.FC = () => {
         </label>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">Active Orders to Prep</p>
-          <p className="font-display text-4xl font-semibold text-[#1F1D1E] tabular-nums mt-1">
-            {activeOrders.length}
-          </p>
+      {/* Summary Cards — Digital Console */}
+      <section className="admin-command-banner rounded-3xl p-4 sm:p-5 text-white border border-[#EBC8D3]/25">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <DigitalReadout
+            label="Active Orders to Prep"
+            value={activeOrders.length}
+            detail="Payment-verified tickets"
+            tone="rose"
+            dark
+          />
+          <DigitalReadout
+            label="Total Dishes / Units"
+            value={totalUnits}
+            detail="Combined portions to cook"
+            tone="berry"
+            dark
+          />
+          <DigitalReadout
+            label="Queued Order Value"
+            value={formatCurrencyCents(totalRevenueCents)}
+            detail="Active prep batch value"
+            tone="sage"
+            dark
+          />
         </div>
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">Total Dishes / Units</p>
-          <p className="font-display text-4xl font-semibold text-[#C91852] tabular-nums mt-1">
-            {totalUnits}
-          </p>
-        </div>
-        <div className="bg-white border border-[#E8DFE0] rounded-2xl p-5">
-          <p className="text-xs font-medium text-[#625A5C]">Queued Order Value</p>
-          <p className="font-display text-4xl font-semibold text-[#4E632B] tabular-nums mt-1">
-            {formatCurrencyCents(totalRevenueCents)}
-          </p>
-        </div>
-      </div>
+      </section>
 
       <Grocery orders={activeOrders}/>
       {dishTotals.length === 0 ? (

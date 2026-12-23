@@ -7,6 +7,7 @@ import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, DIETARY_TAGS, MENU_CATEGORIES } from '../lib/constants';
+import { DEFAULT_SHOP_STARTING_QTY } from '../lib/importedShopMenu';
 import { formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
 import type { DietaryTag, MenuCategory, MenuItem } from '../types';
@@ -305,8 +306,16 @@ export const WeeklyMenuPage: React.FC = () => {
       ) : filteredItems.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7 mb-16">
           {filteredItems.map((item) => {
+            const hasPhoto = Boolean(item.imageUrl && item.imageUrl.trim());
+            const liveStock = Object.hasOwn(cycle.stock, item.id)
+              ? cycle.stock[item.id]
+              : item.id.startsWith('shop_')
+              ? DEFAULT_SHOP_STARTING_QTY
+              : null;
             const canOrder =
-              siteConfig.orderingEnabled && item.availability !== 'sold_out';
+              siteConfig.orderingEnabled &&
+              item.availability !== 'sold_out' &&
+              liveStock !== 0;
             const justAdded = addedItemId === item.id;
             const isFav = favoriteIds.has(item.id);
             return (
@@ -320,7 +329,9 @@ export const WeeklyMenuPage: React.FC = () => {
                   className={`absolute top-3.5 right-3.5 z-10 min-h-[38px] min-w-[38px] rounded-full flex items-center justify-center shadow-sm transition-colors ${
                     isFav
                       ? 'bg-[#C91852] text-white'
-                      : 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                      : hasPhoto
+                      ? 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                      : 'bg-[#FDF3F5] border border-[#EBC8D3]/70 text-[#625A5C] hover:text-[#C91852]'
                   }`}
                   aria-label={
                     isFav
@@ -338,19 +349,35 @@ export const WeeklyMenuPage: React.FC = () => {
                   onClick={() => {track('product',item.id); if(searchQuery.trim())track('search_open',item.id);setActiveItem(item)}}
                   className="text-left flex-1 flex flex-col"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
-                    <SmartImage
-                      src={item.imageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
-                      alt={item.name}
-                      className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                      fallbackLabel={item.name}
-                    />
-                  </div>
+                  {hasPhoto && (
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#FDF3F5]">
+                      <SmartImage
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                        fallbackLabel={item.name}
+                      />
+                    </div>
+                  )}
                   <div className="p-6 pb-4 flex-1 flex flex-col">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1.5">
+                    <div
+                      className={`flex flex-wrap items-center gap-2 text-xs text-[#625A5C] mb-1.5 ${
+                        !hasPhoto ? 'pr-12' : ''
+                      }`}
+                    >
                       <span>{item.category}</span>
-                      {cycle.stock[item.id]>0 && <span className='bg-white rounded-full px-3 text-sm'>{cycle.stock[item.id]} left</span>}
-                      {item.availability === 'sold_out' && (
+                      {liveStock !== null && liveStock > 0 && (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums border ${
+                            liveStock <= 5
+                              ? 'bg-[#FDF3F5] border-[#EBC8D3] text-[#C91852]'
+                              : 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
+                          }`}
+                        >
+                          {liveStock} left
+                        </span>
+                      )}
+                      {(item.availability === 'sold_out' || liveStock === 0) && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="text-[#C91852] font-semibold">
@@ -381,6 +408,20 @@ export const WeeklyMenuPage: React.FC = () => {
                     <p className="mt-2 text-sm text-[#625A5C] line-clamp-2 leading-relaxed">
                       {item.description}
                     </p>
+                    {item.nutrition && item.nutrition.calories != null && (
+                      <p className="mt-2 text-xs font-medium text-[#4E632B] tabular-nums">
+                        {item.nutrition.calories} cal
+                        {item.nutrition.proteinGrams != null
+                          ? ` · ${item.nutrition.proteinGrams}g P`
+                          : ''}
+                        {item.nutrition.carbsGrams != null
+                          ? ` · ${item.nutrition.carbsGrams}g C`
+                          : ''}
+                        {item.nutrition.fatGrams != null
+                          ? ` · ${item.nutrition.fatGrams}g F`
+                          : ''}
+                      </p>
+                    )}
                     {item.dietaryTags && item.dietaryTags.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {item.dietaryTags.slice(0, 3).map((tag) => (
@@ -552,21 +593,54 @@ export const WeeklyMenuPage: React.FC = () => {
           aria-labelledby="menu-item-detail-title"
         >
           <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl border border-[#E8DFE0] max-h-[90vh] overflow-y-auto">
-            <div className="relative aspect-[4/3] w-full bg-[#FDF3F5]">
-              <SmartImage
-                src={activeItem.imageUrl || AUTHENTIC_MEDIA.loadedWaffleBowl}
-                alt={activeItem.name}
-                className="w-full h-full object-cover"
-                fallbackLabel={activeItem.name}
-              />
-              <div className="absolute top-4 right-4 flex items-center gap-2">
+            {activeItem.imageUrl?.trim() ? (
+              <div className="relative aspect-[4/3] w-full bg-[#FDF3F5]">
+                <SmartImage
+                  src={activeItem.imageUrl}
+                  alt={activeItem.name}
+                  className="w-full h-full object-cover"
+                  fallbackLabel={activeItem.name}
+                />
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => handleToggleFavorite(e, activeItem.id)}
+                    className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full shadow-sm transition-colors ${
+                      favoriteIds.has(activeItem.id)
+                        ? 'bg-[#C91852] text-white'
+                        : 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                    }`}
+                    aria-label={
+                      favoriteIds.has(activeItem.id)
+                        ? `Remove ${activeItem.name} from favorites`
+                        : `Save ${activeItem.name} to favorites`
+                    }
+                  >
+                    <Heart
+                      className={`w-4 h-4 ${
+                        favoriteIds.has(activeItem.id) ? 'fill-white' : ''
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveItem(null)}
+                    className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full bg-white/95 text-[#1F1D1E] hover:bg-white shadow-sm"
+                    aria-label="Close item details"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-2 px-6 pt-5 pb-0">
                 <button
                   type="button"
                   onClick={(e) => handleToggleFavorite(e, activeItem.id)}
-                  className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full shadow-sm transition-colors ${
+                  className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full border transition-colors ${
                     favoriteIds.has(activeItem.id)
-                      ? 'bg-[#C91852] text-white'
-                      : 'bg-white/95 text-[#625A5C] hover:text-[#C91852]'
+                      ? 'bg-[#C91852] border-[#C91852] text-white'
+                      : 'bg-[#FDF3F5] border-[#EBC8D3] text-[#625A5C] hover:text-[#C91852]'
                   }`}
                   aria-label={
                     favoriteIds.has(activeItem.id)
@@ -583,13 +657,13 @@ export const WeeklyMenuPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setActiveItem(null)}
-                  className="min-h-[42px] min-w-[42px] flex items-center justify-center rounded-full bg-white/95 text-[#1F1D1E] hover:bg-white shadow-sm"
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#1F1D1E] hover:bg-[#F9E5EB]"
                   aria-label="Close item details"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-            </div>
+            )}
             <div className="p-6 sm:p-7 space-y-5">
               <div>
                 <div className="flex items-center gap-2 text-xs text-[#625A5C] mb-1">
