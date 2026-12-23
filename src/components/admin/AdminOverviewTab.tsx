@@ -38,8 +38,10 @@ export type AdminTabKey =
   | 'media'
   | 'settings';
 
+export type OverviewSectionId = 'roadmap' | 'features';
+
 interface AdminOverviewTabProps {
-  onSelectTab: (tab: AdminTabKey) => void;
+  onSelectTab: (tab: AdminTabKey, returnToSection?: OverviewSectionId) => void;
   onOpenAi?: () => void;
 }
 
@@ -612,7 +614,10 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       </div>
 
       {/* Expandable Module Roadmap */}
-      <div className="admin-command-banner border border-[#EBC8D3]/25 rounded-3xl p-6 sm:p-7 text-white">
+      <div
+        id="admin-overview-roadmap"
+        className="scroll-mt-24 admin-command-banner border border-[#EBC8D3]/25 rounded-3xl p-6 sm:p-7 text-white"
+      >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
           <div>
             <h3 className="font-display text-2xl font-semibold text-white mb-1.5">
@@ -636,7 +641,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                 <button
                   key={mod.name}
                   type="button"
-                  onClick={() => onSelectTab(targetTab)}
+                  onClick={() => onSelectTab(targetTab, 'roadmap')}
                   className="admin-digital-bezel rounded-2xl p-4 text-left hover:border-[#F6B3C7]/60 hover:bg-white/[0.06] transition-colors flex flex-col justify-between gap-2 min-h-[96px]"
                 >
                   <p className="font-semibold text-[#FAF5F3] leading-snug">
@@ -667,7 +672,10 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       </div>
 
       {/* Active Admin Features & Tools Directory — Every Active Admin Tool Clickable */}
-      <section className="admin-digital-card rounded-3xl p-6 sm:p-7 space-y-5">
+      <section
+        id="admin-overview-features"
+        className="scroll-mt-24 admin-digital-card rounded-3xl p-6 sm:p-7 space-y-5"
+      >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <p className="text-xs font-semibold text-[#C91852]">
@@ -681,7 +689,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
             </p>
           </div>
           <span className="admin-digital-digits text-xs font-semibold text-[#4E632B] shrink-0">
-            24 Active Tools · 18 Tabs
+            25 Active Tools · 19 Tabs
           </span>
         </div>
 
@@ -694,6 +702,13 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                 category: 'Operations',
                 description:
                   'Prioritized live inbox for unpaid orders, low stock, catering leads, pending reviews, and system alerts.',
+              },
+              {
+                title: 'Private Direct Messages (Team & Customers)',
+                tab: 'messages' as AdminTabKey,
+                category: 'Messaging',
+                description:
+                  'Private Admin-to-Admin team chat and 1-on-1 customer text threads with profile pics, emojis, reactions, and Inbox Refresh.',
               },
               {
                 title: 'Orders & Square/Venmo Verification',
@@ -861,7 +876,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
             <button
               key={feature.title}
               type="button"
-              onClick={() => onSelectTab(feature.tab)}
+              onClick={() => onSelectTab(feature.tab, 'features')}
               className="group rounded-2xl border border-[#EBC8D3] bg-[#FCF7F6] hover:bg-[#FDF3F5] hover:border-[#C91852] p-4 text-left transition-colors flex flex-col justify-between gap-3 min-h-[124px]"
             >
               <div className="space-y-1.5">
@@ -892,7 +907,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
         <div className="pt-3 border-t border-[#F0DFE4] flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => onSelectTab('business')}
+            onClick={() => onSelectTab('business', 'features')}
             className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
           >
             <span>Business Info &amp; Payment Links</span>
@@ -900,7 +915,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onSelectTab('settings')}
+            onClick={() => onSelectTab('settings', 'features')}
             className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
           >
             <span>Master Settings &amp; Ordering Toggle</span>
@@ -912,7 +927,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
               onClick={onOpenAi}
               className="min-h-[42px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
             >
-              <span>Open Admin Guide AI (18-Tab Source of Truth)</span>
+              <span>Open Admin Guide AI (19-Tab Source of Truth)</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           )}

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
   Award,
   BarChart3,
   Bell,
@@ -25,7 +26,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
-import type { AdminTabKey } from '../components/admin/AdminOverviewTab';
+import type {
+  AdminTabKey,
+  OverviewSectionId,
+} from '../components/admin/AdminOverviewTab';
 import {
   AdminTabTelemetryStrip,
   DigitalReadout,
@@ -153,10 +157,65 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     loadingAdmin,
   } = useAppData();
   // A repeat selection is navigation too. Data refreshes and filters keep their position.
-  const [selection, select] = useState<{ tab: AdminTabKey }>({ tab: 'overview' });
+  const [selection, select] = useState<{
+    tab: AdminTabKey;
+    returnTo: OverviewSectionId | null;
+    scrollToSection: OverviewSectionId | null;
+  }>({ tab: 'overview', returnTo: null, scrollToSection: null });
   const activeTab = selection.tab;
-  const setActiveTab = React.useCallback((tab: AdminTabKey) => select({ tab }), []);
+  const setActiveTab = React.useCallback(
+    (tab: AdminTabKey, returnToSection?: OverviewSectionId) =>
+      select({
+        tab,
+        returnTo: tab === 'overview' ? null : (returnToSection ?? null),
+        scrollToSection: null,
+      }),
+    []
+  );
+  const returnToOverviewSection = React.useCallback(
+    (section: OverviewSectionId) =>
+      select({
+        tab: 'overview',
+        returnTo: null,
+        scrollToSection: section,
+      }),
+    []
+  );
   React.useLayoutEffect(() => {
+    if (selection.tab === 'overview' && selection.scrollToSection) {
+      const targetId =
+        selection.scrollToSection === 'roadmap'
+          ? 'admin-overview-roadmap'
+          : 'admin-overview-features';
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      let cancelled = false;
+      let attempts = 0;
+
+      const tryScroll = () => {
+        if (cancelled) return;
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({
+            behavior: prefersReduced ? 'auto' : 'smooth',
+            block: 'start',
+          });
+          return;
+        }
+        attempts += 1;
+        if (attempts < 40) {
+          window.requestAnimationFrame(tryScroll);
+        }
+      };
+
+      const frame = window.requestAnimationFrame(tryScroll);
+      return () => {
+        cancelled = true;
+        window.cancelAnimationFrame(frame);
+      };
+    }
+
     scrollPageToTop();
     const frame = window.requestAnimationFrame(scrollPageToTop);
     return () => window.cancelAnimationFrame(frame);
@@ -452,6 +511,45 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         })}
       </div>
 
+      {/* Contextual Back Navigation Bar on every non-Overview Admin page */}
+      {activeTab !== 'overview' && (
+        <div
+          aria-label="Return navigation"
+          className="mb-5 flex flex-wrap items-center gap-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className="min-h-[40px] px-4 rounded-full bg-white border border-[#EBC8D3] text-xs font-semibold text-[#1B1718] hover:bg-[#FDF3F5] hover:border-[#C91852] transition-colors inline-flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[#C91852]" />
+            <span>Back to Overview</span>
+          </button>
+
+          {selection.returnTo === 'roadmap' && (
+            <button
+              type="button"
+              onClick={() => returnToOverviewSection('roadmap')}
+              className="min-h-[40px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#F6B3C7]" />
+              <span>Back to Expandable Module Roadmap</span>
+            </button>
+          )}
+
+          {selection.returnTo === 'features' && (
+            <button
+              type="button"
+              onClick={() => returnToOverviewSection('features')}
+              className="min-h-[40px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#FDE4EC]" />
+              <span>Back to All Active Admin Features &amp; Tools</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Per-Tab Live Digital Display, Gauge & Segmented Tracker across every admin section */}
       <AdminTabTelemetryStrip
         activeTab={activeTab}
@@ -498,6 +596,45 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {activeTab === 'media' && <AdminMediaTab navigate={navigate} />}
         {activeTab === 'settings' && <AdminSettingsTab />}
       </Suspense>
+
+      {/* Bottom Return Bar so long Admin pages also have 1-tap return without scrolling up */}
+      {activeTab !== 'overview' && (
+        <div
+          aria-label="Bottom return navigation"
+          className="mt-8 pt-5 border-t border-[#EBC8D3] flex flex-wrap items-center gap-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className="min-h-[40px] px-4 rounded-full bg-white border border-[#EBC8D3] text-xs font-semibold text-[#1B1718] hover:bg-[#FDF3F5] hover:border-[#C91852] transition-colors inline-flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-[#C91852]" />
+            <span>Back to Overview</span>
+          </button>
+
+          {selection.returnTo === 'roadmap' && (
+            <button
+              type="button"
+              onClick={() => returnToOverviewSection('roadmap')}
+              className="min-h-[40px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#F6B3C7]" />
+              <span>Back to Expandable Module Roadmap</span>
+            </button>
+          )}
+
+          {selection.returnTo === 'features' && (
+            <button
+              type="button"
+              onClick={() => returnToOverviewSection('features')}
+              className="min-h-[40px] px-4 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors inline-flex items-center gap-1.5 shadow-xs"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#FDE4EC]" />
+              <span>Back to All Active Admin Features &amp; Tools</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Admin-only floating quick-access trigger (rendered strictly behind admin gate) */}
       {!aiOpen && (
