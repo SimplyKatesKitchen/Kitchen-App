@@ -19,7 +19,7 @@ export function MetricsControl() {
     <details className="text-center p-5 text-xs text-[#65515a]">
       <summary className="cursor-pointer">Visitor analytics & privacy</summary>
       <p className="max-w-lg mx-auto p-3">
-        We measure page visits, activity counts, approximate city, device type
+        We measure page visits, activity counts, approximate city, referring website hostname, device type
         and campaign performance. Analytics exclude contact details, chat text
         and payment IDs. Browser privacy signals take priority.
       </p>

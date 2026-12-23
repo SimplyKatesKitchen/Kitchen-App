@@ -1,3 +1,4 @@
+import {channels} from '../../lib/performance'
 import React, { useState } from "react";
 import {
   collection,
@@ -70,6 +71,8 @@ export function Finance() {
     [category, kind] = useState("Ingredients"),
     [amount, price] = useState(""),
     [event, link] = useState("");
+  const [marketing,pickChannel]=useState('')
+  const channel=category==='Marketing'?marketing:''
   async function refresh() {
     lock(true);
     say("Reading full history…");
@@ -113,7 +116,7 @@ export function Finance() {
         ref,
         voidId
           ? entry("Void expense", voidId)
-          : { ...entry("Expense", category), day, category, event, cents },
+          : { ...entry("Expense", category), day, category, event, channel, cents },
       );
       set({
         ...books,
@@ -121,10 +124,10 @@ export function Finance() {
           ? books.expenses.map((e) =>
               e.id === voidId ? { ...e, voided: true } : e,
             )
-          : [{ id: ref.id, day, category, event, cents }, ...books.expenses],
+          : [{ id: ref.id, day, category, event, channel, cents }, ...books.expenses],
       });
       if (!voidId) {
-        price("");
+        price("");pickChannel("");
         link("");
         pick(day);
       }
@@ -207,7 +210,7 @@ export function Finance() {
       ]),
       ...r.expenses.map((e) => [
         e.day,
-        e.category,
+        e.channel?e.category+" · "+e.channel:e.category,
         e.id,
         "Expense",
         e.event,
@@ -437,6 +440,7 @@ export function Finance() {
             >
               {[
                 "Ingredients",
+                "Marketing",
                 "Packaging",
                 "Labor",
                 "Transport",
@@ -459,6 +463,7 @@ export function Finance() {
               value={amount}
               onChange={(e) => price(e.target.value)}
             />
+            {category==='Marketing'&&<select required className={field} aria-label="Marketing expense channel" value={marketing} onChange={e=>pickChannel(e.target.value)}><option value="">Select marketing channel</option>{channels.map(c=><option key={c}>{c}</option>)}</select>}
             <select
               className={field}
               aria-label="Link catering job"
@@ -482,7 +487,7 @@ export function Finance() {
           </p>
           {r.expenses.map((e) => (
             <p key={e.id}>
-              {e.day} · {e.category} · {money(e.cents)}{" "}
+              {e.day} · {e.category} {e.channel} · {money(e.cents)}{" "}
               {e.event &&
                 " · " +
                   (books.events.find((i) => i.id === e.event)?.customerName ||

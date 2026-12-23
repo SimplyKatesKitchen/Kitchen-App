@@ -8,6 +8,7 @@ export type Expense = {
   cents: number;
   event: string;
   voided?: boolean;
+  channel?: string;
 };
 export type Books = {
   orders: CustomerOrder[];

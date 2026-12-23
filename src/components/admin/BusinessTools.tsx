@@ -1,3 +1,4 @@
+import {Performance} from './Performance'
 import {Campaigns} from './Campaigns'
 import {Receipts} from './Dispatch'
 import {ASK_KATE_CONFIG} from '../../lib/askKateAdapter'
@@ -149,10 +150,12 @@ type CockpitBayKey =
   | "ai"
   | "app"
   | "radar"
+  | "performance"
   | "campaigns";
 
 const COCKPIT_BAYS: Array<{ key: CockpitBayKey; label: string }> = [
   { key: "all", label: "All Sections" },
+  { key: "performance", label: "Performance" },
   { key: "audience", label: "Audience" },
   { key: "commerce", label: "Funnel & Orders" },
   { key: "search", label: "Search" },
@@ -418,7 +421,7 @@ export function Visitors() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveBay(bay.key)}
+                onClick={() => {setActiveBay(bay.key);window.scrollTo({top:0,behavior:"instant"})}}
                 className={`min-h-[36px] px-3.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                   selected
                     ? "bg-[#C91852] text-white"
@@ -521,6 +524,7 @@ export function Visitors() {
       </section>
 
       {/* SECTION 01: LIVE TRAFFIC & AUDIENCE VELOCITY */}
+      {showBay("performance") && <Performance rows={r} days={days} source={source}/>}
       {showBay("audience") && (
         <CockpitSection
           id="cockpit-audience"

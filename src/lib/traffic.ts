@@ -1,3 +1,4 @@
+import {siteTag} from './performance'
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { db } from "./firebase";
 const clean = (v: string = "") =>
@@ -155,7 +156,7 @@ export function track(kind: string, product = "", seconds = 0) {
           addDoc(collection(db, "traffic"), {
             ...info,
             kind: event,
-            product: clean(product),
+            product: event==="visit"?siteTag(document.referrer,location.hostname):clean(product),
             seconds: Math.min(1800, seconds),
             country: clean(country || ""),
             region: clean(region || ""),
