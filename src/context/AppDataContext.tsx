@@ -1,5 +1,5 @@
 import {adjust} from '../lib/loyalty'
-import {useCycle,reserve,reconcile,record,logRef,entry} from '../lib/operations'
+import {useCycle,reserve,reconcile,record,logRef,entry,live,emptyCycle,type Cycle} from '../lib/operations'
 import {track} from '../lib/traffic'
 import React, {
   createContext,
@@ -27,10 +27,16 @@ import {
   startAfter,
   updateDoc,
   where,
+  writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
 import { DEFAULT_SITE_CONFIG, DIETARY_TAGS, resolveAssetPath } from '../lib/constants';
+import {
+  buildLiveShopMenuItems,
+  DEFAULT_SHOP_STARTING_QTY,
+  SIMPLY_KATES_SHOP_MENU,
+} from '../lib/importedShopMenu';
 import {
   OperationType,
   auth,
@@ -317,9 +323,22 @@ interface AppDataContextValue {
     email: string;
     points: number;
   }) => Promise<void>;
-  createMenuItem: (draft: MenuItemDraft) => Promise<void>;
+  createMenuItem: (draft: MenuItemDraft) => Promise<string>;
   updateMenuItem: (id: string, draft: Partial<MenuItemDraft>) => Promise<void>;
   deleteMenuItem: (id: string) => Promise<void>;
+  setMenuStockQuantity: (itemId: string, qty: number | null) => Promise<void>;
+  setBulkMenuStockQuantities: (
+    updates: Record<string, number | null>
+  ) => Promise<void>;
+  importShopMenu: (options?: {
+    startingQty?: number;
+    overwriteExisting?: boolean;
+  }) => Promise<{
+    imported: number;
+    updated: number;
+    skipped: number;
+    total: number;
+  }>;
   createEvent: (draft: EventDraft) => Promise<void>;
   updateEvent: (id: string, draft: Partial<EventDraft>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
@@ -453,6 +472,40 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const lastOrderDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
   const lastGiftCardDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const firestoreMenuCountRef = useRef(0);
+  const seedShopPromiseRef = useRef<Promise<void> | null>(null);
+  const importShopMenuRef = useRef<
+    | ((options?: {
+        startingQty?: number;
+        overwriteExisting?: boolean;
+      }) => Promise<unknown>)
+    | null
+  >(null);
+
+  const liveShopMenuItems = useMemo(() => buildLiveShopMenuItems(), []);
+  const effectiveMenuItems = useMemo(
+    () => (menuItems.length > 0 ? menuItems : liveShopMenuItems),
+    [menuItems, liveShopMenuItems]
+  );
+
+  const ensureShopCatalogSeeded = useCallback(async () => {
+    if (firestoreMenuCountRef.current > 0) return;
+    if (!auth.currentUser?.uid) return;
+    if (!seedShopPromiseRef.current && importShopMenuRef.current) {
+      seedShopPromiseRef.current = importShopMenuRef
+        .current({
+          startingQty: DEFAULT_SHOP_STARTING_QTY,
+          overwriteExisting: false,
+        })
+        .then(() => undefined)
+        .finally(() => {
+          seedShopPromiseRef.current = null;
+        });
+    }
+    if (seedShopPromiseRef.current) {
+      await seedShopPromiseRef.current;
+    }
+  }, []);
 
   const legacyAdminNotesCount = useMemo(() => {
     const hasLegacy = (val?: string | null) =>
@@ -487,16 +540,17 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       // Published menu items (or all if admin)
       try {
         const menuQuery = isAdmin
-          ? query(collection(db, 'menuItems'), limit(100))
+          ? query(collection(db, 'menuItems'), limit(150))
           : query(
               collection(db, 'menuItems'),
               where('status', '==', 'published'),
-              limit(100)
+              limit(150)
             );
         const menuSnap = await getDocs(menuQuery);
         const loaded = menuSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<MenuItem, 'id'>) }))
           .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+        firestoreMenuCountRef.current = loaded.length;
         setMenuItems(loaded);
       } catch (err) {
         console.warn('Menu read notice:', err);
@@ -523,7 +577,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       // Media assets
       try {
         const mediaSnap = await getDocs(
-          query(collection(db, 'mediaAssets'), limit(100))
+          query(collection(db, 'mediaAssets'), limit(200))
         );
         setMediaAssets(
           mediaSnap.docs
@@ -1471,8 +1525,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         await record('save',doc(db, 'menuItems', id), payload);
         await refreshPublicData();
+        return id;
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `menuItems/${id}`);
+        throw error;
       }
     },
     [refreshPublicData]
@@ -1519,26 +1575,247 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updates.isDevelopmentSample = Boolean(draft.isDevelopmentSample);
 
       try {
+        if (firestoreMenuCountRef.current === 0) {
+          await ensureShopCatalogSeeded();
+        }
         await record('edit',doc(db, 'menuItems', id), updates);
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `menuItems/${id}`);
       }
     },
-    [refreshPublicData]
+    [ensureShopCatalogSeeded, refreshPublicData]
   );
 
   const deleteMenuItem = useCallback(
     async (id: string) => {
       try {
+        if (firestoreMenuCountRef.current === 0) {
+          await ensureShopCatalogSeeded();
+        }
         await record('remove',doc(db, 'menuItems', id));
         await refreshPublicData();
       } catch (error) {
         handleFirestoreError(error, OperationType.DELETE, `menuItems/${id}`);
       }
     },
+    [ensureShopCatalogSeeded, refreshPublicData]
+  );
+
+  const setBulkMenuStockQuantities = useCallback(
+    async (updates: Record<string, number | null>) => {
+      if (!auth.currentUser?.uid) throw new Error('Admin sign-in required.');
+      try {
+        if (firestoreMenuCountRef.current === 0) {
+          await ensureShopCatalogSeeded();
+        }
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(live);
+          const current: Cycle = snap.exists()
+            ? { ...emptyCycle, ...(snap.data() as Partial<Cycle>) }
+            : { ...emptyCycle };
+          const nextStock: Record<string, number> = { ...(current.stock || {}) };
+          Object.entries(updates).forEach(([itemId, qty]) => {
+            if (qty === null || !Number.isFinite(qty)) {
+              delete nextStock[itemId];
+            } else {
+              nextStock[itemId] = Math.max(0, Math.min(99999, Math.round(qty)));
+            }
+          });
+          tx.set(live, {
+            ...current,
+            stock: nextStock,
+            revision: crypto.randomUUID(),
+          });
+          tx.set(
+            logRef(),
+            entry('Update menu item quantities', 'operations/live')
+          );
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, 'operations/live');
+      }
+    },
+    [ensureShopCatalogSeeded]
+  );
+
+  const setMenuStockQuantity = useCallback(
+    async (itemId: string, qty: number | null) => {
+      await setBulkMenuStockQuantities({ [itemId]: qty });
+    },
+    [setBulkMenuStockQuantities]
+  );
+
+  const importShopMenu = useCallback(
+    async (options?: { startingQty?: number; overwriteExisting?: boolean }) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+
+      const startingQty = Math.max(
+        0,
+        Math.min(
+          99999,
+          Math.round(options?.startingQty ?? DEFAULT_SHOP_STARTING_QTY)
+        )
+      );
+      const overwriteExisting = Boolean(options?.overwriteExisting);
+
+      const existingSnap = await getDocs(
+        query(collection(db, 'menuItems'), limit(250))
+      );
+      const existingById = new Set<string>();
+      const existingIdByName = new Map<string, string>();
+      existingSnap.docs.forEach((d) => {
+        existingById.add(d.id);
+        const nm = String(d.data()?.name || '')
+          .trim()
+          .toLowerCase();
+        if (nm) existingIdByName.set(nm, d.id);
+      });
+
+      let imported = 0;
+      let updated = 0;
+      let skipped = 0;
+      const stockUpdates: Record<string, number> = {};
+
+      type Op =
+        | { kind: 'create'; id: string; data: Record<string, unknown> }
+        | { kind: 'update'; id: string; data: Record<string, unknown> };
+      const ops: Op[] = [];
+
+      for (const item of SIMPLY_KATES_SHOP_MENU) {
+        const normalizedName = item.name.trim().toLowerCase();
+        const existingId = existingById.has(item.id)
+          ? item.id
+          : existingIdByName.get(normalizedName);
+
+        const baseFields = {
+          name: clampText(item.name, LIMITS.menuName),
+          category: item.category,
+          description: clampText(item.description, LIMITS.menuDescription),
+          priceCents: item.priceCents,
+          priceLabel: '',
+          ingredients: clampText(item.ingredients || '', LIMITS.ingredients),
+          allergens: '',
+          dietaryTags: item.dietaryTags,
+          nutrition: item.nutrition
+            ? {
+                calories: item.nutrition.calories ?? null,
+                proteinGrams: item.nutrition.proteinGrams ?? null,
+                carbsGrams: item.nutrition.carbsGrams ?? null,
+                fatGrams: item.nutrition.fatGrams ?? null,
+                fiberGrams: item.nutrition.fiberGrams ?? null,
+                verified: Boolean(item.nutrition.verified),
+              }
+            : null,
+          imageUrl: clampText(item.imageUrl, LIMITS.url),
+          status: 'published' as const,
+          availability: 'available' as const,
+          featured: Boolean(item.featured),
+          sortOrder: item.sortOrder,
+          isDevelopmentSample: false,
+        };
+
+        if (!existingId) {
+          ops.push({
+            kind: 'create',
+            id: item.id,
+            data: {
+              ...baseFields,
+              createdBy: uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            },
+          });
+          stockUpdates[item.id] = startingQty;
+          imported += 1;
+        } else if (overwriteExisting) {
+          ops.push({
+            kind: 'update',
+            id: existingId,
+            data: {
+              ...baseFields,
+              updatedAt: serverTimestamp(),
+            },
+          });
+          stockUpdates[existingId] = startingQty;
+          updated += 1;
+        } else {
+          stockUpdates[existingId] = startingQty;
+          skipped += 1;
+        }
+      }
+
+      try {
+        const CHUNK_SIZE = 20;
+        for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+          const chunk = ops.slice(i, i + CHUNK_SIZE);
+          const batch = writeBatch(db);
+          chunk.forEach((op) => {
+            const ref = doc(db, 'menuItems', op.id);
+            if (op.kind === 'create') {
+              batch.set(ref, op.data);
+            } else {
+              batch.update(ref, op.data);
+            }
+          });
+          if (i + CHUNK_SIZE >= ops.length) {
+            batch.set(
+              logRef(),
+              entry(
+                `Imported ${imported} shop menu item(s) (qty ${startingQty} each)`,
+                'menuItems'
+              )
+            );
+          }
+          await batch.commit();
+        }
+
+        if (Object.keys(stockUpdates).length > 0) {
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(live);
+            const current: Cycle = snap.exists()
+              ? { ...emptyCycle, ...(snap.data() as Partial<Cycle>) }
+              : { ...emptyCycle };
+            const nextStock: Record<string, number> = {
+              ...(current.stock || {}),
+            };
+            Object.entries(stockUpdates).forEach(([id, qty]) => {
+              if (overwriteExisting || !Object.hasOwn(nextStock, id)) {
+                nextStock[id] = qty;
+              }
+            });
+            tx.set(live, {
+              ...current,
+              stock: nextStock,
+              revision: crypto.randomUUID(),
+            });
+            tx.set(
+              logRef(),
+              entry(
+                `Initialized starting qty (${startingQty}) for shop menu`,
+                'operations/live'
+              )
+            );
+          });
+        }
+
+        await refreshPublicData();
+        return {
+          imported,
+          updated,
+          skipped,
+          total: SIMPLY_KATES_SHOP_MENU.length,
+        };
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, 'menuItems');
+        throw error;
+      }
+    },
     [refreshPublicData]
   );
+
+  importShopMenuRef.current = importShopMenu;
 
   // Events CRUD
   const createEvent = useCallback(
@@ -2033,7 +2310,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       const orderNumber = generateOrderNumber();
 
       // Re-resolve item prices against published catalog when present; totals remain estimates pending staff confirmation.
-      const menuById = new Map(menuItems.map((m) => [m.id, m]));
+      const menuById = new Map(effectiveMenuItems.map((m) => [m.id, m]));
       const verifiedItems = draft.items.slice(0, 30).map((item) => {
         const catalogItem = menuById.get(item.menuItemId);
         if (!catalogItem || catalogItem.status !== 'published' || catalogItem.isDevelopmentSample ||
@@ -2155,7 +2432,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
       }
     },
-    [menuItems, promoCodes, user, isAdmin, refreshCustomerData, refreshAdminData]
+    [effectiveMenuItems, promoCodes, user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
   const cancelMyOrder = useCallback(
@@ -2784,7 +3061,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<AppDataContextValue>(
     () => ({
       siteConfig: isAdmin ? siteConfig : {...siteConfig,orderingEnabled:siteConfig.orderingEnabled && !cycle.upcoming && !cycle.closed},
-      menuItems: isAdmin ? menuItems : !cycle.ready || cycle.upcoming ? [] : menuItems.map(m=>cycle.data.stock[m.id]===0?{...m,availability:'sold_out' as const}:m),
+      menuItems: isAdmin ? effectiveMenuItems : !cycle.ready || cycle.upcoming ? [] : effectiveMenuItems.map(m=>cycle.data.stock[m.id]===0?{...m,availability:'sold_out' as const}:m),
       events,
       mediaAssets,
       mealPrepPlans,
@@ -2825,6 +3102,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       createMenuItem,
       updateMenuItem,
       deleteMenuItem,
+      setMenuStockQuantity,
+      setBulkMenuStockQuantities,
+      importShopMenu,
       createEvent,
       updateEvent,
       deleteEvent,
@@ -2865,7 +3145,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       cycle.ready,cycle.data,cycle.upcoming,cycle.closed,isAdmin,siteConfig,
-      menuItems,
+      effectiveMenuItems,
       events,
       mediaAssets,
       mealPrepPlans,
@@ -2906,6 +3186,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       createMenuItem,
       updateMenuItem,
       deleteMenuItem,
+      setMenuStockQuantity,
+      setBulkMenuStockQuantities,
+      importShopMenu,
       createEvent,
       updateEvent,
       deleteEvent,
