@@ -740,6 +740,27 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
   };
 
   const configs: Record<Exclude<AdminTabKey, 'overview'>, StripConfig> = {
+    notifications: {
+      gauge: {
+        value: healthyCollections,
+        max: Math.max(healthEntries.length, 1),
+        label: 'Systems Online',
+        sublabel: `${unpaidOrders.length} unpaid · ${pendingReviews.length} reviews`,
+        tone: unpaidOrders.length > 0 ? 'berry' : 'sage',
+      },
+      readouts: [
+        { label: 'Unpaid Open Orders', value: unpaidOrders.length, detail: 'Match Square / Venmo', tone: 'berry' },
+        { label: 'Pending Reviews', value: pendingReviews.length, detail: `${approvedReviews.length} approved live`, tone: 'rose' },
+        { label: 'Live Announcements', value: liveAlerts.length, detail: 'Customer alerts published', tone: 'sage' },
+      ],
+      meter: {
+        label: 'Healthy Admin Collections',
+        value: healthyCollections,
+        max: Math.max(healthEntries.length, 1),
+        valueLabel: `${healthyCollections}/${healthEntries.length} synced`,
+        tone: 'sage',
+      },
+    },
     orders: {
       gauge: {
         value: paidOrders.length,

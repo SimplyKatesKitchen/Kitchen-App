@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Bell,
   Calendar,
   ChefHat,
   Home,
@@ -17,6 +18,11 @@ import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, FUTURE_ROADMAP_MODULES } from '../lib/constants';
+import {
+  buildUserNotifications,
+  loadReadUserNotifIds,
+  subscribeUserNotifChanges,
+} from '../lib/notificationsFeed';
 import type { RoutePath } from '../types';
 import {
   OfflineIndicator,
@@ -61,11 +67,54 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const { user, isAdmin } = useAuth();
-  const { siteConfig, announcements } = useAppData();
+  const {
+    siteConfig,
+    announcements,
+    myOrders,
+    myInquiries,
+    myGiftCards,
+    mySubscriptions,
+    myEventRsvps,
+    events,
+  } = useAppData();
   const { itemCount, openCart } = useCart();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [igBannerDismissed, setIgBannerDismissed] = useState(false);
   const [dismissedAnnId, setDismissedAnnId] = useState<string | null>(null);
+  const [readNotifIds, setReadNotifIds] = useState<Set<string>>(() =>
+    loadReadUserNotifIds(user?.uid)
+  );
+
+  useEffect(() => {
+    setReadNotifIds(loadReadUserNotifIds(user?.uid));
+    return subscribeUserNotifChanges(() => {
+      setReadNotifIds(loadReadUserNotifIds(user?.uid));
+    });
+  }, [user?.uid]);
+
+  const unreadNotifCount = useMemo(() => {
+    const items = buildUserNotifications({
+      isSignedIn: Boolean(user),
+      announcements,
+      myOrders,
+      myInquiries,
+      myGiftCards,
+      mySubscriptions,
+      myEventRsvps,
+      events,
+    });
+    return items.filter((item) => !readNotifIds.has(item.id)).length;
+  }, [
+    user,
+    announcements,
+    myOrders,
+    myInquiries,
+    myGiftCards,
+    mySubscriptions,
+    myEventRsvps,
+    events,
+    readNotifIds,
+  ]);
 
   const pinnedAnnouncement = announcements.find(
     (a) => a.status === 'published' && a.pinned && a.id !== dismissedAnnId
@@ -188,6 +237,24 @@ export const Layout: React.FC<LayoutProps> = ({
 
             <button
               type="button"
+              onClick={() => handleNav('notifications')}
+              className={`relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full transition-colors shrink-0 ${
+                currentRoute === 'notifications'
+                  ? 'bg-[#FDF3F5] text-[#C91852]'
+                  : 'text-[#1B1718] hover:bg-[#FDF3F5]'
+              }`}
+              aria-label={`Open notifications${unreadNotifCount > 0 ? ` (${unreadNotifCount} unread)` : ''}`}
+            >
+              <Bell className="w-5 h-5" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#C91852] text-white text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
+                  {unreadNotifCount > 99 ? '99+' : unreadNotifCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={openCart}
               className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full text-[#1B1718] hover:bg-[#FDF3F5] transition-colors shrink-0"
               aria-label={`Open order bag${itemCount > 0 ? ` (${itemCount} items)` : ''}`}
@@ -287,6 +354,13 @@ export const Layout: React.FC<LayoutProps> = ({
               <nav className="flex flex-col divide-y divide-[#E8DFE0]">
                 {[
                   ...PRIMARY_NAV,
+                  {
+                    label:
+                      unreadNotifCount > 0
+                        ? `Notifications (${unreadNotifCount})`
+                        : 'Notifications',
+                    route: 'notifications' as RoutePath,
+                  },
                   { label: 'My Account', route: 'account' as RoutePath },
                 ].map((item) => {
                   const active = currentRoute === item.route;
@@ -471,6 +545,13 @@ export const Layout: React.FC<LayoutProps> = ({
           <div className="mt-12 pt-6 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#C6B7BC]">
             <p>© {new Date().getFullYear()} Simply Kate&apos;s LLC. All rights reserved.</p>
             <div className="flex items-center gap-5">
+              <button
+                type="button"
+                onClick={() => handleNav('notifications')}
+                className="hover:text-white transition-colors"
+              >
+                Notifications
+              </button>
               <button
                 type="button"
                 onClick={() => handleNav('account')}

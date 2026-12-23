@@ -15,6 +15,7 @@ const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default:
 const CateringPage = lazy(() => import('./pages/CateringPage').then(m => ({ default: m.CateringPage })));
 const GalleryPage = lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
 const GiftCardsPage = lazy(() => import('./pages/GiftCardsPage').then(m => ({ default: m.GiftCardsPage })));
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
 const AccountPage = lazy(() => import('./pages/AccountPage').then(m => ({ default: m.AccountPage })));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then(m => ({ default: m.AdminDashboardPage })));
@@ -52,6 +53,10 @@ function parseRouteFromHash(): RoutePath {
     case 'giftcards':
     case 'gifts':
       return 'gift-cards';
+    case 'notifications':
+    case 'alerts':
+    case 'updates':
+      return 'notifications';
     case 'about':
       return 'about';
     case 'account':
@@ -143,6 +148,8 @@ function RouterShell() {
         return <GalleryPage navigate={navigate} />;
       case 'gift-cards':
         return <GiftCardsPage navigate={navigate} />;
+      case 'notifications':
+        return <NotificationsPage navigate={navigate} />;
       case 'about':
         return <AboutPage />;
       case 'account':

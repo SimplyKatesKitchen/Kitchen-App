@@ -17,7 +17,7 @@ import { getRewardsTier } from "../../lib/validation";
 import type { CustomerOrder, UserProfile } from "../../types";
 import { useAppData } from "../../context/AppDataContext";
 const btn =
-  "bg-[#a31547] text-white text-sm px-4 py-2 rounded-full disabled:opacity-40";
+  "min-h-[42px] bg-[#C91852] hover:bg-[#A51141] transition-colors text-white text-xs font-semibold px-4 py-2 rounded-full disabled:opacity-40";
 async function load() {
   const [profiles, history, balances, log] = await Promise.all([
     getDocsFromServer(collection(db, "users")),
@@ -174,8 +174,8 @@ export function Growth() {
     }
   }
   return (
-    <section className="bg-white rounded-2xl p-5 border space-y-3 text-sm">
-      <h3 className="font-display text-2xl">
+    <section className="bg-white rounded-3xl p-5 sm:p-6 border border-[#EBC8D3] space-y-3 text-sm text-[#1B1718]">
+      <h3 className="font-display text-2xl font-semibold">
         Referrals, birthdays & retention
       </h3>
       <button className={btn} disabled={busy} onClick={read}>

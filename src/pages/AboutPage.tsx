@@ -6,6 +6,21 @@ import { SmartImage } from '../components/SmartImage';
 
 const GALLERY_MOMENTS = [
   {
+    src: AUTHENTIC_MEDIA.chickenShrimpBowls,
+    alt: 'Overhead lineup of seasoned chicken broccoli bowls and sesame shrimp green bean meal prep bowls',
+    caption: 'Weekly chicken & shrimp bowls',
+  },
+  {
+    src: AUTHENTIC_MEDIA.buffaloChickenTrays,
+    alt: 'Kraft meal prep trays of creamy shredded buffalo chicken topped with cheese',
+    caption: 'Freshly portioned kitchen batch',
+  },
+  {
+    src: AUTHENTIC_MEDIA.holidayDrinkPickupBags,
+    alt: "Simply Kate's specialty iced shake next to branded kraft pickup bags",
+    caption: 'Specialty drinks & pickup bags',
+  },
+  {
     src: AUTHENTIC_MEDIA.tastingBoatsCrate,
     alt: 'Lemon chicken, roasted broccoli, and rice tasting boats styled on a wooden crate',
     caption: 'Styled catering tasting boats',
@@ -24,21 +39,6 @@ const GALLERY_MOMENTS = [
     src: AUTHENTIC_MEDIA.katePlatingStation,
     alt: 'Kate plating warm dishes beside fresh sliced lemons',
     caption: 'Freshly plated on site',
-  },
-  {
-    src: AUTHENTIC_MEDIA.lemonGarnishDetail,
-    alt: 'Close-up of fresh lemon garnish being added to dishes',
-    caption: 'Attention to every detail',
-  },
-  {
-    src: AUTHENTIC_MEDIA.katePlatingAlt,
-    alt: 'Kate preparing tasting boats at the warming station',
-    caption: 'Behind the warming station',
-  },
-  {
-    src: AUTHENTIC_MEDIA.kateChalkboardAlt,
-    alt: "Simply Kate's services chalkboard next to freshly prepared tasting boats",
-    caption: 'Weekly prep & event catering',
   },
   {
     src: AUTHENTIC_MEDIA.popupSetup,

@@ -222,10 +222,38 @@ export const AdminProductionTab: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label>Pickup date <input type="date" className="rounded-xl p-2 border" value={day} onChange={e=>chooseDay(e.target.value)}/></label>
-        <button onClick={()=>chooseDay(today())}>Today</button>
-        <button onClick={()=>chooseDay('')}>All dates</button>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#4E4649] bg-white border border-[#EBC8D3] rounded-full pl-3.5 pr-2 py-1">
+          <span>Pickup date</span>
+          <input
+            type="date"
+            className="min-h-[34px] rounded-full px-2.5 text-xs font-medium text-[#1B1718] bg-[#FCF7F6] border border-[#E8DFE0]"
+            value={day}
+            onChange={(e) => chooseDay(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={() => chooseDay(today())}
+          className={`min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors ${
+            day === today()
+              ? 'bg-[#C91852] text-white'
+              : 'bg-white border border-[#EBC8D3] text-[#1B1718] hover:bg-[#FDF3F5]'
+          }`}
+        >
+          Today
+        </button>
+        <button
+          type="button"
+          onClick={() => chooseDay('')}
+          className={`min-h-[40px] px-4 rounded-full text-xs font-semibold transition-colors ${
+            day === ''
+              ? 'bg-[#1B1718] text-white'
+              : 'bg-white border border-[#EBC8D3] text-[#1B1718] hover:bg-[#FDF3F5]'
+          }`}
+        >
+          All dates
+        </button>
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'all' | OrderType)}

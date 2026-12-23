@@ -128,12 +128,23 @@ export async function queryAdminGuideAi(params: {
           model?: string;
         };
         if (typeof data?.reply === 'string' && data.reply.trim()) {
+          const replyText = data.reply.trim();
+          const detectedFromReply =
+            detected ?? detectBestTabForQuestion(replyText, activeTab);
+          const resolvedTab =
+            suggestedTab ??
+            (detectedFromReply && detectedFromReply.tab !== activeTab
+              ? {
+                  label: `Open ${ADMIN_TAB_LABELS[detectedFromReply.tab]}`,
+                  tab: detectedFromReply.tab,
+                }
+              : undefined);
           return {
-            answer: data.reply.trim(),
+            answer: replyText,
             source: 'cloudflare-workers-ai',
             model: data.model,
-            suggestedTab,
-            suggestedRoute,
+            suggestedTab: resolvedTab,
+            suggestedRoute: suggestedRoute ?? detectedFromReply?.route,
           };
         }
       }
@@ -144,7 +155,7 @@ export async function queryAdminGuideAi(params: {
     }
   }
 
-  const local = answerAdminQuestionLocally(trimmed, activeTab, snapshot);
+  const local = answerAdminQuestionLocally(trimmed, activeTab, snapshot, history);
   return {
     answer: local.answer,
     source: 'admin-playbook',

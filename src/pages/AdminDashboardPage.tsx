@@ -4,6 +4,7 @@ import {
   Activity,
   Award,
   BarChart3,
+  Bell,
   Calendar,
   CalendarCheck,
   ClipboardList,
@@ -29,6 +30,7 @@ import {
   type AdminTabKey,
 } from '../components/admin/AdminOverviewTab';
 import { AdminOrdersTab } from '../components/admin/AdminOrdersTab';
+import { AdminNotificationsCenterTab } from '../components/admin/AdminNotificationsCenterTab';
 import { AdminProductionTab } from '../components/admin/AdminProductionTab';
 import { AdminNotificationsTab } from '../components/admin/AdminNotificationsTab';
 import { AdminPromosReviewsTab } from '../components/admin/AdminPromosReviewsTab';
@@ -61,6 +63,7 @@ const TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { key: 'notifications', label: 'Notifications', icon: Bell },
   { key: 'orders', label: 'Orders', icon: ShoppingBag },
   { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
@@ -225,6 +228,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   });
 
   const tabCounters: Partial<Record<AdminTabKey, number>> = {
+    notifications: topMetrics.attentionTotal,
     orders: topMetrics.openOrdersCount,
     prep: topMetrics.prepDishes,
     inquiries: topMetrics.openInquiries,
@@ -327,7 +331,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             }
             tone={topMetrics.attentionTotal > 0 ? 'berry' : 'sage'}
             dark
-            onClick={() => setActiveTab('overview')}
+            onClick={() => setActiveTab('notifications')}
           />
         </div>
       </section>
@@ -379,7 +383,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Active Tab Content */}
       {activeTab === 'overview' && (
-        <AdminOverviewTab onSelectTab={setActiveTab} />
+        <AdminOverviewTab
+          onSelectTab={setActiveTab}
+          onOpenAi={() => setAiOpen(true)}
+        />
+      )}
+      {activeTab === 'notifications' && (
+        <AdminNotificationsCenterTab onSelectTab={setActiveTab} />
       )}
       {activeTab === 'orders' && <AdminOrdersTab />}
       {activeTab === 'prep' && <AdminProductionTab />}

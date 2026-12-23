@@ -13,6 +13,27 @@ interface HomePageProps {
 
 const KITCHEN_GALLERY_PHOTOS = [
   {
+    mediaKey: 'chicken-shrimp-bowls',
+    src: AUTHENTIC_MEDIA.chickenShrimpBowls,
+    alt: 'Overhead lineup of seasoned chicken broccoli bowls and sesame shrimp green bean meal prep bowls',
+    caption: 'Weekly chicken & shrimp bowls',
+    portrait: false,
+  },
+  {
+    mediaKey: 'buffalo-chicken-trays',
+    src: AUTHENTIC_MEDIA.buffaloChickenTrays,
+    alt: 'Freshly portioned kraft meal prep trays of cheesy shredded chicken ready for bake and pickup',
+    caption: 'Fresh kitchen batch prep',
+    portrait: false,
+  },
+  {
+    mediaKey: 'holiday-drink-pickup-bags',
+    src: AUTHENTIC_MEDIA.holidayDrinkPickupBags,
+    alt: "Simply Kate's specialty iced shake alongside branded kraft pickup bags",
+    caption: 'Specialty drinks & pickup bags',
+    portrait: false,
+  },
+  {
     mediaKey: 'kate-founder-portrait',
     src: AUTHENTIC_MEDIA.kateFounderPortrait,
     alt: "Kate smiling beside a wooden crate of Simply Kate's tasting boats at a live event",
@@ -46,27 +67,6 @@ const KITCHEN_GALLERY_PHOTOS = [
     src: AUTHENTIC_MEDIA.katePlatingStation,
     alt: 'Kate plating warm dishes beside the warming station and fresh lemon slices',
     caption: 'Plating fresh on site',
-    portrait: true,
-  },
-  {
-    mediaKey: 'lemon-garnish-detail',
-    src: AUTHENTIC_MEDIA.lemonGarnishDetail,
-    alt: 'Close-up of fresh lemon garnish being placed onto hot tasting boats',
-    caption: 'Fresh lemon garnish',
-    portrait: false,
-  },
-  {
-    mediaKey: 'kate-plating-alt',
-    src: AUTHENTIC_MEDIA.katePlatingAlt,
-    alt: 'Kate smiling while plating tasting boats at an event warming station',
-    caption: 'Behind the warming station',
-    portrait: true,
-  },
-  {
-    mediaKey: 'kate-chalkboard-alt',
-    src: AUTHENTIC_MEDIA.kateChalkboardAlt,
-    alt: "Simply Kate's services chalkboard beside freshly prepared tasting boats",
-    caption: 'Weekly prep & catering',
     portrait: true,
   },
 ] as const;
@@ -338,9 +338,9 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                   muted
                   loop
                   playsInline
-                  poster={AUTHENTIC_MEDIA.loadedWaffleBowl}
+                  poster={AUTHENTIC_MEDIA.mealPrepVideoPoster}
                   className="w-full h-full object-cover"
-                  aria-label="Simply Kate's prepared meal prep containers"
+                  aria-label="Simply Kate's sesame teriyaki chicken and roasted broccoli meal prep bowls"
                 />
               </div>
               <div className="p-6 flex-1 flex flex-col justify-between">

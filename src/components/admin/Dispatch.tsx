@@ -4,10 +4,11 @@ import { useAppData } from "../../context/AppDataContext";
 import { audit, providerCheck, pickupDay } from "../../lib/fulfillment";
 import { useCycle } from "../../lib/operations";
 const btn =
-  "rounded-xl bg-[#971342] text-white px-4 py-2 text-sm disabled:opacity-50";
+  "min-h-[42px] rounded-full bg-[#C91852] hover:bg-[#A51141] transition-colors text-white px-4 py-2 text-xs font-semibold disabled:opacity-50";
 const box =
-  "p-4 rounded-2xl border border-[#edd5db] bg-white space-y-3 text-sm my-4 print:hidden";
-const field = "p-2 border rounded-lg min-w-0 max-w-full";
+  "p-5 rounded-3xl border border-[#EBC8D3] bg-white space-y-3 text-sm my-4 print:hidden";
+const field =
+  "min-h-[40px] px-3 py-2 border border-[#EBC8D3] bg-[#FCF7F6] rounded-xl min-w-0 max-w-full text-sm text-[#1B1718]";
 export function Dispatch({ orders }: { orders: Order[] }) {
   const { events, updateOrderAdmin, adminHealth } = useAppData();
   const [busy, set] = useState(false),

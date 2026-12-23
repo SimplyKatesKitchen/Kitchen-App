@@ -82,6 +82,7 @@ export interface AdminTopicPlaybook {
 
 export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   overview: 'Overview',
+  notifications: 'Notifications',
   orders: 'Orders',
   prep: 'Prep Sheet',
   alerts: 'Alerts & SMS',
@@ -119,21 +120,53 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'start',
     ],
     steps: [
-      'Review the top summary cards to see open orders, dishes queued for prep, pending reviews, and open catering inquiries.',
-      'Click any summary card to jump straight to that management tab.',
-      'Check the Data Coverage & Collection Health strip for any truncated collections (meaning you can click Load More inside Orders or Gift Cards for full history) or read warnings.',
-      'If the Private Staff Notes Vault banner shows legacy notes, click "Migrate Legacy Staff Notes" to move old notes into the admin-only /staffNotes collection and clean customer-readable docs.',
+      'Review the top command tiles and gauges to see open orders, dishes queued for prep, collected cashflow, and your live Action Queue.',
+      'Click any summary tile or tab button to jump straight to that tool (the page automatically scrolls back to the top).',
+      'Check the Data Coverage & Collection Health strip for any truncated collections or read warnings.',
+      'If the Private Staff Notes Vault banner shows legacy notes, click "Migrate Legacy Staff Notes" to move old notes into the admin-only /staffNotes collection.',
     ],
     tips: [
-      'Use the Refresh Data button in the top-right header anytime you want to pull the latest Firestore changes.',
-      'Revenue on Overview is split cleanly across Paid Orders, Gift Card Sales, and Catering.',
+      'Use Refresh Data in the top-right header anytime you want to pull the latest Firestore records.',
+      'Click the Action Queue tile in the top banner to open your prioritized Admin Notification Center.',
     ],
     quickPrompts: [
       'What needs my attention right now?',
-      'How do I migrate legacy staff notes safely?',
       'Walk me through my daily opening checklist',
-      'What does truncated collection health mean?',
+      'How do I migrate legacy staff notes safely?',
+      'Tour all 18 Admin tabs',
     ],
+  },
+  notifications: {
+    tab: 'notifications',
+    label: 'Notifications',
+    summary:
+      'Prioritized Admin Notification Center aggregating unpaid open orders, ready pickups, low-stock and sold-out dishes, weekly cutoff warnings, new catering inquiries, pending reviews, requested gift cards/subscriptions, and collection health alerts with 1-click tab jumps.',
+    keywords: [
+      'notification',
+      'notifications',
+      'notification center',
+      'inbox',
+      'urgent',
+      'triage',
+      'unreviewed',
+      'reviewed',
+      'bell',
+    ],
+    steps: [
+      'Open the Notifications tab (or tap the Action Queue tile in the top banner) to see every live operational alert sorted by urgency.',
+      'Filter by All Active, Urgent, Orders & Prep, Stock & Cycle, Catering & Gifts, Reviews, or System Health.',
+      'Click the dark action button on any card (like Open Orders, Manage Stock, or Open Catering) to jump straight to that tab at the top of the page.',
+      'Click Reviewed to clear an item you have handled, or toggle Show Reviewed to audit earlier alerts. Click Broadcast Customer Alert to jump to Alerts & SMS.',
+    ],
+    tips: [
+      'Customers also have their own Notification Center (bell icon in the top bar) showing live pickup reminders, order updates, catering proposals, gift cards, and published announcements.',
+    ],
+    quickPrompts: [
+      'How does the Admin Notification Center work?',
+      'What do customers see in their Notification Center?',
+      'How do I broadcast an announcement to customers?',
+    ],
+    publicPreviewRoute: { label: 'Preview Customer Notifications', route: 'notifications' },
   },
   orders: {
     tab: 'orders',
@@ -183,7 +216,7 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
     tab: 'prep',
     label: 'Prep Sheet',
     summary:
-      'Live kitchen production tally aggregating dish quantities across confirmed and preparing paid orders, with event filtering, printable kitchen sheet, and copy-to-clipboard summary.',
+      'Live kitchen production command center with dish quantity tallies, pickup-date filtering (Today / All Dates / custom date), Dispatch Fulfillment Checklist (Handed Off / Missed / Late + 4-column Portion Labels), and Grocery & Recipe Costing.',
     keywords: [
       'prep',
       'prep sheet',
@@ -195,21 +228,32 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'quantities',
       'print',
       'csv',
+      'dispatch',
+      'handoff',
+      'handed off',
+      'label',
+      'labels',
+      'portion label',
+      'grocery',
+      'recipe',
+      'food cost',
+      'ingredient cost',
     ],
     steps: [
-      'Open the Prep Sheet tab to see every dish aggregated by total quantity across paid Confirmed and Preparing orders.',
-      'Use the Order Type filter (All, Pickup, Pop-Up Preorder) or Pop-Up Event filter to isolate a single batch or gym event.',
-      'Toggle "Include Ready orders" if you also want already-packed orders included in your tally.',
-      'Review each dish breakdown for customer notes and preferred pickup dates, then use Copy Prep Summary or Download CSV / Print for kitchen use.',
+      'Use the Pickup Date bar (Today, All dates, or a specific date), Order Type filter (Pickup vs. Pop-Up Preorder), and Event filter to isolate the exact batch you are cooking.',
+      'Toggle "Include Ready orders" when you want already-packed orders included in totals, then use Copy Prep Summary, Download CSV, or Print Kitchen Sheet.',
+      'Scroll to Dispatch & Pickup Fulfillment to check orders off as Handed Off, mark Missed/Late pickups, or print 4-column Portion Labels with dish names and allergen warnings.',
+      'Open the Grocery & Recipe Costing section to attach ingredient recipes and unit costs to dishes, auto-build your kitchen grocery list for active orders, and track dish food-cost margins.',
     ],
     tips: [
-      'Unpaid orders are excluded automatically so you never cook food that has not been verified and paid in Square or Venmo.',
-      'If an expected order is missing from Prep Sheet, check the Orders tab to verify its Payment Status is Paid and Order Status is Confirmed or Preparing.',
+      'Unpaid orders are excluded automatically so you never cook food before Square or Venmo payment is verified.',
+      'You can also ask Admin AI "Grocery list" or "Best sellers this week" for an instant private on-device report.',
     ],
     quickPrompts: [
+      'How do I use the Dispatch checklist and print portion labels?',
+      'How does Grocery & Recipe Costing calculate food costs?',
       'Why is a customer order missing from the Prep Sheet?',
-      'How do I filter the Prep Sheet for one pop-up event?',
-      'How do I print or export the Prep Sheet for cooking?',
+      'How do I filter the Prep Sheet for today or one pop-up?',
     ],
   },
   alerts: {
@@ -285,10 +329,11 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
     tab: 'visitors',
     label: 'Visitors',
     summary:
-      'Privacy-friendly visitor traffic overview showing page visits, traffic sources (Instagram, TikTok, Google, direct), device types, approximate city/region, and CSV export.',
+      '7-section Visitor Intelligence Cockpit combining privacy-safe traffic telemetry, acquisition sources, page/device/city breakdowns, Performance Sales Report & Promo Channel Attribution, Google Search Console & /discover/ SEO pages, and Campaign QR PNG downloads + cart abandonment estimates.',
     keywords: [
       'visitor',
       'visitors',
+      'cockpit',
       'traffic',
       'source',
       'tiktok',
@@ -296,25 +341,40 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'views',
       'city',
       'device',
+      'qr',
+      'qr code',
+      'campaign',
+      'utm',
+      'abandonment',
+      'search console',
+      'seo',
+      'sitemap',
+      'discover',
+      'attribution',
+      'performance',
     ],
     steps: [
-      'Open the Visitors tab to view privacy-safe storefront visits, top pages, traffic sources, and device breakdown.',
-      'Select your date range filter to inspect recent traffic spikes after Instagram or TikTok drops.',
-      'Use the CSV export button if you want to save traffic reports for marketing review.',
+      'Open Visitors to inspect the 7 cockpit sections: Live Traffic Telemetry, Acquisition Sources (Instagram, TikTok, Google, Direct), Top Pages, Device & City Geography, Performance & Promo Attribution, Campaign QR Builder, and Search Visibility.',
+      'Switch date ranges (7d / 30d / 90d) to measure traffic spikes after Instagram reels or pop-up promos, and export CSV anytime.',
+      'In Campaign Links & QR Codes, build tracked campaign URLs, download print-ready QR PNG flyers, and inspect estimated cart abandonment by source.',
+      'In Search Visibility, copy your public sitemap.xml and /discover/ landing page URLs for Google Search Console indexing.',
     ],
     tips: [
-      'Visitor analytics respect browser privacy signals (Do Not Track / GPC) and never log customer contact info or chat text.',
+      'Visitor analytics respect browser Do Not Track / GPC privacy signals and never record customer contact details, payment IDs, or chat text.',
+      'Ask Admin AI "Which campaigns generated orders?" for an instant private conversion breakdown.',
     ],
     quickPrompts: [
-      'How do I see where storefront visitors are coming from?',
-      'How do I export a visitor traffic CSV?',
+      'How do I generate a tracked Campaign QR code PNG?',
+      'How do I see which promos and channels drive real sales?',
+      'How do I submit Simply Kate’s to Google Search Console?',
+      'How do I read the 7 sections of the Visitor Cockpit?',
     ],
   },
   operations: {
     tab: 'operations',
     label: 'Operations',
     summary:
-      'Manage weekly ordering cycle cutoff times, pickup schedule windows, kitchen capacity controls, and operational logs.',
+      'Weekly ordering cycle control center: open/cutoff schedule, 1-click "Move draft 1 week ahead", live item stock & pickup slot limits, Square/Venmo Receipt Payment Matcher, System Health audit, and passphrase-encrypted (.skbk) Backup & Recovery.',
     keywords: [
       'operation',
       'operations',
@@ -323,25 +383,39 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'pickup window',
       'capacity',
       'schedule',
+      'week ahead',
+      'rollover',
+      'receipt',
+      'matcher',
+      'transaction id',
+      'backup',
+      'recovery',
+      'restore',
+      'skbk',
+      'encrypted',
     ],
     steps: [
-      'Open the Operations tab to review or update your current weekly ordering cycle, cutoff date/time, and pickup window.',
-      'Adjust capacity or cycle settings before launching a new Weekly Menu drop, then click Save.',
-      'Check the operational summary cards to confirm storefront cutoff messaging matches your kitchen schedule.',
+      'Set your Weekly Ordering Cycle opens/closes timestamps, pickup instructions, per-dish stock quantities, and pickup slot capacities, then save to operations/live.',
+      'When preparing next week’s drop, click "Move draft 1 week ahead" to roll dates forward cleanly without retyping everything.',
+      'Use the Receipt Payment Matcher to cross-check Square or Venmo transaction IDs and dollar amounts against recorded receipts and flag any discrepancies.',
+      'Use Encrypted Backup & Recovery to download a passphrase-protected .skbk archive of your kitchen data, verify backup integrity, or restore safely.',
     ],
     tips: [
-      'Update the Operations cycle whenever your weekly pickup day or order cutoff changes.',
+      'Never lose your .skbk backup passphrase — encryption happens locally in your browser so passphrases are never stored on servers.',
+      'When the cutoff timestamp passes, new storefront orders pause automatically until you open the next cycle.',
     ],
     quickPrompts: [
-      'How do I update my weekly order cutoff and pickup schedule?',
-      'How do I manage weekly kitchen capacity in Operations?',
+      'How do I roll my weekly ordering cycle 1 week ahead?',
+      'How do I use the Square & Venmo Receipt Matcher?',
+      'How do I create or restore an encrypted .skbk backup?',
+      'How do pickup slot limits and stock cutoffs work?',
     ],
   },
   insights: {
     tab: 'insights',
     label: 'Insights',
     summary:
-      'Bookkeeping and performance analytics showing separated Paid Orders, Gift Card Sales, and Paid Catering revenue, top-selling dishes, collection coverage checks, and CSV export.',
+      'Financial & bookkeeping suite showing separated Paid Orders, Gift Card Sales, and Paid Catering revenue, Expense Recording & Voiding, Net Profit calculations, 7-day demand forecasting, Data Coverage checks, and Bookkeeping CSV export.',
     keywords: [
       'insight',
       'insights',
@@ -355,17 +429,26 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'tax',
       'coverage',
       'load more',
+      'finance',
+      'expense',
+      'expenses',
+      'void',
+      'profit',
+      'net profit',
+      'forecast',
     ],
     steps: [
-      'Check the Data Coverage strip at the top first — if Orders or Gift Cards shows "Truncated", click Load More until all records are loaded before exporting bookkeeping totals.',
+      'Check the Data Coverage strip at the top first — if Orders or Gift Cards shows "Truncated", click Load More until all records are loaded before exporting accounting totals.',
       'Review separated revenue cards: Paid Order Revenue, Paid Gift Card Sales, Paid Catering Collected (Deposits + Full), and Combined Paid Cashflow.',
-      'Inspect top-ordered dishes, discount totals, and pending unpaid order estimates separately from collected cashflow.',
-      'Click Export Bookkeeping CSV to download a clean spreadsheet for accounting.',
+      'Scroll to Financial Reports & Expenses to log food, packaging, rent, or fee expenses (or void an erroneous entry with an audit trail) and view Net Profit plus the 7-day demand forecast.',
+      'Click Export Bookkeeping CSV to download a clean spreadsheet for your accountant or tax records.',
     ],
     tips: [
       'Cancelled and unpaid orders are excluded from collected revenue so numbers match your Square and Venmo deposits.',
+      'Voiding an expense preserves an audit record instead of silently deleting financial history.',
     ],
     quickPrompts: [
+      'How do I record or void an expense and view Net Profit?',
       'How do I export a bookkeeping CSV with complete data?',
       'How are Orders, Gift Cards, and Catering revenue separated?',
       'Why does Insights say data is truncated and how do I fix it?',
@@ -375,7 +458,7 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
     tab: 'menu',
     label: 'Menu',
     summary:
-      'Import all 50 dishes from simplykateskitchen.shop/meals (starting at qty 20 each), adjust live portion quantities inline, or add, edit, publish, draft, feature, duplicate, and mark sold-out dishes including prices, categories, ingredients, dietary tags, allergens, photos, and verified nutrition facts.',
+      'Import all 50 dishes from simplykateskitchen.shop/meals (starting at qty 20 each), upload or assign per-dish photos that publish live on the Weekly Menu, adjust live portion quantities inline, and edit prices, categories, ingredients, dietary tags, allergens, and verified nutrition facts.',
     keywords: [
       'menu',
       'dish',
@@ -396,22 +479,25 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'protein',
       'allergen',
       'ingredients',
+      'dish photo',
+      'meal photo',
+      'add photo',
     ],
     steps: [
-      'To load all 50 items from simplykateskitchen.shop/meals at once, set Start Qty (defaults to 20) in the top Shop Menu Import console and click Import All 50 Shop Items.',
-      'To change any dish quantity on the fly, use the inline Qty (- / number / + / ∞) controls directly on that dish row, or click Set All Qty to reset every dish for a new drop week.',
-      'Use the Search bar, Category pills, and Status filter (Published, Draft, Low Stock ≤5 / Sold Out) to find any dish fast.',
-      'Click New Menu Item (or the Pencil Edit button on any dish) to edit Name, Category, Description, Price, Remaining Qty, Ingredients, Dietary Tags, Allergens, verified Nutrition Facts, Photo, Visibility, and Availability, then click Save Menu Item.',
+      'To load all 50 items from simplykateskitchen.shop/meals at once, set Start Qty (defaults to 20) in the top Shop Menu Import bar and click Import All 50 Shop Items.',
+      'To add or change a dish photo so it appears live on the Weekly Menu: click Edit (pencil) on that dish, upload a photo straight from your phone/computer or pick one from the Gallery picker, and click Save Menu Item (dishes without photos stay clean text cards until you add one).',
+      'To adjust inventory on the fly, use the inline Qty (- / number / + / ∞) controls on any dish row, or click Set All Qty to reset stock for a new week.',
+      'Use Search, Category filters, and Status filters (Published, Draft, Low Stock ≤5 / Sold Out) to find dishes fast and toggle Availability or Verified Nutrition.',
     ],
     tips: [
-      'Items in Draft status stay hidden from customers and Ask Kate until you switch Status to Published.',
-      'Use Availability = Sold Out instead of deleting a popular dish so you can easily bring it back next week.',
+      'Items in Draft status stay hidden from customers and Ask Kate until switched to Published.',
+      'Once you add a photo to a published menu item and click Save, it renders live on the public Weekly Menu immediately.',
     ],
     quickPrompts: [
-      'How do I add and publish a new Weekly Menu dish?',
+      'How do I add a photo to a menu item so it shows live?',
+      'How do I import the 50 shop menu items and set stock qty?',
       'Why is a menu item not showing up on the public Weekly Menu?',
-      'How do I mark a dish Sold Out without deleting it?',
-      'How do I add verified calories and protein to a dish?',
+      'How do I mark a dish Sold Out or update calories/protein?',
     ],
     publicPreviewRoute: { label: 'Preview Weekly Menu', route: 'menu' },
   },
@@ -513,7 +599,7 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
     tab: 'rewards',
     label: 'Rewards & Gifts',
     summary:
-      'Manually award or redeem customer loyalty points with a visible reason, and manage digital gift card requests, code generation, Square/Venmo payment verification, and remaining balances.',
+      'Manage loyalty points and tiers (Member → Fresh Friend → Rose Regular → Gold Kitchen VIP), review Customer Referrals/Invite codes, Birthday Month perks, Retention & win-back cohorts, and digital Gift Card activation/balances.',
     keywords: [
       'reward',
       'rewards',
@@ -525,20 +611,28 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'balance',
       'redeem',
       'code',
+      'referral',
+      'referrals',
+      'invite',
+      'birthday',
+      'retention',
+      'tier',
+      'vip',
     ],
     steps: [
       'To adjust loyalty points manually, select a registered customer, enter a positive (bonus) or negative (redemption) points amount, add a clear customer-visible reason, and submit.',
-      'For Gift Card requests, verify the exact payment amount in your Square or Venmo dashboard first.',
-      'Click Generate Code (or enter a custom code), confirm the starting balance, set Payment Status to Paid (Square) or Paid (Venmo), and set Card Status to Active.',
+      'For Gift Card requests, verify the exact payment amount in your Square or Venmo dashboard first, then click Generate Code, mark Paid (Square/Venmo), and set status to Active.',
       'When a customer redeems part or all of a gift card, update the Remaining Balance and change status to Redeemed once balance reaches $0.00.',
+      'Scroll to the Growth & Retention section to review customer Referral/Invite claims, upcoming Birthday Month perks, and repeat-buyer retention cohorts.',
     ],
     tips: [
-      'For regular food orders, prefer the Award Points button inside the Orders tab so the atomic lock prevents awarding points twice for the same order.',
+      'For regular food orders, prefer the Award Points button inside the Orders tab so the atomic /rewardAwards/{orderId} lock prevents awarding points twice for the same order.',
     ],
     quickPrompts: [
+      'How do I review customer referrals, invites, and birthday perks?',
       'How do I activate a requested Gift Card after payment?',
       'How do I deduct a redeemed Gift Card balance?',
-      'How do I manually add or redeem loyalty points for a customer?',
+      'How do I manually add or redeem loyalty points?',
     ],
     publicPreviewRoute: { label: 'Preview Gift Cards Page', route: 'gift-cards' },
   },
@@ -810,10 +904,167 @@ export const ADMIN_PLAYBOOKS: AdminTopicPlaybook[] = [
       'turn off ordering',
     ],
     steps: [
-      'To stop ALL new orders temporarily (e.g., weekly capacity reached): go to Settings and click "Ordering Open (Pause)".',
-      'To mark just one or two dishes unavailable while keeping ordering open: go to Menu, edit the dish, change Availability to Sold Out, and Save.',
+      'To stop ALL new orders temporarily (e.g., weekly capacity reached): go to Settings and click "Ordering Open (Pause)" — or set an automatic cutoff time in Operations.',
+      'To mark just one or two dishes unavailable while keeping ordering open: go to Menu, set its inline Qty to 0 or edit the dish and set Availability to Sold Out, then Save.',
       'Optionally post a banner in Alerts & SMS letting customers know when the next weekly menu opens.',
     ],
+  },
+  {
+    id: 'shop-menu-import-photos-stock',
+    title: 'Import 50 Shop Dishes, Set Stock Qty & Add Live Dish Photos',
+    tab: 'menu',
+    keywords: [
+      'import',
+      '50',
+      'simplykateskitchen',
+      'dish photo',
+      'meal photo',
+      'add photo',
+      'menu photo',
+      'stock',
+      'qty',
+      'quantity',
+      'set all qty',
+    ],
+    steps: [
+      'Open the Menu tab. In the Shop Menu Import console at the top, enter your desired starting quantity (default is 20 per dish) and click "Import All 50 Shop Items" to sync all 50 meals live.',
+      'Adjust individual dish stock anytime using the inline - / number / + / ∞ controls on each menu row, or click "Set All Qty" to reset stock for a new weekly drop.',
+      'To add a photo to a dish: click the Edit (pencil) button on that menu item, upload an image straight from your device or pick one from your Gallery library, and click Save Menu Item.',
+      'Published dishes without a photo render cleanly without broken placeholders; the moment you save a photo, it appears live on the customer Weekly Menu.',
+    ],
+    publicPreviewRoute: { label: 'Preview Weekly Menu', route: 'menu' },
+  },
+  {
+    id: 'dispatch-labels-grocery-costing',
+    title: 'Pickup Dispatch Checklist, Portion Labels & Grocery Costing',
+    tab: 'prep',
+    keywords: [
+      'dispatch',
+      'handed off',
+      'handoff',
+      'portion label',
+      'labels',
+      'grocery',
+      'recipe',
+      'food cost',
+      'margin',
+      'pickup date',
+    ],
+    steps: [
+      'Open Prep Sheet and pick Today, All dates, or a specific pickup date at the top so your kitchen tally matches the pickup batch.',
+      'Scroll to the Dispatch & Pickup Fulfillment checklist to mark orders Handed Off as customers arrive, flag Missed or Late pickups, or Reopen if needed.',
+      'Click Print Portion Labels inside Dispatch to generate a clean 4-column printable sheet with dish names, order numbers, and allergen alerts for containers.',
+      'Use Grocery & Recipe Costing below to save ingredient recipes and unit prices per dish — it automatically calculates your total grocery shopping list and food-cost % margin.',
+    ],
+  },
+  {
+    id: 'weekly-cycle-backup-recovery',
+    title: 'Weekly Cycle Rollover, Receipt Matcher & Encrypted .skbk Backup',
+    tab: 'operations',
+    keywords: [
+      'week ahead',
+      'rollover',
+      'weekly cycle',
+      'receipt matcher',
+      'transaction id',
+      'backup',
+      'skbk',
+      'restore',
+      'encrypted',
+      'recovery',
+    ],
+    steps: [
+      'Open the Operations tab to configure your weekly Opens/Closes timestamps, pickup slot caps, and customer pickup instructions.',
+      'When starting next week’s drop, click "Move draft 1 week ahead" to shift the schedule forward by 7 days cleanly, then adjust quantities and Save.',
+      'To audit Square or Venmo payouts, open the Receipt Payment Matcher inside Operations, choose the provider, enter the transaction reference ID and dollar amount, and verify it matches recorded receipts.',
+      'For disaster recovery, open Backup & Recovery in Operations, enter a strong passphrase, and click Export Encrypted Backup (.skbk). Store the file and passphrase safely; you can verify or restore from that same panel anytime.',
+    ],
+  },
+  {
+    id: 'visitor-cockpit-campaigns-seo',
+    title: 'Visitor Cockpit, Campaign QR PNGs, Promo Attribution & Search SEO',
+    tab: 'visitors',
+    keywords: [
+      'cockpit',
+      'qr',
+      'qr code',
+      'campaign',
+      'utm',
+      'attribution',
+      'search console',
+      'seo',
+      'sitemap',
+      'discover',
+      'abandonment',
+    ],
+    steps: [
+      'Open the Visitors tab to inspect all 7 telemetry sections: Live Traffic, Acquisition Sources, Top Pages, Device & City Geography, Performance & Promo Attribution, Campaign QR Builder, and Google Search Visibility.',
+      'In Campaign Links & QR Codes, enter a campaign name and destination page to generate a tracked link and download a crisp QR code PNG for gym flyers, pickup bags, or table tents.',
+      'Check Performance & Promo Attribution to see repeat-buyer rate, average order value, estimated cart abandonment, and which promo codes/channels drive verified orders.',
+      'In Search Visibility, copy your sitemap.xml and /discover/ landing URLs to submit in Google Search Console.',
+    ],
+  },
+  {
+    id: 'financial-reports-expenses',
+    title: 'Financial Reports, Recording/Voiding Expenses & 7-Day Forecast',
+    tab: 'insights',
+    keywords: [
+      'expense',
+      'expenses',
+      'void',
+      'net profit',
+      'profit',
+      'finance',
+      'financial',
+      'forecast',
+      '7-day',
+    ],
+    steps: [
+      'Open the Insights tab and check Data Coverage first (click Load More on any truncated collection so revenue totals are 100% complete).',
+      'Scroll to Financial Reports & Expenses to add kitchen expenses by category (Ingredients, Packaging, Fees, Marketing, Rent/Utilities) with date and notes.',
+      'If you enter an expense by mistake, click Void (instead of erasing history) so your accounting audit trail stays intact and Net Profit updates automatically.',
+      'Review the 7-day demand forecast and click Export Bookkeeping CSV whenever you need a spreadsheet for taxes or accounting.',
+    ],
+  },
+  {
+    id: 'referrals-birthdays-retention',
+    title: 'Customer Referrals, Birthday Perks & Retention Tracking',
+    tab: 'rewards',
+    keywords: [
+      'referral',
+      'referrals',
+      'invite',
+      'birthday',
+      'retention',
+      'win-back',
+      'returning',
+    ],
+    steps: [
+      'Open the Rewards & Gifts tab and scroll to the Growth & Retention panels.',
+      'Review customer Invite/Referral code claims to verify qualifying friend orders before awarding referral bonus points.',
+      'Check the Birthday Month list so you can send birthday promos or bonus loyalty points to customers celebrating this month.',
+      'Monitor Repeat Buyers and Returning Customer cohorts (or ask Admin AI "Returning customers") to plan timely win-back SMS or Email broadcasts in Alerts & SMS.',
+    ],
+  },
+  {
+    id: 'notification-center-triage',
+    title: 'Using the Admin & Customer Notification Centers',
+    tab: 'notifications',
+    keywords: [
+      'notification center',
+      'notifications',
+      'inbox',
+      'triage',
+      'customer bell',
+      'alerts tab',
+    ],
+    steps: [
+      'Open the Notifications tab (second tab in the Admin bar, or click the Action Queue tile in the dark command header) to see every live operational alert in one prioritized feed.',
+      'Filter by Urgent, Orders & Prep, Stock & Cycle, Catering & Gifts, Reviews, or System Health.',
+      'Click the action button on any card to jump directly to the top of the right Admin tab, then click Reviewed once handled.',
+      'To push a proactive banner or SMS/Email drop notice out to customers (which also appears inside their top-bar Bell Notification Center), click Broadcast Customer Alert.',
+    ],
+    publicPreviewRoute: { label: 'Preview Customer Notifications', route: 'notifications' },
   },
 ];
 
@@ -1108,13 +1359,55 @@ function buildLiveStatusAnswer(snapshot: AdminOperationalSnapshot): {
 export function answerAdminQuestionLocally(
   question: string,
   activeTab: AdminTabKey,
-  snapshot: AdminOperationalSnapshot
+  snapshot: AdminOperationalSnapshot,
+  history: Array<{ role: 'user' | 'assistant'; text: string }> = []
 ): {
   answer: string;
   suggestedTab?: { label: string; tab: AdminTabKey };
   suggestedRoute?: { label: string; route: RoutePath };
 } {
   const q = question.trim().toLowerCase();
+  const totalTabs = Object.keys(ADMIN_TAB_GUIDES).length;
+
+  // 0. Friendly greeting
+  if (/^(hi|hey|hello|good morning|good afternoon|good evening)[\s!?.]*$/.test(q)) {
+    const activeGuide = ADMIN_TAB_GUIDES[activeTab];
+    return {
+      answer: `Hey! I'm your Admin Guide AI — the complete source of truth for all ${totalTabs} Simply Kate's Admin Dashboard tools.\n\nYou're currently on ${activeGuide.label}. Want a live check of what needs attention right now, a step-by-step walkthrough of ${activeGuide.label}, or help with another tab?`,
+      suggestedTab:
+        activeTab !== 'notifications' &&
+        (snapshot.unpaidActiveOrdersCount > 0 || snapshot.openCateringInquiriesCount > 0)
+          ? { label: 'Open Notifications', tab: 'notifications' }
+          : undefined,
+    };
+  }
+
+  // 0b. Conversational follow-ups using recent chat history
+  const isFollowUp =
+    /^(tell me more|more details|what next|what's next|next step|where is that|where do i click|how do i do that|walk me through it|give me steps)/.test(
+      q
+    ) && history.length > 0;
+  if (isFollowUp) {
+    const prevText = history
+      .slice(-4)
+      .map((h) => h.text)
+      .join(' ')
+      .toLowerCase();
+    const inferred = detectBestTabForQuestion(prevText, activeTab);
+    const guide = inferred ? ADMIN_TAB_GUIDES[inferred.tab] : ADMIN_TAB_GUIDES[activeTab];
+    const numberedSteps = guide.steps.map((s, i) => `${i + 1}. ${s}`).join('\n');
+    const tipsBlock = guide.tips.length
+      ? `\n\nKey reminders:\n${guide.tips.map((t) => `• ${t}`).join('\n')}`
+      : '';
+    return {
+      answer: `Here's the full step-by-step walkthrough for ${guide.label}:\n\n${numberedSteps}${tipsBlock}`,
+      suggestedTab:
+        guide.tab !== activeTab
+          ? { label: `Open ${guide.label}`, tab: guide.tab }
+          : undefined,
+      suggestedRoute: guide.publicPreviewRoute,
+    };
+  }
 
   // 1. Live dashboard attention / status check
   if (
@@ -1127,7 +1420,7 @@ export function answerAdminQuestionLocally(
 
   // 2. All tabs / tour / what can I do
   if (
-    /all tabs|every tab|what tools|what can i do|full tour|list.*tabs|all features|how does.*dashboard work/.test(
+    /all tabs|every tab|what tools|what can i do|full tour|list.*tabs|all features|how does.*dashboard work|tour all/.test(
       q
     )
   ) {
@@ -1135,9 +1428,9 @@ export function answerAdminQuestionLocally(
       (g, idx) => `${idx + 1}. ${g.label}: ${g.summary}`
     );
     return {
-      answer: `Here is your complete map of all 15 Simply Kate's Admin Dashboard tabs:\n\n${lines.join(
+      answer: `Here is your complete map of all ${totalTabs} Simply Kate's Admin Dashboard tabs:\n\n${lines.join(
         '\n'
-      )}\n\nAsk me for step-by-step instructions on any tab (for example, "How do I verify a Square payment?" or "How do I upload photos to the Gallery?").`,
+      )}\n\nAsk me for step-by-step instructions on any tool (for example, "How do I add a photo to a menu item?", "How do I print portion labels?", or "How do I create an encrypted .skbk backup?").`,
     };
   }
 
@@ -1159,7 +1452,7 @@ export function answerAdminQuestionLocally(
     }
   }
 
-  // 4. Score all 15 tab guides
+  // 4. Score all 18 tab guides
   let bestGuide: AdminTabGuide = ADMIN_TAB_GUIDES[activeTab];
   let bestGuideScore = 0;
 
@@ -1186,7 +1479,7 @@ export function answerAdminQuestionLocally(
         ? `Right now you have ${snapshot.draftMenuCount} menu item(s) in Draft and ${snapshot.publishedMenuCount} Published.`
         : `Right now all ${snapshot.publishedMenuCount} menu item(s) are Published.`;
     return {
-      answer: `Why a menu item might not appear publicly:\n\n1. Open the Menu tab and check the item's Status — only Published items appear on Weekly Menu (Draft items stay hidden).\n2. Check if the item is marked Sold Out (it still shows as Sold Out unless moved to Draft).\n3. Click Save after changing Status, then tap Refresh Data if needed.\n\nLive check: ${extra}`,
+      answer: `Why a menu item might not appear publicly:\n\n1. Open the Menu tab and check the item's Status — only Published items appear on Weekly Menu (Draft items stay hidden).\n2. Check if its inline Qty is 0 or Availability is Sold Out (it still shows as Sold Out unless moved to Draft).\n3. Click Save after changing Status or uploading a dish photo, then tap Refresh Data if needed.\n\nLive check: ${extra}`,
       suggestedTab:
         activeTab !== 'menu' ? { label: 'Open Menu Tab', tab: 'menu' } : undefined,
       suggestedRoute: { label: 'Preview Weekly Menu', route: 'menu' },
@@ -1195,7 +1488,7 @@ export function answerAdminQuestionLocally(
 
   if (/missing.*prep|not.*prep sheet|why.*prep/.test(q)) {
     return {
-      answer: `Why an order might be missing from the Prep Sheet:\n\n1. Only verified Paid orders (Paid Square, Paid Venmo, or $0 promo-covered orders) appear on the Prep Sheet.\n2. Order Status must be Confirmed or Preparing (toggle "Include Ready orders" if it is already marked Ready).\n3. Check your Type Filter (Pickup vs. Pop-Up Preorder) and Event Filter at the top of Prep Sheet.\n\nLive check: You currently have ${snapshot.unpaidActiveOrdersCount} open unpaid order(s) and ${snapshot.prepQueueDishesCount} dish(es) queued in Prep Sheet.`,
+      answer: `Why an order might be missing from the Prep Sheet:\n\n1. Only verified Paid orders (Paid Square, Paid Venmo, or $0 promo-covered orders) appear on the Prep Sheet.\n2. Order Status must be Confirmed or Preparing (toggle "Include Ready orders" if it is already marked Ready).\n3. Check your Pickup Date filter (Today vs. All dates), Type Filter (Pickup vs. Pop-Up Preorder), and Event Filter at the top of Prep Sheet.\n\nLive check: You currently have ${snapshot.unpaidActiveOrdersCount} open unpaid order(s) and ${snapshot.prepQueueDishesCount} dish(es) queued in Prep Sheet.`,
       suggestedTab:
         activeTab !== 'orders' ? { label: 'Open Orders Tab', tab: 'orders' } : undefined,
     };
@@ -1211,7 +1504,7 @@ export function answerAdminQuestionLocally(
 
   if (/loyalty|award points|double.*point|double-credit/.test(q)) {
     return {
-      answer: `How to award Loyalty Points safely (with duplicate protection):\n\n1. Open the Orders tab and find a Paid, non-cancelled order placed by a signed-in customer.\n2. Enter the points amount (1–5,000) and click Award Points.\n3. The app uses an atomic lock in /rewardAwards/{orderId} so points can only be awarded ONCE per order.\n4. For manual bonuses or redemptions outside an order, go to Rewards & Gifts → Adjust Customer Points and enter a customer-visible reason.`,
+      answer: `How to award Loyalty Points safely (with duplicate protection):\n\n1. Open the Orders tab and find a Paid, non-cancelled order placed by a signed-in customer.\n2. Enter the points amount (1–5,000) and click Award Points.\n3. The app uses an atomic lock in /rewardAwards/{orderId} so points can only be awarded ONCE per order.\n4. For manual bonuses, referral credits, or redemptions outside an order, go to Rewards & Gifts → Adjust Customer Points and enter a customer-visible reason.`,
       suggestedTab:
         activeTab !== 'rewards'
           ? { label: 'Open Rewards & Gifts', tab: 'rewards' }

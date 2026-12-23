@@ -18,8 +18,9 @@ import {
 import { ASK_KATE_CONFIG } from "../../lib/askKateAdapter";
 import { useAppData } from "../../context/AppDataContext";
 const btn =
-  "px-4 py-2 rounded-full bg-[#97123f] text-white disabled:opacity-50";
-const field = "w-full border rounded-xl p-2";
+  "min-h-[42px] px-4 py-2 rounded-full bg-[#C91852] hover:bg-[#A51141] transition-colors text-white text-xs font-semibold disabled:opacity-50";
+const field =
+  "w-full min-h-[42px] border border-[#EBC8D3] bg-[#FCF7F6] rounded-xl px-3 py-2 text-sm text-[#1B1718]";
 const { projectId, firestoreDatabaseId } = firebaseConfig;
 export default function Recovery() {
   const { adminHealth } = useAppData();
@@ -176,8 +177,8 @@ export default function Recovery() {
     }
   }
   return (
-    <details className="bg-white border rounded-2xl p-5 text-sm space-y-4">
-      <summary className="cursor-pointer text-2xl font-display">
+    <details className="bg-white border border-[#EBC8D3] rounded-3xl p-5 sm:p-6 text-sm text-[#1B1718] space-y-4">
+      <summary className="cursor-pointer text-2xl font-display font-semibold">
         System health & recovery{" "}
         {high ? " · High volume" : failed ? " · Usage unavailable" : ""}
       </summary>

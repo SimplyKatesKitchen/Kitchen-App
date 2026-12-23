@@ -19,6 +19,7 @@ import {
 
 export type AdminTabKey =
   | 'overview'
+  | 'notifications'
   | 'orders'
   | 'prep'
   | 'alerts'
@@ -38,10 +39,12 @@ export type AdminTabKey =
 
 interface AdminOverviewTabProps {
   onSelectTab: (tab: AdminTabKey) => void;
+  onOpenAi?: () => void;
 }
 
 export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   onSelectTab,
+  onOpenAi,
 }) => {
   const {
     menuItems,
@@ -609,27 +612,311 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
 
       {/* Expandable Module Roadmap */}
       <div className="admin-command-banner border border-[#EBC8D3]/25 rounded-3xl p-6 sm:p-7 text-white">
-        <h3 className="font-display text-2xl font-semibold text-white mb-1.5">
-          Expandable Module Roadmap
-        </h3>
-        <p className="text-xs sm:text-sm text-[#D6C5CB] mb-5">
-          This dashboard is structured so each upcoming phase plugs in as a
-          dedicated tab without rebuilding the foundation.
-        </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+          <div>
+            <h3 className="font-display text-2xl font-semibold text-white mb-1.5">
+              Expandable Module Roadmap
+            </h3>
+            <p className="text-xs sm:text-sm text-[#D6C5CB]">
+              Every live capability plugged into Simply Kate&apos;s Kitchen Manager plus upcoming expansion slots. Click any active module to jump straight to its workspace.
+            </p>
+          </div>
+          <span className="admin-digital-digits text-xs font-semibold text-[#C5DF9B] shrink-0">
+            {FUTURE_ROADMAP_MODULES.filter((m) => m.phase.startsWith('Active')).length} Live ·{' '}
+            {FUTURE_ROADMAP_MODULES.filter((m) => !m.phase.startsWith('Active')).length} Planned
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {FUTURE_ROADMAP_MODULES.map((mod) => (
-            <div
-              key={mod.name}
-              className="admin-digital-bezel rounded-2xl p-4"
-            >
-              <p className="font-semibold text-[#FAF5F3]">{mod.name}</p>
-              <p className="admin-digital-digits text-[11px] text-[#F6B3C7] mt-1.5">
-                {mod.phase}
-              </p>
-            </div>
-          ))}
+          {FUTURE_ROADMAP_MODULES.map((mod) => {
+            const isActive = mod.phase.startsWith('Active');
+            const targetTab = mod.tab as AdminTabKey | null;
+            if (isActive && targetTab) {
+              return (
+                <button
+                  key={mod.name}
+                  type="button"
+                  onClick={() => onSelectTab(targetTab)}
+                  className="admin-digital-bezel rounded-2xl p-4 text-left hover:border-[#F6B3C7]/60 hover:bg-white/[0.06] transition-colors flex flex-col justify-between gap-2 min-h-[96px]"
+                >
+                  <p className="font-semibold text-[#FAF5F3] leading-snug">
+                    {mod.name}
+                  </p>
+                  <p className="admin-digital-digits text-[11px] text-[#C5DF9B] flex items-center justify-between gap-2">
+                    <span>{mod.phase}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#F6B3C7] shrink-0" />
+                  </p>
+                </button>
+              );
+            }
+            return (
+              <div
+                key={mod.name}
+                className="admin-digital-bezel rounded-2xl p-4 opacity-80 flex flex-col justify-between gap-2 min-h-[96px]"
+              >
+                <p className="font-semibold text-[#FAF5F3] leading-snug">
+                  {mod.name}
+                </p>
+                <p className="admin-digital-digits text-[11px] text-[#F6B3C7]">
+                  {mod.phase}
+                </p>
+              </div>
+            );
+          })}
         </div>
       </div>
+
+      {/* Active Admin Features & Tools Directory — Every Active Admin Tool Clickable */}
+      <section className="admin-digital-card rounded-3xl p-6 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#C91852]">
+              Active Admin Directory
+            </p>
+            <h3 className="font-display text-2xl sm:text-3xl font-semibold text-[#1B1718] mt-0.5">
+              All Active Admin Features &amp; Tools
+            </h3>
+            <p className="text-xs sm:text-sm text-[#625A5C] mt-1">
+              Click any tool or information panel below to jump directly to that section at the top of the page.
+            </p>
+          </div>
+          <span className="admin-digital-digits text-xs font-semibold text-[#4E632B] shrink-0">
+            24 Active Tools · 18 Tabs
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                title: 'Admin Notification Center',
+                tab: 'notifications' as AdminTabKey,
+                category: 'Operations',
+                description:
+                  'Prioritized live inbox for unpaid orders, low stock, catering leads, pending reviews, and system alerts.',
+              },
+              {
+                title: 'Orders & Square/Venmo Verification',
+                tab: 'orders' as AdminTabKey,
+                category: 'Orders',
+                description:
+                  'Verify Square/Venmo receipts, update statuses, print packing slips, save private /staffNotes, and award points.',
+              },
+              {
+                title: 'Kitchen Prep Sheet & Date Filters',
+                tab: 'prep' as AdminTabKey,
+                category: 'Kitchen',
+                description:
+                  'Aggregated dish cooking counts filtered by Today, All Dates, pickup type, or pop-up event with CSV & print.',
+              },
+              {
+                title: 'Pickup Dispatch & Portion Labels',
+                tab: 'prep' as AdminTabKey,
+                category: 'Kitchen',
+                description:
+                  'Check orders off as Handed Off, Missed, or Late and print 4-column container portion labels.',
+              },
+              {
+                title: 'Grocery List & Recipe Food Costing',
+                tab: 'prep' as AdminTabKey,
+                category: 'Kitchen',
+                description:
+                  'Attach ingredient recipes and unit prices per dish to auto-generate shopping lists and food-cost margins.',
+              },
+              {
+                title: '50-Item Shop Menu Import & Stock Qty',
+                tab: 'menu' as AdminTabKey,
+                category: 'Menu',
+                description:
+                  'Sync all 50 dishes from simplykateskitchen.shop/meals, update inline quantities, or reset stock for a new week.',
+              },
+              {
+                title: 'Per-Dish Live Photos & Nutrition Editor',
+                tab: 'menu' as AdminTabKey,
+                category: 'Menu',
+                description:
+                  'Upload photos directly to dishes so they publish live on Weekly Menu, plus edit macros, allergens, and dietary tags.',
+              },
+              {
+                title: 'Weekly Cycle Rollover & Cutoff Timer',
+                tab: 'operations' as AdminTabKey,
+                category: 'Operations',
+                description:
+                  'Schedule weekly opens/closes times, shift drafts 1 week ahead in one click, and manage pickup slot capacities.',
+              },
+              {
+                title: 'Square & Venmo Receipt Payment Matcher',
+                tab: 'operations' as AdminTabKey,
+                category: 'Operations',
+                description:
+                  'Cross-check provider transaction IDs and exact dollar amounts against recorded receipts and flag discrepancies.',
+              },
+              {
+                title: 'Encrypted .skbk Backup & System Health',
+                tab: 'operations' as AdminTabKey,
+                category: 'Operations',
+                description:
+                  'Export passphrase-encrypted kitchen backups, verify archives locally, check live service health, and monitor quota.',
+              },
+              {
+                title: '7-Section Visitor Intelligence Cockpit',
+                tab: 'visitors' as AdminTabKey,
+                category: 'Analytics',
+                description:
+                  'Privacy-safe traffic telemetry, acquisition sources (Instagram/TikTok/Google), top pages, devices, and city geography.',
+              },
+              {
+                title: 'Performance Sales & Promo Attribution',
+                tab: 'visitors' as AdminTabKey,
+                category: 'Analytics',
+                description:
+                  'Track repeat-buyer rate, average order value, and map promo codes to marketing channels to measure ROI.',
+              },
+              {
+                title: 'Campaign QR Code PNGs & Abandonment',
+                tab: 'visitors' as AdminTabKey,
+                category: 'Analytics',
+                description:
+                  'Generate tracked campaign links, download print-ready QR code PNGs, and inspect estimated cart abandonment.',
+              },
+              {
+                title: 'Google Search Console & /discover/ SEO',
+                tab: 'visitors' as AdminTabKey,
+                category: 'Analytics',
+                description:
+                  'Manage public sitemap.xml and /discover/ search landing pages plus optional Search Console inspection.',
+              },
+              {
+                title: 'Financial Reports, Expenses & Voiding',
+                tab: 'insights' as AdminTabKey,
+                category: 'Finance',
+                description:
+                  'Separated Orders, Gift Cards & Catering cashflow, expense recording/voiding audit trail, Net Profit, and 7-day forecast.',
+              },
+              {
+                title: 'Bookkeeping CSV & Data Coverage Check',
+                tab: 'insights' as AdminTabKey,
+                category: 'Finance',
+                description:
+                  'Verify full collection coverage with Load More pagination before exporting clean accounting spreadsheets.',
+              },
+              {
+                title: 'Storefront Alerts & SMS/Email Broadcasts',
+                tab: 'alerts' as AdminTabKey,
+                category: 'Marketing',
+                description:
+                  'Publish pinned kitchen banners linked to storefront pages and draft SMS/Email drops for opted-in customers.',
+              },
+              {
+                title: 'Promo Codes & Customer Review Moderation',
+                tab: 'promos' as AdminTabKey,
+                category: 'Marketing',
+                description:
+                  'Create percent or dollar-off promo codes and approve, feature on Home, or reply to customer reviews.',
+              },
+              {
+                title: 'Meal Prep Plans & Subscription Requests',
+                tab: 'plans' as AdminTabKey,
+                category: 'Services',
+                description:
+                  'Publish weekly or biweekly meal prep bundles and manage Requested, Active, Paused, or Cancelled member plans.',
+              },
+              {
+                title: 'Pop-Up Events, Preorders & RSVP Tracker',
+                tab: 'events' as AdminTabKey,
+                category: 'Services',
+                description:
+                  'Schedule gym pop-ups and markets, toggle event preorders on/off, and monitor expected guest RSVPs.',
+              },
+              {
+                title: 'Catering Proposals, Deposits & Printing',
+                tab: 'inquiries' as AdminTabKey,
+                category: 'Services',
+                description:
+                  'Build customer-visible quotes and deposits, send email drafts, print proposals, and track paid balances.',
+              },
+              {
+                title: 'Rewards, Referrals, Birthdays & Gift Cards',
+                tab: 'rewards' as AdminTabKey,
+                category: 'Loyalty',
+                description:
+                  'Approve friend referral bonuses and birthday month perks, adjust loyalty points, and activate digital gift cards.',
+              },
+              {
+                title: 'Registered Customers Directory',
+                tab: 'customers' as AdminTabKey,
+                category: 'Directory',
+                description:
+                  'Look up registered member profiles, dietary preferences, and SMS/email opt-in permissions.',
+              },
+              {
+                title: 'Photos, Business Info & Master Settings',
+                tab: 'media' as AdminTabKey,
+                category: 'Storefront',
+                description:
+                  'Upload 1–10 gallery photos, assign Hero/Flyer slots, or update hours, Square/Venmo links, and ordering toggles.',
+              },
+            ] as const
+          ).map((feature) => (
+            <button
+              key={feature.title}
+              type="button"
+              onClick={() => onSelectTab(feature.tab)}
+              className="group rounded-2xl border border-[#EBC8D3] bg-[#FCF7F6] hover:bg-[#FDF3F5] hover:border-[#C91852] p-4 text-left transition-colors flex flex-col justify-between gap-3 min-h-[124px]"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[#8C3F57]">
+                    {feature.category}
+                  </span>
+                  <span className="text-[11px] font-semibold text-[#4E632B]">
+                    Active
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-[#1B1718] group-hover:text-[#C91852] transition-colors leading-snug">
+                  {feature.title}
+                </p>
+                <p className="text-xs text-[#625A5C] leading-relaxed">
+                  {feature.description}
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-[#C91852] inline-flex items-center gap-1">
+                <span>Open tool</span>
+                <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Direct shortcuts for Business Info, Master Settings & Admin Guide AI */}
+        <div className="pt-3 border-t border-[#F0DFE4] flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSelectTab('business')}
+            className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
+          >
+            <span>Business Info &amp; Payment Links</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('settings')}
+            className="min-h-[42px] px-4 rounded-full border border-[#EBC8D3] bg-white text-xs font-semibold text-[#1B1718] hover:border-[#C91852] hover:bg-[#FDF3F5] transition-colors inline-flex items-center gap-1.5"
+          >
+            <span>Master Settings &amp; Ordering Toggle</span>
+            <ArrowRight className="w-3.5 h-3.5 text-[#C91852]" />
+          </button>
+          {onOpenAi && (
+            <button
+              type="button"
+              onClick={onOpenAi}
+              className="min-h-[42px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center gap-1.5"
+            >
+              <span>Open Admin Guide AI (18-Tab Source of Truth)</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </section>
     </div>
   );
 };

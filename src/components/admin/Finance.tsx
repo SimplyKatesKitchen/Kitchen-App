@@ -23,10 +23,12 @@ import {
   type Period,
   type Expense,
 } from "../../lib/finance";
-const btn = "rounded-xl px-4 py-3 bg-[#90153e] text-white disabled:opacity-50";
-const field = "rounded-xl border bg-white p-2 min-w-0 max-w-full";
+const btn =
+  "min-h-[42px] rounded-full px-4 py-2 bg-[#C91852] hover:bg-[#A51141] transition-colors text-white text-xs font-semibold disabled:opacity-50";
+const field =
+  "min-h-[42px] rounded-xl border border-[#EBC8D3] bg-[#FCF7F6] px-3 py-2 min-w-0 max-w-full text-xs sm:text-sm text-[#1B1718]";
 const table =
-  "text-left w-full whitespace-nowrap [&_td]:p-2 [&_th]:p-2 [&_tr]:border-b";
+  "text-left w-full whitespace-nowrap [&_td]:p-2.5 [&_th]:p-2.5 [&_th]:text-xs [&_th]:text-[#625A5C] [&_tr]:border-b [&_tr]:border-[#F2E4E8] tabular-nums";
 const show = (n: number | null) => (n === null ? "Missing costs" : money(n));
 const margin = (sales: number, cost: number | null) =>
   !sales || cost === null
@@ -269,8 +271,8 @@ export function Finance() {
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
   return (
-    <section className="min-w-0 p-5 rounded-3xl border bg-white space-y-4 text-sm">
-      <h3 className="font-display text-3xl">Financial reports</h3>
+    <section className="min-w-0 p-5 sm:p-6 rounded-3xl border border-[#EBC8D3] bg-white space-y-4 text-sm text-[#1B1718]">
+      <h3 className="font-display text-3xl font-semibold">Financial reports</h3>
       <button className={btn} disabled={busy} onClick={refresh}>
         {books ? "Refresh" : "Load"} full history
       </button>{" "}

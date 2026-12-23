@@ -164,25 +164,25 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
                   controls
                   playsInline
                   muted
-                  poster={AUTHENTIC_MEDIA.loadedWaffleBowl}
+                  poster={AUTHENTIC_MEDIA.mealPrepVideoPoster}
                   className="w-full h-full object-cover"
-                  aria-label="Simply Kate's meal prep containers video showcase"
+                  aria-label="Simply Kate's teriyaki chicken and roasted broccoli meal prep bowls showcase"
                 />
               </div>
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-square">
                 <SmartImage
-                  src={AUTHENTIC_MEDIA.tastingBoatsCrate}
-                  alt="Lemon chicken, roasted broccoli, and rice tasting boats"
+                  src={AUTHENTIC_MEDIA.chickenShrimpBowls}
+                  alt="Overhead lineup of seasoned chicken broccoli bowls and sesame shrimp green bean meal prep bowls"
                   className="w-full h-full object-cover"
-                  fallbackLabel="Fresh Meal Prep"
+                  fallbackLabel="Chicken & Shrimp Prep Bowls"
                 />
               </div>
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-square">
                 <SmartImage
-                  src={AUTHENTIC_MEDIA.lemonGarnishDetail}
-                  alt="Fresh lemon garnish added to prepared meals"
+                  src={AUTHENTIC_MEDIA.buffaloChickenTrays}
+                  alt="Rows of freshly portioned kraft trays of creamy shredded chicken topped with cheese"
                   className="w-full h-full object-cover"
-                  fallbackLabel="Fresh Garnish"
+                  fallbackLabel="Kitchen Batch Prep"
                 />
               </div>
               <div className="rounded-2xl overflow-hidden border border-white/80 bg-[#FDF3F5] photo-frame aspect-[4/3]">

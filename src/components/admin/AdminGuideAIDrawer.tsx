@@ -48,7 +48,7 @@ function createWelcomeMessage(activeTab: AdminTabKey): AdminMessage {
   return {
     id: 'admin-welcome',
     role: 'assistant',
-    text: `Hi! I'm your private Admin Guide AI. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me how any Admin tool works, request step-by-step instructions, or ask "What needs my attention right now?" for a live summary of open orders, reviews, catering inquiries, and settings. Try “Best sellers this week”, “Returning customers”, “Grocery list” or “Which campaigns generated orders?”`,
+    text: `Hi! I'm your private Admin Guide AI — your source of truth for all 18 Simply Kate's Admin Dashboard tools. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me to walk you through any tool step by step, or ask "What needs my attention right now?" for a live status briefing. You can also run instant private reports like “Best sellers this week”, “Returning customers”, “Grocery list”, or “Which campaigns generated orders?”`,
     source: 'admin-playbook',
   };
 }
@@ -255,19 +255,19 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-black/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="Admin Guide AI Assistant"
     >
       <div
-        className="flex-1"
+        className="hidden sm:block flex-1"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="w-full max-w-lg bg-[#FCF7F6] h-full flex flex-col shadow-2xl border-l border-[#EBC8D3]">
+      <div className="w-full sm:max-w-lg h-[92dvh] max-h-[92dvh] sm:h-[100dvh] sm:max-h-[100dvh] min-h-0 rounded-t-3xl sm:rounded-none bg-[#FCF7F6] flex flex-col shadow-2xl border-t sm:border-t-0 sm:border-l border-[#EBC8D3] overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 bg-[#1B1718] text-white flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-[#1B1718] text-white flex items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-full bg-[#C91852] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5 text-white" />
@@ -312,11 +312,11 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
         </div>
 
         {/* Context strip */}
-        <div className="px-5 py-2.5 bg-[#FDF3F5] border-b border-[#EBC8D3]/70 flex items-center justify-between gap-3 text-[11px] text-[#625A5C]">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#FDF3F5] border-b border-[#EBC8D3]/70 flex items-center justify-between gap-3 text-[11px] text-[#625A5C] shrink-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <BookOpen className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
             <span className="truncate">
-              Step-by-step guide for all 15 tools · Live counts connected (zero customer PII sent)
+              Source of truth for all 18 Admin tools · Live counts connected (zero customer PII sent)
             </span>
           </div>
           <button
@@ -330,7 +330,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -423,10 +423,10 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
               <button
                 type="button"
                 disabled={thinking}
-                onClick={() => sendQuestion('Give me a tour of all 15 Admin Dashboard tabs')}
+                onClick={() => sendQuestion('Give me a tour of all 18 Admin Dashboard tabs')}
                 className="text-left text-xs font-medium px-3 py-2 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] hover:bg-[#F9E5EB] transition-colors disabled:opacity-50"
               >
-                Tour all 15 Admin tabs
+                Tour all 18 Admin tabs
               </button>
             </div>
           </div>
@@ -440,21 +440,21 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
             e.preventDefault();
             sendQuestion(input);
           }}
-          className="p-4 bg-white border-t border-[#EBC8D3] flex items-center gap-2"
+          className="p-3 sm:p-4 bg-white border-t border-[#EBC8D3] flex items-center gap-2 shrink-0 pb-safe"
         >
           <input
             ref={inputRef}
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={`Ask how to use ${ADMIN_TAB_LABELS[activeTab]} or any Admin tool…`}
+            placeholder={`Ask about ${ADMIN_TAB_LABELS[activeTab]} or any Admin tool…`}
             maxLength={400}
-            className="flex-1 min-h-[44px] rounded-full border border-[#EBC8D3] bg-[#FCF7F6] px-4 text-sm text-[#1B1718] placeholder:text-[#8E7D82] focus:outline-none focus:border-[#C91852]"
+            className="flex-1 min-w-0 min-h-[44px] rounded-full border border-[#EBC8D3] bg-[#FCF7F6] px-4 text-sm text-[#1B1718] placeholder:text-[#8E7D82] focus:outline-none focus:border-[#C91852]"
           />
           <button
             type="submit"
             disabled={thinking || !input.trim()}
-            className="w-11 h-11 rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] transition-colors disabled:opacity-50 shrink-0"
+            className="min-w-[44px] w-11 h-11 rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] transition-colors disabled:opacity-50 shrink-0"
             aria-label="Send admin question"
           >
             <Send className="w-4 h-4" />

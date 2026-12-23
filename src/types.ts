@@ -8,6 +8,7 @@ export type RoutePath =
   | 'catering'
   | 'gallery'
   | 'gift-cards'
+  | 'notifications'
   | 'about'
   | 'account'
   | 'admin'

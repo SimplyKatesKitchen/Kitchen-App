@@ -1,14 +1,23 @@
-import {useAuth} from '../context/AuthContext'
-import {readPreferences} from './Nutrition'
-import {recommend,topic} from '../lib/kitchenMath'
-import {track} from '../lib/traffic'
-import React, { useMemo, useState } from 'react';
-import { ArrowRight, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { readPreferences } from './Nutrition';
+import { recommend, topic } from '../lib/kitchenMath';
+import { track } from '../lib/traffic';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  MessageCircle,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import {
   askKate,
   buildAskKateContext,
   isAskKateConfigured,
+  type AskKateRouteLink,
+  type AskKateTurn,
 } from '../lib/askKateAdapter';
 import type { RoutePath } from '../types';
 
@@ -20,41 +29,60 @@ interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
   text: string;
-  suggestedRoute?: { label: string; route: RoutePath };
+  suggestedRoute?: AskKateRouteLink;
+  suggestedRoutes?: AskKateRouteLink[];
 }
 
+const WELCOME_MESSAGE: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  text: "Hi there! I'm Kate's Kitchen Guide — think of me like chatting with someone behind the counter. Ask about this week's menu, high-protein or gluten-free picks, meal prep plans, pop-ups, catering, gift cards, or pickup updates, and I'll point you right to the page you need.",
+  suggestedRoutes: [
+    { label: 'Weekly Menu', route: 'menu' },
+    { label: 'Meal Prep', route: 'meal-prep' },
+    { label: 'Notification Center', route: 'notifications' },
+  ],
+};
+
 const QUICK_PROMPTS = [
-  "Suggest a meal using my saved filters",
+  'Suggest a meal using my saved filters',
   "What's on the menu this week?",
-  'Any upcoming pop-up events?',
+  'Any high-protein or gluten-free meals?',
   'How do meal prep plans work?',
-  'How do I pay or request a gift card?',
+  'Any upcoming pop-up events?',
+  'Tell me about catering & gift cards',
 ];
 
 export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
-  const {user}=useAuth()
+  const { user } = useAuth();
   const { siteConfig, menuItems, events, mealPrepPlans } = useAppData();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: "Hi! I'm the Simply Kate's Kitchen Guide. Ask me about our published weekly menu, ingredients, meal prep plans, upcoming pop-ups, catering, or gift cards.",
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME_MESSAGE]);
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   const context = useMemo(
     () => buildAskKateContext(siteConfig, menuItems, events, mealPrepPlans),
     [siteConfig, menuItems, events, mealPrepPlans]
   );
 
+  useEffect(() => {
+    if (open) {
+      endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages, busy, open]);
+
   if (!siteConfig.askKateEnabled) return null;
 
   const handleSend = async (promptText: string) => {
     const trimmed = promptText.trim();
     if (!trimmed || busy) return;
+
+    const historySnapshot: AskKateTurn[] = messages
+      .filter((m) => m.id !== 'welcome')
+      .slice(-6)
+      .map((m) => ({ role: m.role, text: m.text }));
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
@@ -65,10 +93,35 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
     setInput('');
     setBusy(true);
     try {
-      const answer=recommend(trimmed,menuItems,readPreferences(user?.uid))
-      const reply=answer?{answer,source:'kitchen-guide',suggestedRoute:{label:'Compare meals',route:'menu' as const}}:await askKate(trimmed, context)
-      const engine=answer?'match':reply.source==='cloudflare-workers-ai'?'cloud':'guide'
-      track('ask',topic(trimmed)+'_'+engine+(/I can help with Simply Kate|no matching|could not|don't know|not available|unable to|cannot confirm|don't have|can’t confirm/i.test(reply.answer)?'_gap':''))
+      const answer = recommend(trimmed, menuItems, readPreferences(user?.uid));
+      const reply = answer
+        ? {
+            answer: `${answer}\n\nWant to check ingredients, add one to your bag, or see our meal prep plans?`,
+            source: 'kitchen-guide' as const,
+            suggestedRoute: { label: 'Compare on Weekly Menu', route: 'menu' as const },
+            suggestedRoutes: [
+              { label: 'Compare on Weekly Menu', route: 'menu' as const },
+              { label: 'Explore Meal Prep', route: 'meal-prep' as const },
+            ],
+          }
+        : await askKate(trimmed, context, historySnapshot);
+
+      const engine = answer
+        ? 'match'
+        : reply.source === 'cloudflare-workers-ai'
+          ? 'cloud'
+          : 'guide';
+      track(
+        'ask',
+        topic(trimmed) +
+          '_' +
+          engine +
+          (/I can help with Simply Kate|I'd love to help you find|no matching|could not|don't know|not available|unable to|cannot confirm|don't have|can’t confirm/i.test(
+            reply.answer
+          )
+            ? '_gap'
+            : '')
+      );
       setMessages((prev) => [
         ...prev,
         {
@@ -76,6 +129,7 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
           role: 'assistant',
           text: reply.answer,
           suggestedRoute: reply.suggestedRoute,
+          suggestedRoutes: reply.suggestedRoutes,
         },
       ]);
     } finally {
@@ -83,9 +137,19 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
     }
   };
 
+  const handleReset = () => {
+    if (busy) return;
+    setMessages([WELCOME_MESSAGE]);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     void handleSend(input);
+  };
+
+  const openRoute = (route: RoutePath) => {
+    setOpen(false);
+    navigate(route);
   };
 
   return (
@@ -113,13 +177,13 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
         >
           <button
             type="button"
-            className="flex-1 h-full"
+            className="hidden sm:block flex-1 h-full"
             onClick={() => setOpen(false)}
             aria-label="Close Ask Kate"
           />
-          <aside className="w-full sm:max-w-md h-[82dvh] sm:h-[600px] bg-[#FCF7F6] rounded-t-3xl sm:rounded-3xl border border-[#E8D5DA] shadow-2xl flex flex-col overflow-hidden">
+          <aside className="w-full sm:max-w-md h-[86dvh] max-h-[86dvh] sm:h-[620px] sm:max-h-[90dvh] min-h-0 bg-[#FCF7F6] rounded-t-3xl sm:rounded-3xl border border-[#E8D5DA] shadow-2xl flex flex-col overflow-hidden">
             {/* Header */}
-            <div className="px-5 py-4 bg-charcoal-editorial text-[#FAF5F3] flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-5 py-3.5 bg-charcoal-editorial text-[#FAF5F3] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-8 h-8 rounded-full bg-[#C91852] flex items-center justify-center shrink-0">
                   <Sparkles className="w-4 h-4 text-white" />
@@ -130,23 +194,36 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
                   </h2>
                   <p className="text-[11px] text-[#F7C7D6] truncate">
                     {isAskKateConfigured()
-                      ? 'Powered by Cloudflare Workers AI'
+                      ? 'Conversational Kitchen Assistant'
                       : 'Live Kitchen Guide'}
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[#D6C9CD] hover:text-white hover:bg-white/10"
-                aria-label="Close Ask Kate"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                {messages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[#D6C9CD] hover:text-white hover:bg-white/10"
+                    aria-label="Start a new chat"
+                    title="New chat"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-[#D6C9CD] hover:text-white hover:bg-white/10"
+                  aria-label="Close Ask Kate"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Quick Suggestion Chips */}
-            <div className="px-4 py-2.5 bg-white border-b border-[#E8DFE0] flex items-center gap-1.5 overflow-x-auto">
+            <div className="px-3.5 py-2.5 bg-white border-b border-[#E8DFE0] flex items-center gap-1.5 overflow-x-auto shrink-0">
               {QUICK_PROMPTS.map((q) => (
                 <button
                   key={q}
@@ -161,63 +238,74 @@ export const AskKateDrawer: React.FC<AskKateDrawerProps> = ({ navigate }) => {
             </div>
 
             {/* Messages */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${
-                    msg.role === 'user' ? 'items-end' : 'items-start'
-                  }`}
-                >
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5">
+              {messages.map((msg) => {
+                const routeLinks =
+                  msg.suggestedRoutes && msg.suggestedRoutes.length > 0
+                    ? msg.suggestedRoutes
+                    : msg.suggestedRoute
+                      ? [msg.suggestedRoute]
+                      : [];
+                return (
                   <div
-                    className={`max-w-[88%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
-                      msg.role === 'user'
-                        ? 'bg-[#C91852] text-white rounded-br-md'
-                        : 'bg-white border border-[#E8DFE0] text-[#1B1718] rounded-bl-md'
+                    key={msg.id}
+                    className={`flex flex-col ${
+                      msg.role === 'user' ? 'items-end' : 'items-start'
                     }`}
                   >
-                    {msg.text}
-                  </div>
-                  {msg.suggestedRoute && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        navigate(msg.suggestedRoute!.route);
-                      }}
-                      className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-[#C91852] hover:underline px-1"
+                    <div
+                      className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed whitespace-pre-line ${
+                        msg.role === 'user'
+                          ? 'bg-[#C91852] text-white rounded-br-md'
+                          : 'bg-white border border-[#E8DFE0] text-[#1B1718] rounded-bl-md'
+                      }`}
                     >
-                      <span>{msg.suggestedRoute.label}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
+                      {msg.text}
+                    </div>
+                    {routeLinks.length > 0 && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 max-w-[92%]">
+                        {routeLinks.map((link) => (
+                          <button
+                            key={`${msg.id}:${link.route}`}
+                            type="button"
+                            onClick={() => openRoute(link.route)}
+                            className="min-h-[34px] px-3 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[11px] sm:text-xs font-semibold text-[#C91852] hover:bg-[#C91852] hover:text-white hover:border-[#C91852] transition-colors inline-flex items-center gap-1"
+                          >
+                            <span>{link.label}</span>
+                            <ArrowRight className="w-3 h-3 shrink-0" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
               {busy && (
                 <div className="inline-flex items-center gap-1.5 rounded-2xl bg-white border border-[#E8DFE0] px-4 py-2.5 text-xs text-[#625A5C]">
                   <span>Checking kitchen details…</span>
                 </div>
               )}
+              <div ref={endRef} />
             </div>
 
             {/* Composer */}
             <form
               onSubmit={handleSubmit}
-              className="p-3 bg-white border-t border-[#E8DFE0] flex items-center gap-2"
+              className="p-3 bg-white border-t border-[#E8DFE0] flex items-center gap-2 shrink-0 pb-safe"
             >
               <input
                 type="text"
                 maxLength={400}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask about menu, pop-ups, catering…"
+                placeholder="Ask about meals, plans, pop-ups, catering…"
                 aria-label="Ask a question about Simply Kate's"
-                className="flex-1 min-h-[42px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-4 text-sm text-[#1B1718]"
+                className="flex-1 min-w-0 min-h-[44px] rounded-full border border-[#E8DFE0] bg-[#FCF9F7] px-4 text-sm text-[#1B1718] focus:outline-none focus:border-[#C91852]"
               />
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
-                className="min-h-[42px] min-w-[42px] rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] disabled:opacity-50 shrink-0"
+                className="min-h-[44px] min-w-[44px] rounded-full bg-[#C91852] text-white flex items-center justify-center hover:bg-[#A51141] disabled:opacity-50 shrink-0"
                 aria-label="Send question"
               >
                 <Send className="w-4 h-4" />
