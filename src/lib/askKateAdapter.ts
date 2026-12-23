@@ -250,7 +250,7 @@ function answerFromPublishedKitchenData(
   }
 
   // Gift Cards / Rewards / Loyalty
-  if (/gift|card|ecard|reward|point|loyalty|vip/.test(q)) {
+  if (/gift|ecard|reward|point|loyalty|vip/.test(q)) {
     return {
       answer:
         'You can request a digital gift card ($5–$1,000) on our Gift Cards page — Kate confirms payment and activates your unique redeemable code. Signed-in members also earn loyalty points toward Member, Fresh Friend, Rose Regular, and Gold Kitchen VIP tiers.',
@@ -260,15 +260,15 @@ function answerFromPublishedKitchenData(
   }
 
   // Payment / Order / Hours / Contact
-  if (/pay|venmo|stripe|card|cash|order|pickup|hour|contact|email|phone|area/.test(q)) {
+  if (/pay|square|venmo|stripe|card|cash|order|pickup|hour|contact|email|phone|area/.test(q)) {
     const paymentMethods: string[] = [];
-    if (ctx.hasStripeLink) paymentMethods.push('Card (Stripe Payment Link)');
+    if (ctx.hasStripeLink) paymentMethods.push('Card (Square Payment Link)');
     if (ctx.hasVenmo) paymentMethods.push('Venmo');
-    paymentMethods.push('in-person at pickup');
+
 
     const details: string[] = [
       ctx.orderingEnabled
-        ? `Online order requests are currently open — add items to your bag and settle payment via ${paymentMethods.join(', ')}.`
+        ? `Online order requests are currently open — add items to your bag and pay in full at checkout via ${paymentMethods.join(' or ')}. No cash or payment at pickup. For Venmo, select purchase protection or use Square.`
         : 'Online order requests are currently paused between drops.',
     ];
     if (ctx.operatingHours) details.push(`Hours: ${ctx.operatingHours}`);
@@ -304,7 +304,7 @@ export async function askKate(
   }
 
   // Keep catalog and operational details in the published local guide.
-  const local = /menu|price|cost|available|ingredient|allerg|event|pop[- ]?up|preorder|schedule|subscription|gift|reward|payment|pickup|hours|contact|order status/i.test(trimmed)
+  const local = /pay|cash|venmo|square|stripe|menu|price|cost|available|ingredient|allerg|event|pop[- ]?up|preorder|schedule|subscription|gift|reward|payment|pickup|hours|contact|order status/i.test(trimmed)
     || context.publishedMenu.some(item => item.name && trimmed.toLowerCase().includes(item.name.toLowerCase()));
   if (ASK_KATE_CONFIG.endpoint && !local) {
     try {

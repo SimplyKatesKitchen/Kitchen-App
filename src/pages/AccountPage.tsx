@@ -1,3 +1,4 @@
+import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Award,
@@ -44,6 +45,7 @@ import type {
 const CATERING_PAYMENT_LABELS: Record<CateringPaymentStatus, string> = {
   unpaid: 'Balance Due',
   deposit_paid: 'Deposit Paid',
+  paid_square: 'Paid (Square)',
   paid_stripe: 'Paid (Card)',
   paid_venmo: 'Paid (Venmo)',
   paid_cash: 'Paid (Cash)',
@@ -870,6 +872,8 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                   </div>
                 </div>
 
+                {order.status === 'pending' && order.paymentStatus === 'unpaid' && order.subtotalCents > 0 && !order.hasUnpricedItems &&
+                  <details><summary>Payment options · {formatCurrencyCents(order.subtotalCents)}</summary><PaymentOptions /></details>}
                 <ul className="text-xs text-[#5C5255] space-y-1 border-t border-[#E8DFE0] pt-3">
                   {order.items.map((item) => (
                     <li
@@ -1232,7 +1236,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                   inq.quotedAmountCents > 0) ||
                 Boolean(inq.proposalSummary?.trim());
               const isPaid =
-                inq.paymentStatus === 'paid_stripe' ||
+                inq.paymentStatus === 'paid_square' || inq.paymentStatus === 'paid_stripe' ||
                 inq.paymentStatus === 'paid_venmo' ||
                 inq.paymentStatus === 'paid_cash';
               return (
@@ -1295,34 +1299,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                         </p>
                       )}
 
-                      {!isPaid &&
-                        (siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
-                          <div className="pt-2 flex flex-wrap gap-2">
-                            {siteConfig.stripePaymentLinkUrl && (
-                              <a
-                                href={siteConfig.stripePaymentLinkUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="min-h-[38px] px-4 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30] inline-flex items-center gap-1.5"
-                              >
-                                <CreditCard className="w-3.5 h-3.5" />
-                                <span>Pay by Card (Stripe)</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            )}
-                            {siteConfig.venmoUrl && (
-                              <a
-                                href={siteConfig.venmoUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="min-h-[38px] px-4 rounded-full bg-[#FDF3F5] border border-[#EED9DF] text-[#C91852] text-xs font-semibold hover:bg-[#F9E5EB] inline-flex items-center gap-1.5"
-                              >
-                                <span>Open Venmo</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            )}
-                          </div>
-                        )}
+                      {!isPaid && inq.paymentStatus !== 'deposit_paid' && inq.status !== 'archived' && ((inq.depositAmountCents || 0) > 0 || (inq.quotedAmountCents || 0) > 0) && <>
+                        <p>Due now {formatCurrencyCents(inq.depositAmountCents || inq.quotedAmountCents || 0)}</p><PaymentOptions />
+                      </>}
                     </div>
                   )}
                 </article>

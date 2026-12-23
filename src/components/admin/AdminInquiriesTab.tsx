@@ -32,9 +32,8 @@ const PAYMENT_STATUS_OPTIONS: Array<{
 }> = [
   { value: 'unpaid', label: 'Unpaid / Quote Sent' },
   { value: 'deposit_paid', label: 'Deposit Paid' },
-  { value: 'paid_stripe', label: 'Paid (Card / Stripe)' },
+  { value: 'paid_square', label: 'Paid (Square)' },
   { value: 'paid_venmo', label: 'Paid (Venmo)' },
-  { value: 'paid_cash', label: 'Paid (Cash)' },
 ];
 
 interface ProposalDraft {
@@ -147,7 +146,7 @@ export const AdminInquiriesTab: React.FC = () => {
     if (siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) {
       bodyLines.push('', 'Payment Options:');
       if (siteConfig.stripePaymentLinkUrl) {
-        bodyLines.push(`• Pay by Card (Stripe): ${siteConfig.stripePaymentLinkUrl}`);
+        bodyLines.push(`• Pay by Card (Square): ${siteConfig.stripePaymentLinkUrl}`);
       }
       if (siteConfig.venmoUrl) {
         bodyLines.push(`• Venmo: ${siteConfig.venmoUrl}`);

@@ -31,10 +31,8 @@ const STATUS_OPTIONS: OrderStatus[] = [
 
 const PAYMENT_OPTIONS: Array<{ value: PaymentStatus; label: string }> = [
   { value: 'unpaid', label: 'Unpaid' },
-  { value: 'paid_stripe', label: 'Paid (Stripe)' },
+  { value: 'paid_square', label: 'Paid (Square)' },
   { value: 'paid_venmo', label: 'Paid (Venmo)' },
-  { value: 'paid_cash', label: 'Paid (Cash)' },
-  { value: 'paid_other', label: 'Paid (Other)' },
   { value: 'refunded', label: 'Refunded' },
 ];
 
@@ -88,11 +86,18 @@ export const AdminOrdersTab: React.FC = () => {
     setBusyId(order.id);
     setError(null);
     setMessage(null);
+    if (!['pending','cancelled'].includes(nextStatus) && !nextPayment.startsWith('paid_') && nextPayment !== 'refunded' && order.subtotalCents !== 0) {
+      setBusyId(null); setError('Verify payment before sending this order to the kitchen.'); return;
+    }
+    if (nextPayment !== order.paymentStatus && nextPayment.startsWith('paid_') &&
+        !window.confirm('Have you verified receipt of ' + formatCurrencyCents(order.subtotalCents) + ' for ' + order.orderNumber + ' in ' + nextPayment.slice(5) + '?')) {
+      setBusyId(null); return;
+    }
     try {
       await updateOrderAdmin(order.id, {
         status: nextStatus,
         paymentStatus: nextPayment,
-        pointsAwarded: order.pointsAwarded ?? null,
+
       });
       setMessage(`Updated order ${order.orderNumber}.`);
     } catch {
@@ -119,6 +124,9 @@ export const AdminOrdersTab: React.FC = () => {
   };
 
   const handleAwardPoints = async (order: CustomerOrder) => {
+    if (!['paid_square','paid_venmo'].includes(order.paymentStatus) || order.status === 'cancelled') {
+      setError('Verify payment on an active order first.'); return;
+    }
     if (!order.userId) {
       setError('This order was placed as a guest without a linked account.');
       return;
@@ -204,7 +212,7 @@ export const AdminOrdersTab: React.FC = () => {
       lines.push(`Pickup Date: ${formatEventDate(order.preferredDate)}`);
     if (order.pickupWindow) lines.push(`Pickup Window: ${order.pickupWindow}`);
     if (siteConfig.stripePaymentLinkUrl) {
-      lines.push('', `Pay by Card (Stripe): ${siteConfig.stripePaymentLinkUrl}`);
+      lines.push('', `Pay by Card (Square): ${siteConfig.stripePaymentLinkUrl}`);
     }
     if (siteConfig.venmoUrl) {
       lines.push(`Pay via Venmo: ${siteConfig.venmoUrl}`);
@@ -226,7 +234,7 @@ export const AdminOrdersTab: React.FC = () => {
             Orders &amp; Pop-Up Preorders
           </h2>
           <p className="mt-1 text-sm text-[#625A5C]">
-            Verify order estimates, confirm Stripe/Venmo/in-person payments, save
+            Verify order estimates, confirm Square/Venmo payments, save
             admin-only staff notes, and award loyalty points once per order.
           </p>
         </div>
@@ -399,7 +407,7 @@ export const AdminOrdersTab: React.FC = () => {
                   <div className="rounded-xl bg-[#FCF9F7] border border-[#E8DFE0] px-3.5 py-2 text-[11px] text-[#5C5255] flex items-center gap-2">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
                     <span>
-                      Submitted total is an estimate pending kitchen verification — confirm items, promo eligibility, and received Stripe/Venmo/cash payment before marking paid.
+                      Verify the amount and order number in Square or Venmo before marking paid. Unpaid orders stay out of prep.
                     </span>
                   </div>
                 )}

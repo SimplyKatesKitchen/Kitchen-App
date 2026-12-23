@@ -1,3 +1,4 @@
+import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
@@ -137,6 +138,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (items.length > 4 || hasUnpricedItems) { setError('Choose up to four priced items per order. You can increase quantities.'); return; }
 
     const validationError = validateOrderInput({
       customerName,
@@ -236,15 +238,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
             <div className="py-10 text-center space-y-4">
               <CheckCircle2 className="w-12 h-12 text-[#4E632B] mx-auto stroke-[1.5]" />
               <h3 className="font-display text-3xl font-semibold text-[#1B1718]">
-                Order request received
+                {confirmation.totalCents > 0 ? 'Complete your payment' : 'Request received'}
               </h3>
               <p className="text-sm text-[#5C5255] leading-relaxed">
                 Order <strong className="text-[#1B1718]">{confirmation.orderNumber}</strong>{' '}
-                has been saved for Kate&apos;s kitchen to confirm. No card was charged
-                online — payment is handled at pickup or via Venmo once confirmed.
-              </p>
+                is pending. Kate verifies payment before preparing your order.</p>
               <p className="text-base font-semibold text-[#1B1718] tabular-nums">
-                Estimated total:{' '}
+                Total:{' '}
                 {confirmation.hasUnpriced && confirmation.totalCents === 0
                   ? 'TBD upon confirmation'
                   : `${formatCurrencyCents(confirmation.totalCents)}${
@@ -265,38 +265,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   </strong>
                 </p>
               )}
-              {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
-                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                  {siteConfig.stripePaymentLinkUrl && (
-                    <a
-                      href={siteConfig.stripePaymentLinkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141]"
-                    >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      <span>Pay by Card (Stripe)</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  {siteConfig.venmoUrl && (
-                    <a
-                      href={siteConfig.venmoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5]"
-                    >
-                      <span>Open Venmo</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
-              )}
-              {siteConfig.paymentInstructions && (
-                <p className="text-xs text-[#5C5255] bg-white border border-[#E8DFE0] rounded-2xl px-4 py-3 text-left leading-relaxed">
-                  {siteConfig.paymentInstructions}
-                </p>
-              )}
+              {confirmation.totalCents > 0 ? <PaymentOptions /> : <p>No payment due.</p>}
               <div className="flex flex-col gap-2.5 pt-3">
                 {user && (
                   <button
@@ -489,9 +458,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5C5255] leading-snug">
-                  No online card charge today. Pay at pickup, via Stripe Link, or
-                  Venmo after Simply Kate&apos;s confirms your order.
-                </p>
+                  Payment is due at checkout via Square or Venmo. No cash or payment at pickup.</p>
               </div>
 
               {/* Checkout Form */}
@@ -695,7 +662,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               disabled={submitting}
               className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-60"
             >
-              {submitting ? 'Submitting Order…' : 'Place Order Request'}
+              {submitting ? 'Submitting Order…' : netTotalCents > 0 ? 'Continue to payment' : 'Submit request'}
             </button>
           </div>
         )}

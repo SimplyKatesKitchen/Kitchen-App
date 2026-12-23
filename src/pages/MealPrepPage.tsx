@@ -128,8 +128,8 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
                     03. Flexible recurring plans
                   </h2>
                   <p className="mt-1 leading-relaxed">
-                    Request a plan below with zero upfront charge. Kate confirms
-                    pickup details and payment by Venmo or in person, and you can
+                    Request a plan below. Kate confirms
+                    pickup details. Pay at checkout with Square or Venmo. You can
                     pause or cancel anytime from your account.
                   </p>
                 </div>
@@ -233,7 +233,7 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
             </h2>
             <p className="mt-2 text-sm text-[#5C5255] leading-relaxed">
               Choose a plan published directly by our kitchen. Submit a request
-              to reserve your spot — no card is charged online.
+              to request a plan. Payment is due at checkout.
             </p>
           </div>
 
@@ -349,8 +349,7 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
                 </h3>
                 <p className="text-sm text-[#5C5255] max-w-sm mx-auto leading-relaxed">
                   Your request for <strong>{confirmedPlanName}</strong> is saved
-                  in your account. Kate will confirm pickup timing and Venmo or
-                  in-person payment details shortly.
+                  in your account. Kate will confirm the pickup timing and total before checkout.
                 </p>
                 <div className="flex flex-wrap justify-center gap-3 pt-2">
                   <button
@@ -489,8 +488,7 @@ export const MealPrepPage: React.FC<MealPrepPageProps> = ({ navigate }) => {
                 </div>
 
                 <p className="text-xs text-[#625A5C] bg-[#FDF3F5] border border-[#EBC8D3] rounded-2xl px-4 py-3">
-                  Zero online charges: Kate will confirm your start week and
-                  payment via Venmo or in person.
+                  This is a plan inquiry. Payment is due at checkout by Square or Venmo.
                 </p>
 
                 <button

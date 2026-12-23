@@ -10,7 +10,7 @@ import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
 import type { OrderType } from '../../types';
 
-const ACTIVE_PREP_STATUSES = new Set(['pending', 'confirmed', 'preparing']);
+const ACTIVE_PREP_STATUSES = new Set(['confirmed', 'preparing']);
 
 interface DishSummary {
   key: string;
@@ -48,7 +48,7 @@ export const AdminProductionTab: React.FC = () => {
         const statusOk =
           ACTIVE_PREP_STATUSES.has(o.status) ||
           (includeReady && o.status === 'ready');
-        if (!statusOk) return false;
+        if (!(o.paymentStatus.startsWith('paid_') || (o.paymentStatus === 'unpaid' && o.subtotalCents === 0 && !o.hasUnpricedItems && !!o.promoId)) || !statusOk) return false;
         if (typeFilter !== 'all' && o.orderType !== typeFilter) return false;
         if (eventFilter !== 'all' && o.eventTitle !== eventFilter) return false;
         return true;
@@ -285,7 +285,7 @@ export const AdminProductionTab: React.FC = () => {
             Kitchen prep queue is clear
           </h3>
           <p className="text-sm text-[#625A5C]">
-            Pending, confirmed, and preparing orders automatically tally here by
+            Payment-verified, confirmed and preparing orders automatically tally here by
             dish so you know exact quantities to cook.
           </p>
         </div>

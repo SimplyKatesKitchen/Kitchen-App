@@ -253,8 +253,9 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   popUpIntro:
     'Catch Simply Kate’s around the community at local markets, gym pop-ups, and seasonal events. Check our calendar below for upcoming dates and locations.',
   policiesNote: '',
-  venmoUrl: '',
-  stripePaymentLinkUrl: '',
+  venmoUrl: 'https://venmo.com/u/Kathryn-Antonelli-1',
+  // Legacy storage key retained for compatibility with published settings.
+  stripePaymentLinkUrl: 'https://square.link/u/WmHmpjWq',
   paymentInstructions: '',
   heroImageUrl: '/assets/aistudio/ChatGPT_Image_Dec_22__2026__01_26_17_PM_eab90898.webp',
   logoUrl: '/assets/aistudio/Simply_Kate_s_Pink_Brush_Logo_209ea891.png',
@@ -305,7 +306,7 @@ export const FUTURE_ROADMAP_MODULES = [
   { name: 'Rewards & Loyalty Program', phase: 'Active (Phase 2)' },
   { name: 'Digital Gift Cards & E-Cards', phase: 'Active (Phase 2)' },
   { name: 'Ask Kate Assistant (Workers AI Ready)', phase: 'Active (Phase 3)' },
-  { name: 'Card Payments (Stripe Link) & Prep Sheet', phase: 'Active (Phase 3)' },
+  { name: 'Card Payments (Square Link) & Prep Sheet', phase: 'Active (Phase 3)' },
   { name: 'Customer Alerts, SMS & Email Broadcasts', phase: 'Active (Phase 3)' },
   { name: 'Promo Codes & Checkout Discounts', phase: 'Active (Phase 4)' },
   { name: 'Verified Customer Reviews & One-Tap Reorder', phase: 'Active (Phase 4)' },

@@ -1,3 +1,4 @@
+import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, CreditCard, ExternalLink, Gift, Heart } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
@@ -95,11 +96,7 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
               </h1>
               <p className="text-base text-[#5C5255] leading-relaxed max-w-xl">
                 Request a Simply Kate&apos;s digital gift card for birthdays,
-                new parents, teachers, or busy weeks. No online payment is
-                charged here — once you submit, Kate sends confirmation and
-                issues your unique gift card code after Venmo or in-person
-                payment.
-              </p>
+                new parents, teachers, or busy weeks. Pay at checkout with Square or Venmo. Kate issues your code after verifying payment.</p>
             </div>
 
             <div className="lg:col-span-6">
@@ -144,41 +141,13 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
             <div className="bg-white border border-[#E8DFE0] rounded-3xl p-8 sm:p-10 text-center space-y-4">
               <CheckCircle2 className="w-12 h-12 text-[#4E632B] mx-auto" />
               <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#1B1718]">
-                Gift card request submitted!
+                Complete your gift card payment
               </h2>
               <p className="text-sm text-[#5C5255] max-w-md mx-auto leading-relaxed">
                 We received your request for a{' '}
                 <strong>{formatCurrencyCents(submittedAmount)}</strong> digital
-                gift card. Kate will confirm payment details and issue the
-                active code shortly.
-              </p>
-              {(siteConfig.stripePaymentLinkUrl || siteConfig.venmoUrl) && (
-                <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-                  {siteConfig.stripePaymentLinkUrl && (
-                    <a
-                      href={siteConfig.stripePaymentLinkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#1B1718] text-white text-xs font-semibold hover:bg-[#342E30]"
-                    >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      <span>Pay by Card (Stripe)</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                  {siteConfig.venmoUrl && (
-                    <a
-                      href={siteConfig.venmoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 min-h-[42px] px-5 rounded-full bg-[#EEF2E6] border border-[#CBD6B6] text-xs font-semibold text-[#3C4D20] hover:bg-[#E2EAD5]"
-                    >
-                      <span>Open Venmo</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
-              )}
+                gift card. Use your purchaser name for payment. Your code will be issued after verification.</p>
+              <PaymentOptions />
               <div className="flex flex-wrap justify-center gap-3 pt-2">
                 <button
                   type="button"
@@ -358,18 +327,14 @@ export const GiftCardsPage: React.FC<GiftCardsPageProps> = ({ navigate }) => {
               </div>
 
               <p className="text-xs text-[#625A5C] bg-[#FDF3F5] border border-[#EBC8D3] rounded-2xl px-4 py-3 leading-relaxed">
-                Zero online charges: submitting this request reserves the card
-                for confirmation. Once payment is received via Venmo or in
-                person, Kate activates your gift card and sends the redeemable
-                code.
-              </p>
+                Payment is due at checkout via Square or Venmo. No cash.</p>
 
               <button
                 type="submit"
                 disabled={submitting}
                 className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-60"
               >
-                {submitting ? 'Submitting Request…' : 'Submit Gift Card Request'}
+                {submitting ? 'Submitting Request…' : 'Continue to payment'}
               </button>
             </form>
           )}

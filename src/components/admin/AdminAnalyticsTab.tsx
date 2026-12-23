@@ -59,7 +59,7 @@ export const AdminAnalyticsTab: React.FC = () => {
 
     const paidFullCatering = inquiries.filter(
       (inq) =>
-        inq.paymentStatus === 'paid_stripe' ||
+        inq.paymentStatus === 'paid_square' || inq.paymentStatus === 'paid_stripe' ||
         inq.paymentStatus === 'paid_venmo' ||
         inq.paymentStatus === 'paid_cash'
     );
@@ -109,15 +109,15 @@ export const AdminAnalyticsTab: React.FC = () => {
 
     // Payment method breakdown across Orders, Gift Cards & Catering
     const paymentBreakdown: Array<{ label: string; cents: number }> = [
-      { label: 'Stripe Card', cents: 0 },
+      { label: 'Square', cents: 0 },
       { label: 'Venmo', cents: 0 },
-      { label: 'Cash', cents: 0 },
+      { label: 'Historical cash / Stripe', cents: 0 },
       { label: 'Other / Deposit', cents: 0 },
     ];
     const addPayment = (status: string, cents: number) => {
-      if (status === 'paid_stripe') paymentBreakdown[0].cents += cents;
+      if (status === 'paid_square') paymentBreakdown[0].cents += cents;
       else if (status === 'paid_venmo') paymentBreakdown[1].cents += cents;
-      else if (status === 'paid_cash') paymentBreakdown[2].cents += cents;
+      else if (status === 'paid_cash' || status === 'paid_stripe') paymentBreakdown[2].cents += cents;
       else if (status === 'paid_other' || status === 'deposit_paid') {
         paymentBreakdown[3].cents += cents;
       }

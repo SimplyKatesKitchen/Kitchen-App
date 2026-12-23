@@ -463,6 +463,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           setSiteConfig({
             ...DEFAULT_SITE_CONFIG,
             ...(configSnap.data() as Partial<SiteConfig>),
+            // Only the owner-approved payment destinations are supported.
+            stripePaymentLinkUrl: DEFAULT_SITE_CONFIG.stripePaymentLinkUrl,
+            venmoUrl: DEFAULT_SITE_CONFIG.venmoUrl,
           });
         }
       } catch (err) {
@@ -1334,6 +1337,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             );
           }
 
+          if (orderData.userId !== params.userId || orderData.status === 'cancelled' ||
+             !['paid_square','paid_venmo'].includes(orderData.paymentStatus)) throw new Error('Verify payment before awarding points.');
           const existingRewards = rewardsSnap.exists()
             ? (rewardsSnap.data() as RewardsAccount)
             : null;
@@ -2023,7 +2028,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       const menuById = new Map(menuItems.map((m) => [m.id, m]));
       const verifiedItems = draft.items.slice(0, 30).map((item) => {
         const catalogItem = menuById.get(item.menuItemId);
-        const qty = Math.max(1, Math.min(50, Math.round(item.quantity)));
+        if (!catalogItem || catalogItem.status !== 'published' || catalogItem.isDevelopmentSample ||
+            catalogItem.availability === 'sold_out' || !catalogItem.priceCents ||
+            catalogItem.priceCents !== item.unitPriceCents || !Number.isInteger(item.quantity) ||
+            item.quantity < 1 || item.quantity > 50) throw new Error('Refresh your cart.');
+        const qty = item.quantity;
         const resolvedUnitPrice =
           catalogItem !== undefined
             ? typeof catalogItem.priceCents === 'number' &&
@@ -2064,6 +2073,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       );
 
       // Re-verify promo code eligibility against active promoCodes
+      let promoId: string | null = null;
       let resolvedPromoCode: string | null = null;
       let resolvedDiscountCents: number | null = null;
       if (draft.promoCode && draft.promoCode.trim()) {
@@ -2090,6 +2100,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
                 : Math.round(Math.max(0, matchedPromo.discountValue));
             const clampedDiscount = Math.min(rawSubtotalCents, rawDiscount);
             if (clampedDiscount > 0) {
+              promoId = matchedPromo.id;
               resolvedPromoCode = clampText(matchedPromo.code.toUpperCase(), 40);
               resolvedDiscountCents = clampedDiscount;
             }
@@ -2102,7 +2113,10 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         rawSubtotalCents - (resolvedDiscountCents ?? 0)
       );
 
+      if (estimatedNetSubtotal !== draft.subtotalCents || computedHasUnpriced ||
+          draft.items.length > 4 || (draft.promoCode && !promoId)) throw new Error('Review order totals.');
       const payload = {
+        ...(promoId ? {promoId} : {}),
         orderNumber,
         orderType: draft.orderType,
         eventId: clampText(draft.eventId, 128),

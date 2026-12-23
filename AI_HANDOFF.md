@@ -106,3 +106,9 @@ Author: Google AI Studio.
 - **Protected Files Untouched:** `src/components/SplashScreen.tsx`, `cloudflare/ask-kate/worker.mjs`, `cloudflare/ask-kate/wrangler.jsonc`, `.github/workflows/deploy.yml`, `src/lib/askKateAdapter.ts`.
 
 
+
+## Batch 1 • checkout and transaction integrity (supersedes earlier payment plans)
+
+Square and Venmo only, due immediately. The legacy stripePaymentLinkUrl field maps to Square. Keep links pinned in constants. No cash, pickup payment or automatic approval. A pending request is unpaid. Reconcile exact amount and unique provider transaction against the customer and order in the merchant dashboard before changing status. Never rely on a screenshot, link click or browser redirect. No webhooks or automatic charges. Venmo requires a tagged purchase, otherwise use Square. Meal plan inquiries do not initiate recurring charges.
+
+Deploy firestore.rules independently to the named Kitchen database. Test checks/batch.mjs with firebase and @firebase/rules-unit-testing installed, from repo root with isolated Firestore emulator on localhost port 8282 (demo-kate only). Four distinct lines per order due to validation expression budget. Keep server and client limits synchronized. Preserve staffNotes separation and rewardAwards atomic writes. Do not use production data for tests. Check historical adminNotes migration before importing old records.

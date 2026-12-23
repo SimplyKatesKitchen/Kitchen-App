@@ -171,29 +171,17 @@ export const AdminBusinessTab: React.FC = () => {
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">
-              Venmo URL (Optional)
+              Venmo · purchases only
             </label>
-            <input
-              type="url"
-              maxLength={300}
-              value={form.venmoUrl || ''}
-              onChange={(e) => setForm({ ...form, venmoUrl: e.target.value })}
-              placeholder="https://venmo.com/u/…"
+            <input readOnly value={siteConfig.venmoUrl || ''}
               className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold mb-1">
-              Stripe Payment Link URL (Optional)
+              Square checkout link
             </label>
-            <input
-              type="url"
-              maxLength={300}
-              value={form.stripePaymentLinkUrl || ''}
-              onChange={(e) =>
-                setForm({ ...form, stripePaymentLinkUrl: e.target.value })
-              }
-              placeholder="https://buy.stripe.com/…"
+            <input readOnly value={siteConfig.stripePaymentLinkUrl || ''}
               className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
             />
           </div>
@@ -210,7 +198,7 @@ export const AdminBusinessTab: React.FC = () => {
             onChange={(e) =>
               setForm({ ...form, paymentInstructions: e.target.value })
             }
-            placeholder="Shown after order confirmation (e.g., include order number in Venmo/Stripe note)…"
+            placeholder="Shown after order confirmation (e.g., include order number in Venmo/Square note)…"
             className="w-full rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] p-3 text-sm"
           />
         </div>

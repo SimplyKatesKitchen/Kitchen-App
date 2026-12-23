@@ -97,6 +97,7 @@ export type InquiryStatus = 'new' | 'reviewed' | 'contacted' | 'archived';
 export type CateringPaymentStatus =
   | 'unpaid'
   | 'deposit_paid'
+  | 'paid_square'
   | 'paid_stripe'
   | 'paid_venmo'
   | 'paid_cash';
@@ -216,6 +217,7 @@ export type OrderStatus =
 export type PaymentStatus =
   | 'unpaid'
   | 'paid_venmo'
+  | 'paid_square'
   | 'paid_stripe'
   | 'paid_cash'
   | 'paid_other'
@@ -243,6 +245,7 @@ export interface CustomerOrder {
   notes?: string | null;
   items: OrderLineItem[];
   subtotalCents: number;
+  promoId?: string | null;
   promoCode?: string | null;
   discountCents?: number | null;
   hasUnpricedItems: boolean;
@@ -309,6 +312,7 @@ export type GiftCardStatus = 'requested' | 'active' | 'redeemed' | 'cancelled';
 export type GiftCardPaymentStatus =
   | 'unpaid'
   | 'paid_venmo'
+  | 'paid_square'
   | 'paid_stripe'
   | 'paid_cash'
   | 'paid_other';

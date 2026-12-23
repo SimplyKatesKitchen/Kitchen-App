@@ -98,9 +98,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const prepItemCount = orders
     .filter(
       (o) =>
-        o.status === 'pending' ||
-        o.status === 'confirmed' ||
-        o.status === 'preparing'
+        (o.paymentStatus.startsWith('paid_') || (o.paymentStatus === 'unpaid' && o.subtotalCents === 0 && !o.hasUnpricedItems && !!o.promoId)) && (o.status === 'confirmed' || o.status === 'preparing')
     )
     .reduce(
       (sum, o) => sum + o.items.reduce((itemSum, i) => itemSum + i.quantity, 0),
@@ -377,7 +375,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
             onClick={() => onSelectTab('business')}
             className="min-h-[42px] px-5 rounded-full border border-[#E8DFE0] bg-[#FCF9F7] text-[#1F1D1E] text-xs font-semibold hover:bg-[#FDF3F5] transition-colors"
           >
-            Edit Business &amp; Stripe Link
+            Edit Business &amp; Square Link
           </button>
         </div>
       </div>

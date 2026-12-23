@@ -128,12 +128,12 @@ export const AdminSettingsTab: React.FC = () => {
         </button>
       </section>
 
-      {/* Stripe Payment Link Status */}
+      {/* Square Payment Link Status */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-2">
         <div className="flex items-center gap-2.5">
           <CreditCard className="w-5 h-5 text-[#C91852]" />
           <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-            Card Payments (Stripe Payment Link)
+            Card Payments (Square Payment Link)
           </h3>
         </div>
         <p className="text-sm text-[#625A5C] leading-relaxed">
@@ -141,10 +141,7 @@ export const AdminSettingsTab: React.FC = () => {
           <strong className={hasStripeLink ? 'text-[#3C4D20]' : 'text-[#625A5C]'}>
             {hasStripeLink ? 'Configured & Live on Checkout Confirmations' : 'Not Configured Yet'}
           </strong>
-          . Paste your hosted Stripe Payment Link in the{' '}
-          <strong className="text-[#1F1D1E]">Business</strong> tab to show a
-          &ldquo;Pay by Card (Stripe)&rdquo; button alongside Venmo on order and
-          gift card confirmations without storing private keys.
+          . Match the payment amount and order number in Square or Venmo before marking paid. No cash or payment at pickup.
         </p>
       </section>
 

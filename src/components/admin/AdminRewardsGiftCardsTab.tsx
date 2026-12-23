@@ -19,10 +19,8 @@ import type { GiftCard, GiftCardPaymentStatus, GiftCardStatus } from '../../type
 const GC_STATUSES: GiftCardStatus[] = ['requested', 'active', 'redeemed', 'cancelled'];
 const GC_PAYMENT: Array<{ value: GiftCardPaymentStatus; label: string }> = [
   { value: 'unpaid', label: 'Unpaid' },
-  { value: 'paid_stripe', label: 'Paid (Stripe)' },
+  { value: 'paid_square', label: 'Paid (Square)' },
   { value: 'paid_venmo', label: 'Paid (Venmo)' },
-  { value: 'paid_cash', label: 'Paid (Cash)' },
-  { value: 'paid_other', label: 'Paid (Other)' },
 ];
 
 export const AdminRewardsGiftCardsTab: React.FC = () => {
@@ -351,9 +349,12 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
+                          if (!['paid_square','paid_venmo'].includes(gc.paymentStatus)) {
+                            window.alert('Verify and record the payment before activating.'); return;
+                          }
                           const generated = generateGiftCardCode();
                           setCodeDraft((prev) => ({ ...prev, [gc.id]: generated }));
-                          handleUpdateGiftCard(gc, 'active', 'paid_venmo', generated);
+                          handleUpdateGiftCard(gc, 'active', gc.paymentStatus, generated);
                         }}
                         className="min-h-[36px] px-3 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] text-[#C91852] text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap hover:bg-[#F9E5EB]"
                       >
@@ -415,7 +416,7 @@ export const AdminRewardsGiftCardsTab: React.FC = () => {
                           [gc.id]: e.target.value,
                         }))
                       }
-                      placeholder="Venmo/Stripe verification, redemption history…"
+                      placeholder="Venmo/Square verification, redemption history…"
                       className="flex-1 min-h-[36px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs"
                     />
                     <button
