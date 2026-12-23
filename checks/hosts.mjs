@@ -7,6 +7,8 @@ export function host(value = legacy) {
       legacy,
       edge,
       pages,
+      "https://simplykateskitchen.com/",
+      "https://www.simplykateskitchen.com/",
       "https://simplykateskitchen.shop/",
       "https://www.simplykateskitchen.shop/",
     ].includes(value)
@@ -14,3 +16,4 @@ export function host(value = legacy) {
     throw Error("Unknown Kitchen deployment");
   return value;
 }
+
