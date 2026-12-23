@@ -9,7 +9,7 @@ permissions:
 concurrency: private-kitchen-vault
 jobs:
   seal:
-    if: github.repository == 'SimplyKatesKitchen/Kitchen-Vault' && github.ref == 'refs/heads/main' && github.event.repository.private == true
+    if: github.repository == 'SimplyKatesKitchen/Kitchen-Vault' && github.ref == 'refs/heads/main' && github.event.repository.private == true && vars.KITCHEN_WIF != '' && vars.KITCHEN_READER != ''
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
