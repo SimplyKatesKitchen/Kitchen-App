@@ -51,6 +51,7 @@ import { formatCurrencyCents } from '../lib/validation';
 import type { RoutePath } from '../types';
 
 interface AdminDashboardPageProps {
+  scrollPageToTop: () => void;
   navigate: (route: RoutePath) => void;
 }
 
@@ -80,6 +81,7 @@ const TABS: Array<{
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   navigate,
+  scrollPageToTop,
 }) => {
   const { user, authReady, isAdmin } = useAuth();
   const {
@@ -93,7 +95,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     refreshAdminData,
     loadingAdmin,
   } = useAppData();
-  const [activeTab, setActiveTab] = useState<AdminTabKey>('overview');
+  // A repeat selection is navigation too. Data refreshes and filters keep their position.
+  const [selection, select] = useState<{ tab: AdminTabKey }>({ tab: 'overview' });
+  const activeTab = selection.tab;
+  const setActiveTab = React.useCallback((tab: AdminTabKey) => select({ tab }), []);
+  React.useLayoutEffect(() => {
+    scrollPageToTop();
+    const frame = window.requestAnimationFrame(scrollPageToTop);
+    return () => window.cancelAnimationFrame(frame);
+  }, [selection, scrollPageToTop]);
   const [aiOpen, setAiOpen] = useState(false);
   const [nowTime, setNowTime] = useState(() => new Date());
 

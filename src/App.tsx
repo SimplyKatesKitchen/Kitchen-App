@@ -148,7 +148,7 @@ function RouterShell() {
       case 'account':
         return <AccountPage navigate={navigate} />;
       case 'admin':
-        return <AdminDashboardPage navigate={navigate} />;
+        return <AdminDashboardPage navigate={navigate} scrollPageToTop={scrollPageToTop} />;
       case 'not-found':
       default:
         return <NotFoundPage navigate={navigate} />;
