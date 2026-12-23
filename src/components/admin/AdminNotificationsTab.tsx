@@ -352,6 +352,7 @@ export const AdminNotificationsTab: React.FC = () => {
       )}
 
       {/* Real Background Device Push Broadcast Center */}
+      <p className="text-sm text-[#84223F] bg-[#FDF3F5] p-4 rounded-2xl">For AI drafts, audience targeting and tracked campaigns, open Marketing Center in the admin tabs. Quick sends here are separate.</p>
       <section className="bg-white border border-[#EBC8D3] rounded-3xl p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5">

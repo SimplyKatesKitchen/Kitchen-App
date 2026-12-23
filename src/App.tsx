@@ -1,3 +1,4 @@
+import {arrival,syncPrivacy} from './lib/pushMetrics'
 import {view} from './lib/traffic'
 import {OrderUpdates,MetricsControl} from './components/OrderUpdates'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
@@ -82,6 +83,8 @@ function RouterShell() {
     }
   });
 
+  useEffect(()=>{void syncPrivacy()},[])
+  useEffect(()=>{if(hasEntered)arrival(route)},[route,hasEntered])
   useEffect(()=>view(hasEntered?route:'welcome'),[route,hasEntered])
   const scrollPageToTop = useCallback(() => {
     try {

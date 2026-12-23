@@ -87,6 +87,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   orders: 'Orders',
   prep: 'Prep Sheet',
   alerts: 'Alerts & SMS',
+  marketing: 'Marketing Center',
   promos: 'Promos & Reviews',
   visitors: 'Visitors',
   operations: 'Operations',
@@ -292,6 +293,7 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'How do I filter the Prep Sheet for today or one pop-up?',
     ],
   },
+  marketing: {tab:'marketing',label:'Marketing Center',summary:'Plan and measure opted-in customer push campaigns.',keywords:['push','marketing','campaign'],steps:['Choose Create Campaign and review a preview.','Test on your own device before confirming.'],tips:['Keep Marketing Center open for scheduled sends.'],quickPrompts:['How do I test a push?'],publicPreviewRoute:{label:'Weekly Menu',route:'menu'}},
   alerts: {
     tab: 'alerts',
     label: 'Alerts & SMS',

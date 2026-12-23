@@ -1,3 +1,4 @@
+import {syncPrivacy} from '../lib/pushMetrics'
 import {notify} from "../lib/deviceAlerts";
 import type { CustomerOrder } from "../types";
 import { calendar, reminder, pickupDay, today } from "../lib/fulfillment";
@@ -21,7 +22,7 @@ export function MetricsControl() {
       <summary className="cursor-pointer">Visitor analytics & privacy</summary>
       <p className="max-w-lg mx-auto p-3">
         We measure page visits, activity counts, approximate city, referring website hostname, device type
-        and campaign performance. Analytics exclude contact details, chat text
+        and campaign performance. For marketing alerts we link display, dismissal, open and landing events to subscribers and paid orders within 24 hours. Analytics exclude contact details, chat text
         and payment IDs. Browser privacy signals take priority.
       </p>
       <button
@@ -30,7 +31,7 @@ export function MetricsControl() {
           try {
             localStorage.setItem("sk-no-metrics", off ? "0" : "1");
             if (!off) localStorage.removeItem("sk-seen");
-            set(disabled());
+            set(disabled()); void syncPrivacy();
           } catch {
             set(true);
           }

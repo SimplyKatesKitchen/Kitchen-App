@@ -1,4 +1,6 @@
+import {measure} from './pushMetrics'
 import {
+  getDocsFromServer,
   collection,
   deleteDoc,
   doc,
@@ -297,8 +299,9 @@ export async function subscribeDeviceToPush(params: {
   const deviceLabel = buildDeviceLabel();
 
   try {
-    const existingSnap = await getDoc(docRef);
-    if (existingSnap.exists()) {
+    // A missing document has no owner. Query the caller's records instead.
+    const existingSnap = await getDocsFromServer(query(collection(db,COLLECTION),where('userId','==',uid)));
+    if (existingSnap.docs.some(d=>d.id===docId)) {
       await updateDoc(docRef, {
         endpoint,
         p256dh,
@@ -319,6 +322,7 @@ export async function subscribeDeviceToPush(params: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      measure('enabled');
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `${COLLECTION}/${docId}`);
@@ -373,6 +377,7 @@ export async function unsubscribeDeviceFromPush(uid: string): Promise<void> {
     const docId = await makePushDocId(uid, endpoint);
     try {
       await deleteDoc(doc(db, COLLECTION, docId));
+      measure('disabled');
     } catch {
       // Ignore if already deleted
     }
@@ -393,6 +398,7 @@ export async function fetchAdminPushSubscriptions(): Promise<PushSubscriptionRec
 }
 
 export async function sendAdminPushNotification(params: {
+  marketing?: {campaign:string; tickets:Map<string,string>; image:string};
   title: string;
   body: string;
   route?: RoutePath;
@@ -432,7 +438,11 @@ export async function sendAdminPushNotification(params: {
 
   let subs: PushSubscriptionRecord[] = [];
   try {
-    if (params.targetUids && params.targetUids.length === 1) {
+    if(params.marketing){
+      const rows=await getDocsFromServer(query(collection(db,COLLECTION),limit(251)))
+      if(rows.size>250)throw Error('Device limit')
+      subs=rows.docs.map(d=>({...d.data(),id:d.id} as PushSubscriptionRecord))
+    }else if (params.targetUids && params.targetUids.length === 1) {
       const q = query(
         collection(db, COLLECTION),
         where('userId', '==', params.targetUids[0]),
@@ -462,6 +472,7 @@ export async function sendAdminPushNotification(params: {
 
   const matched = subs.filter((s) => {
     if (!s.endpoint || !s.p256dh || !s.auth) return false;
+    if(params.marketing&&!params.marketing.tickets.has(s.id))return false;
     if (targetUidSet && !targetUidSet.has(s.userId)) return false;
     if (excludeUidSet && excludeUidSet.has(s.userId)) return false;
     if (params.targetRole && params.targetRole !== 'all' && s.userRole !== params.targetRole) {
@@ -506,7 +517,10 @@ export async function sendAdminPushNotification(params: {
           route: params.route || 'notifications',
           tag: params.tag || 'sk-kitchen',
           urgency: params.urgency || 'normal',
+          campaign: params.marketing?.campaign,
+          image: params.marketing?.image,
           subscriptions: batch.map((s) => ({
+            visit:params.marketing?.tickets.get(s.id),
             endpoint: s.endpoint,
             p256dh: s.p256dh,
             auth: s.auth,
@@ -538,12 +552,13 @@ export async function sendAdminPushNotification(params: {
       }
 
       const data = (await res.json()) as {
+        rejected?:number;
         sent?: number;
         failed?: number;
         expiredEndpoints?: string[];
       };
       sent += data.sent || 0;
-      failed += data.failed || 0;
+      failed += (data.failed || 0)+(data.rejected || 0);
       if (Array.isArray(data.expiredEndpoints)) {
         expiredEndpoints.push(...data.expiredEndpoints);
       }

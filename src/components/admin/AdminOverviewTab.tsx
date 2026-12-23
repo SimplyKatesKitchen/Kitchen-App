@@ -25,6 +25,7 @@ export type AdminTabKey =
   | 'orders'
   | 'prep'
   | 'alerts'
+  | 'marketing'
   | 'promos'
   | 'insights'
   | 'visitors'

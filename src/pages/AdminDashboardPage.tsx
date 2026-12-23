@@ -1,3 +1,5 @@
+import {owners} from '../lib/marketing'
+const MarketingCenter=lazy(()=>import('../components/admin/MarketingCenter'))
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -125,6 +127,7 @@ const TABS: Array<{
   { key: 'orders', label: 'Orders', icon: ShoppingBag },
   { key: 'prep', label: 'Prep Sheet', icon: ClipboardList },
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
+  { key: 'marketing', label: 'Marketing Center', icon: BarChart3 },
   { key: 'promos', label: 'Promos & Reviews', icon: Tag },
   { key: 'visitors', label: 'Visitors', icon: Activity },
   { key: 'operations', label: 'Operations', icon: CalendarCheck },
@@ -478,7 +481,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         aria-label="Admin sections"
         className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-3 mb-6 border-b border-[#EBC8D3]"
       >
-        {TABS.map((tab) => {
+        {TABS.filter(t=>t.key!=='marketing'||(user.emailVerified&&owners.includes(user.email?.toLowerCase()||''))).map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
           const count = tabCounters[tab.key];
@@ -582,6 +585,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {activeTab === 'orders' && <AdminOrdersTab />}
         {activeTab === 'prep' && <AdminProductionTab />}
         {activeTab === 'alerts' && <AdminNotificationsTab />}
+        {activeTab === 'marketing' && user.emailVerified && owners.includes(user.email?.toLowerCase()||'') && <MarketingCenter />}
         {activeTab === 'promos' && <AdminPromosReviewsTab />}
         {activeTab === 'visitors' && <Visitors />}
         {activeTab === 'operations' && <Operations />}

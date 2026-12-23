@@ -1,3 +1,4 @@
+import {verifyCenter} from './marketingBrowser.mjs'
 import {createServer} from 'node:http'
 import {chromium} from "playwright-core"
 import {readFile} from "node:fs/promises"
@@ -21,6 +22,7 @@ const app=createServer(async(req,res)=>{
 await new Promise(r=>app.listen(0,'127.0.0.1',r))
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
+ await verifyCenter(browser,html,prefix)
  const origin='http://127.0.0.1:'+app.address().port
  for(const [route,width,pattern] of [['menu',390,/Freshly prepared weekly selections/i],['account',1366,/Continue with Google/i]]){
    const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'})

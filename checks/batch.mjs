@@ -328,6 +328,16 @@ try {
     action: "edit",
   });
   await assertFails(read(u, "activity/evt"));
+  const claim={by:"a",actor:"mynewline2025s@gmail.com",at:t,channel:"marketing",action:"push Sending",target:"marketing/test"};
+  await set(a,"activity/push_test_lock",claim);
+  await read(b,"activity/push_test_lock");
+  await assertFails(set(a,"activity/push_test_lock",claim));
+  await assertFails(read(guest,"activity/push_test_lock"));
+  await assertFails(read(unverified,"activity/push_test_lock"));
+  await assertFails(set(u,"activity/push_forged",{...claim,by:"owner",actor:email}));
+  const event={...metric,medium:"webpush",source:"push",kind:"engagement",product:"opened",mode:"push"};
+  await set(guest,"traffic/push_test_opened",event);
+  await assertFails(set(guest,"traffic/push_test_opened",event));
   console.log("Visitor privacy and activity access passed");
   await assertFails(
     set(b, "receipts/paid_square_ABCD", {

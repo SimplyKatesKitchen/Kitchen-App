@@ -49,7 +49,7 @@ function createWelcomeMessage(activeTab: AdminTabKey): AdminMessage {
   return {
     id: 'admin-welcome',
     role: 'assistant',
-    text: `Hi! I'm your private Admin Guide AI — your source of truth for all 19 Simply Kate's Admin Dashboard tools. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me to walk you through any tool step by step, or ask "What needs my attention right now?" for a live status briefing. You can also run instant private reports like “Best sellers this week”, “Returning customers”, “Grocery list”, or “Which campaigns generated orders?”`,
+    text: `Hi! I'm your private Admin Guide AI — your source of truth for all the Simply Kate's Admin Dashboard tools. You're currently on the ${ADMIN_TAB_LABELS[activeTab]} tab.\n\nAsk me to walk you through any tool step by step, or ask "What needs my attention right now?" for a live status briefing. You can also run instant private reports like “Best sellers this week”, “Returning customers”, “Grocery list”, or “Which campaigns generated orders?”`,
     source: 'admin-playbook',
   };
 }
