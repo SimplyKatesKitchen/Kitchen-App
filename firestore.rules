@@ -192,13 +192,25 @@ service cloud.firestore {
         n.promotions is bool;
     }
 
+    function isValidAddress(addr) {
+      return addr is map &&
+        addr.keys().hasAll(['street', 'city', 'state', 'zip']) &&
+        addr.keys().hasOnly(['street', 'unit', 'city', 'state', 'zip', 'instructions']) &&
+        addr.street is string && addr.street.size() >= 3 && addr.street.size() <= 140 &&
+        isOptionalString(addr, 'unit', 40) &&
+        addr.city is string && addr.city.size() >= 2 && addr.city.size() <= 80 &&
+        addr.state is string && addr.state.matches('^[A-Z]{2}$') &&
+        addr.zip is string && addr.zip.matches('^[0-9]{5}$') &&
+        isOptionalString(addr, 'instructions', 240);
+    }
+
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll([
           'uid', 'displayName', 'email', 'preferredContact', 'notifications', 'memberSince', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
           'uid', 'displayName', 'username', 'photoUrl', 'email', 'phone', 'preferredContact',
-          'dietaryNotes', 'notifications', 'favoriteMenuIds', 'memberSince', 'updatedAt'
+          'dietaryNotes', 'homeAddress', 'workAddress', 'notifications', 'favoriteMenuIds', 'memberSince', 'updatedAt'
         ]) &&
         data.uid is string && data.uid == userId &&
         data.displayName is string && data.displayName.size() <= 120 &&
@@ -215,6 +227,8 @@ service cloud.firestore {
         isOptionalString(data, 'phone', 40) &&
         data.preferredContact in ['email', 'sms', 'phone'] &&
         isOptionalString(data, 'dietaryNotes', 500) &&
+        (!('homeAddress' in data) || data.homeAddress == null || isValidAddress(data.homeAddress)) &&
+        (!('workAddress' in data) || data.workAddress == null || isValidAddress(data.workAddress)) &&
         isValidNotifications(data.notifications) &&
         (!('favoriteMenuIds' in data) || data.favoriteMenuIds == null || (
           data.favoriteMenuIds is list &&
@@ -320,7 +334,28 @@ service cloud.firestore {
       return d.eventId.matches('^[a-zA-Z0-9_-]{1,128}$') && e.status == 'published' && e.preorderEnabled &&
         !e.isDevelopmentSample && d.eventTitle == e.title && currentDateOrLater(e.date);
     }
-    function matchesPromo(d, gross) {
+    function expectedDeliveryFee(gross, outside) {
+      return (gross > 10000 ? 0 : 1000) + (outside ? 1000 : 0);
+    }
+    function validFulfillment(d, gross) {
+      let method = d.get('fulfillmentMethod', 'pickup');
+      return method in ['pickup', 'delivery'] &&
+        (method == 'pickup'
+          ? (d.get('deliveryFeeCents', 0) == 0 || d.get('deliveryFeeCents', 0) == null) &&
+            d.get('deliveryAddress', null) == null &&
+            d.get('deliveryAddressLabel', null) == null &&
+            d.get('deliveryDistanceMiles', null) == null &&
+            d.get('deliveryOutsideRadius', false) == false &&
+            d.get('deliveryRadiusVerifiedFromProfile', false) == false
+          : d.orderType != 'popup_preorder' &&
+            'deliveryAddress' in d && isValidAddress(d.deliveryAddress) &&
+            d.get('deliveryAddressLabel', 'custom') in ['home', 'work', 'custom'] &&
+            d.get('deliveryOutsideRadius', null) is bool &&
+            d.get('deliveryRadiusVerifiedFromProfile', false) is bool &&
+            (!('deliveryDistanceMiles' in d) || d.deliveryDistanceMiles == null || (d.deliveryDistanceMiles is number && d.deliveryDistanceMiles >= 0 && d.deliveryDistanceMiles <= 500)) &&
+            d.get('deliveryFeeCents', -1) == expectedDeliveryFee(gross, d.deliveryOutsideRadius));
+    }
+    function matchesPromo(d, gross, fee) {
       let promo = get(/databases/$(database)/documents/promoCodes/$(d.promoId)).data;
       let expiry = promo.get('expiresAt',null);
       let min = promo.get('minSubtotalCents',null);
@@ -330,7 +365,7 @@ service cloud.firestore {
         (expiry == null || expiry == '' || currentDateOrLater(expiry)) &&
         (min == null || gross >= min) && discount > 0 &&
         d.discountCents == (discount > gross ? gross : discount) &&
-        d.subtotalCents == gross - d.discountCents;
+        d.subtotalCents == (gross - d.discountCents) + fee;
     }
     // One shared inventory document per current selling cycle. No buyer data.
     function reserved(id) {
@@ -414,13 +449,16 @@ service cloud.firestore {
     function priced(d) {
       let v = d.items;
       let gross = costAt(v,0)+costAt(v,1)+costAt(v,2)+costAt(v,3);
-      return v.size() <= 4 && gross > 0 && d.subtotalCents is int && !d.hasUnpricedItems &&
+      let method = d.get('fulfillmentMethod', 'pickup');
+      let fee = method == 'delivery' ? d.get('deliveryFeeCents', -1) : 0;
+      return v.size() <= 4 && gross >= 5000 && d.subtotalCents is int && !d.hasUnpricedItems &&
         (!exists(/databases/$(database)/documents/siteConfig/business) ||
           get(/databases/$(database)/documents/siteConfig/business).data.orderingEnabled) &&
         (d.orderType == 'popup_preorder' ? validEventOrder(d) : d.get('eventId','') == '') &&
+        validFulfillment(d, gross) &&
         (d.get('promoId',null) == null
-          ? d.get('promoCode',null) == null && d.get('discountCents',null) == null && d.subtotalCents == gross
-          : matchesPromo(d,gross));
+          ? d.get('promoCode',null) == null && d.get('discountCents',null) == null && d.subtotalCents == gross + fee
+          : matchesPromo(d, gross, fee));
     }
     function verifiedOrder(d) {
       return d.paymentStatus in ['paid_square','paid_venmo'] ||
@@ -438,7 +476,10 @@ service cloud.firestore {
           'paymentStatus', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'orderNumber', 'orderType', 'eventId', 'eventTitle', 'customerName',
+          'orderNumber', 'orderType', 'fulfillmentMethod', 'deliveryFeeCents',
+          'deliveryAddressLabel', 'deliveryAddress', 'deliveryDistanceMiles',
+          'deliveryOutsideRadius', 'deliveryRadiusVerifiedFromProfile',
+          'eventId', 'eventTitle', 'customerName',
           'email', 'phone', 'preferredDate', 'pickupWindow', 'notes', 'items',
           'subtotalCents', 'promoId', 'promoCode', 'discountCents', 'hasUnpricedItems',
           'status', 'paymentStatus', 'userId', 'adminNotes', 'pointsAwarded',
@@ -446,6 +487,13 @@ service cloud.firestore {
         ]) &&
         data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 &&
         data.orderType in ['menu_pickup', 'popup_preorder', 'meal_prep'] &&
+        (!('fulfillmentMethod' in data) || data.fulfillmentMethod == null || data.fulfillmentMethod in ['pickup', 'delivery']) &&
+        (!('deliveryFeeCents' in data) || data.deliveryFeeCents == null || (data.deliveryFeeCents is number && data.deliveryFeeCents >= 0 && data.deliveryFeeCents <= 10000)) &&
+        (!('deliveryAddressLabel' in data) || data.deliveryAddressLabel == null || data.deliveryAddressLabel in ['home', 'work', 'custom']) &&
+        (!('deliveryAddress' in data) || data.deliveryAddress == null || isValidAddress(data.deliveryAddress)) &&
+        (!('deliveryDistanceMiles' in data) || data.deliveryDistanceMiles == null || (data.deliveryDistanceMiles is number && data.deliveryDistanceMiles >= 0 && data.deliveryDistanceMiles <= 500)) &&
+        (!('deliveryOutsideRadius' in data) || data.deliveryOutsideRadius == null || data.deliveryOutsideRadius is bool) &&
+        (!('deliveryRadiusVerifiedFromProfile' in data) || data.deliveryRadiusVerifiedFromProfile == null || data.deliveryRadiusVerifiedFromProfile is bool) &&
         isOptionalString(data, 'eventId', 128) &&
         isOptionalString(data, 'eventTitle', 140) &&
         data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
@@ -778,7 +826,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'username', 'photoUrl', 'email', 'phone', 'preferredContact',
-          'dietaryNotes', 'notifications', 'favoriteMenuIds', 'updatedAt'
+          'dietaryNotes', 'homeAddress', 'workAddress', 'notifications', 'favoriteMenuIds', 'updatedAt'
         ]);
       allow delete: if isAdmin() && isValidId(userId);
     }
@@ -821,7 +869,7 @@ service cloud.firestore {
       );
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       function validNew(d) {
-        return d.keys().hasOnly(['orderNumber','orderType','eventId','eventTitle','customerName','email','phone','preferredDate','pickupWindow','notes','items','subtotalCents','promoId','promoCode','discountCents','hasUnpricedItems','status','paymentStatus','userId','createdAt','updatedAt']) &&
+        return d.keys().hasOnly(['orderNumber','orderType','fulfillmentMethod','deliveryFeeCents','deliveryAddressLabel','deliveryAddress','deliveryDistanceMiles','deliveryOutsideRadius','deliveryRadiusVerifiedFromProfile','eventId','eventTitle','customerName','email','phone','preferredDate','pickupWindow','notes','items','subtotalCents','promoId','promoCode','discountCents','hasUnpricedItems','status','paymentStatus','userId','createdAt','updatedAt']) &&
           d.status == 'pending' && d.paymentStatus == 'unpaid' &&
           (d.userId == null || d.userId == request.auth.uid) &&
           d.createdAt == request.time && d.updatedAt == request.time &&

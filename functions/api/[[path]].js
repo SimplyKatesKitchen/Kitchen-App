@@ -88,7 +88,7 @@ export async function onRequest(context) {
     ENABLED: enabled,
     KITCHEN_ORIGIN:
       env?.KITCHEN_ORIGIN ||
-      "https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop,https://www.simplykateskitchen.shop",
+      "https://simplykateskitchen.com,https://www.simplykateskitchen.com,https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop,https://www.simplykateskitchen.shop",
     LIMITER: env?.LIMITER?.limit ? env.LIMITER : fallbackLimiter,
     ADMIN_LIMITER: env?.ADMIN_LIMITER?.limit ? env.ADMIN_LIMITER : fallbackLimiter,
   };

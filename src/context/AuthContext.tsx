@@ -38,7 +38,11 @@ import {
   normalizeUsername,
   validateUsername,
 } from '../lib/validation';
-import type { NotificationPrefs, UserProfile } from '../types';
+import {
+  normalizeSavedAddress,
+  validateSavedAddress,
+} from '../lib/delivery';
+import type { NotificationPrefs, SavedAddress, UserProfile } from '../types';
 
 interface AuthContextValue {
   user: User | null;
@@ -67,7 +71,13 @@ interface AuthContextValue {
     phone?: string;
     preferredContact: 'email' | 'sms' | 'phone';
     dietaryNotes?: string;
+    homeAddress?: SavedAddress | null;
+    workAddress?: SavedAddress | null;
     notifications: NotificationPrefs;
+  }) => Promise<void>;
+  saveUserAddresses: (updates: {
+    homeAddress?: SavedAddress | null;
+    workAddress?: SavedAddress | null;
   }) => Promise<void>;
   updateUserPhoto: (photoUrl: string | null) => Promise<void>;
   toggleFavoriteMenuItem: (menuItemId: string) => Promise<void>;
@@ -444,6 +454,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       phone?: string;
       preferredContact: 'email' | 'sms' | 'phone';
       dietaryNotes?: string;
+      homeAddress?: SavedAddress | null;
+      workAddress?: SavedAddress | null;
       notifications: NotificationPrefs;
     }) => {
       if (!auth.currentUser) {
@@ -452,6 +464,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const usernameError = validateUsername(updates.username);
       if (usernameError) {
         throw new Error(usernameError);
+      }
+      if (updates.homeAddress !== undefined) {
+        const homeErr = validateSavedAddress(updates.homeAddress, 'Home address');
+        if (homeErr) throw new Error(homeErr);
+      }
+      if (updates.workAddress !== undefined) {
+        const workErr = validateSavedAddress(updates.workAddress, 'Work address');
+        if (workErr) throw new Error(workErr);
       }
       const hasPhotoUpdate = updates.photoUrl !== undefined;
       const nextPhoto = hasPhotoUpdate ? updates.photoUrl : profile?.photoUrl;
@@ -484,6 +504,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       if (hasPhotoUpdate) {
         extendedPayload.photoUrl = updates.photoUrl;
+      }
+      if (updates.homeAddress !== undefined) {
+        extendedPayload.homeAddress = normalizeSavedAddress(updates.homeAddress);
+      }
+      if (updates.workAddress !== undefined) {
+        extendedPayload.workAddress = normalizeSavedAddress(updates.workAddress);
       }
 
       try {
@@ -545,6 +571,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [profile?.photoUrl]
+  );
+
+  const saveUserAddresses = useCallback(
+    async (updates: {
+      homeAddress?: SavedAddress | null;
+      workAddress?: SavedAddress | null;
+    }) => {
+      if (!auth.currentUser) {
+        throw new Error('Please sign in to save delivery addresses.');
+      }
+      if (updates.homeAddress !== undefined) {
+        const homeErr = validateSavedAddress(updates.homeAddress, 'Home address');
+        if (homeErr) throw new Error(homeErr);
+      }
+      if (updates.workAddress !== undefined) {
+        const workErr = validateSavedAddress(updates.workAddress, 'Work address');
+        if (workErr) throw new Error(workErr);
+      }
+      const uid = auth.currentUser.uid;
+      const ref = doc(db, 'users', uid);
+      const payload: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      const cleanHome =
+        updates.homeAddress !== undefined
+          ? normalizeSavedAddress(updates.homeAddress)
+          : undefined;
+      const cleanWork =
+        updates.workAddress !== undefined
+          ? normalizeSavedAddress(updates.workAddress)
+          : undefined;
+      if (cleanHome !== undefined) payload.homeAddress = cleanHome;
+      if (cleanWork !== undefined) payload.workAddress = cleanWork;
+
+      try {
+        await updateDoc(ref, payload);
+        setProfile((prev) =>
+          prev?.uid === uid
+            ? {
+                ...prev,
+                ...(cleanHome !== undefined ? { homeAddress: cleanHome } : {}),
+                ...(cleanWork !== undefined ? { workAddress: cleanWork } : {}),
+              }
+            : prev
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      }
+    },
+    []
   );
 
   const updateUserPhoto = useCallback(async (photoUrl: string | null) => {
@@ -656,6 +732,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      saveUserAddresses,
       updateUserPhoto,
       toggleFavoriteMenuItem,
     }),
@@ -676,6 +753,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       resendVerificationEmail,
       signOut,
       saveUserProfile,
+      saveUserAddresses,
       updateUserPhoto,
       toggleFavoriteMenuItem,
     ]

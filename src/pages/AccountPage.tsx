@@ -45,6 +45,11 @@ import { SmartImage } from '../components/SmartImage';
 import { UserAvatar } from '../components/UserAvatar';
 import { KitchenPassport } from '../components/KitchenPassport';
 import { DeviceAlerts } from '../components/DeviceAlerts';
+import { SavedAddressesSection } from '../components/SavedAddressesSection';
+import {
+  formatAddressSingleLine,
+  getDeliveryLabelText,
+} from '../lib/delivery';
 import {
   AppUpdateCheckerButton,
   PWAInstallButton,
@@ -1122,6 +1127,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
         </details>
       </section>
 
+      {/* Saved Home & Work Delivery Addresses */}
+      <SavedAddressesSection />
+
       {/* App Install & Updates */}
       <div className="bg-[#FDF3F5] border border-[#EBC8D3] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
@@ -1289,7 +1297,11 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                       Order {order.orderNumber}
                       <span className="mx-2 text-[#8F8588]">·</span>
                       <span className="capitalize text-[#625A5C] font-normal">
-                        {order.orderType.replace('_', ' ')}
+                        {order.fulfillmentMethod === 'delivery'
+                          ? 'Monday Delivery'
+                          : order.orderType === 'popup_preorder'
+                          ? 'Pop-Up Preorder'
+                          : 'Monday Pickup'}
                       </span>
                     </p>
                     {order.eventTitle && (
@@ -1300,10 +1312,21 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
                     {(order.preferredDate || order.pickupWindow) && (
                       <p className="text-xs text-[#625A5C] mt-0.5">
                         {order.preferredDate
-                          ? `Preferred date: ${formatEventDate(order.preferredDate)}`
+                          ? `${order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} date: ${formatEventDate(order.preferredDate)}`
                           : ''}
                         {order.preferredDate && order.pickupWindow ? ' · ' : ''}
                         {order.pickupWindow ? `Window: ${order.pickupWindow}` : ''}
+                      </p>
+                    )}
+                    {order.fulfillmentMethod === 'delivery' && order.deliveryAddress && (
+                      <p className="text-xs text-[#4E632B] font-medium mt-0.5">
+                        {getDeliveryLabelText(order.deliveryAddressLabel)}:{' '}
+                        {formatAddressSingleLine(order.deliveryAddress)}
+                        {typeof order.deliveryFeeCents === 'number'
+                          ? order.deliveryFeeCents === 0
+                            ? ' · Free delivery'
+                            : ` · Delivery fee ${formatCurrencyCents(order.deliveryFeeCents)}`
+                          : ''}
                       </p>
                     )}
                   </div>

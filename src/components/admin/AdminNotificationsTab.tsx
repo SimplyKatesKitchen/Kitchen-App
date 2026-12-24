@@ -93,6 +93,7 @@ export const AdminNotificationsTab: React.FC = () => {
   const [pushSubs, setPushSubs] = useState<PushSubscriptionRecord[]>([]);
   const [pushLoading, setPushLoading] = useState(true);
   const [pushServerReady, setPushServerReady] = useState<boolean | null>(null);
+  const [pushPreviewMode, setPushPreviewMode] = useState(false);
   const [pushTitle, setPushTitle] = useState('');
   const [pushBody, setPushBody] = useState('');
   const [pushTopic, setPushTopic] = useState<PushTopicKey>('announcements');
@@ -108,6 +109,7 @@ export const AdminNotificationsTab: React.FC = () => {
         fetchAdminPushSubscriptions(),
       ]);
       setPushServerReady(vapid.configured);
+      setPushPreviewMode(Boolean(vapid.previewMode));
       setPushSubs(subs);
     } finally {
       setPushLoading(false);
@@ -373,7 +375,9 @@ export const AdminNotificationsTab: React.FC = () => {
                     ? 'Checking server…'
                     : pushServerReady
                       ? 'Push Server Ready'
-                      : 'Add VAPID Keys in Cloudflare'}
+                      : pushPreviewMode
+                        ? 'Preview Mode · Live Push on Cloudflare'
+                        : 'Push Service Offline'}
                 </span>
               </div>
               <p className="mt-1 text-xs text-[#625A5C]">

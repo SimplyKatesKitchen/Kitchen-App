@@ -1,7 +1,7 @@
 import {execFileSync} from 'node:child_process'
 import {readFileSync,writeFileSync,statSync,readdirSync} from 'node:fs'
-import {edge,host,legacy} from './hosts.mjs'
-const base=host(process.env.KITCHEN_URL||edge)
+import {host,legacy,primary} from './hosts.mjs'
+const base=host(process.env.KITCHEN_URL||primary)
 if(base===legacy) throw Error("Use root hosting for Cloudflare")
 Object.assign(process.env,{KITCHEN_URL:base,VITE_KITCHEN_URL:base,VITE_BASE_PATH:'/',VITE_ASK_KATE_ENDPOINT:base+'api/ask-kate'})
 const run=(...args)=>execFileSync(process.execPath,args,{stdio:'inherit'})
@@ -11,7 +11,7 @@ for(const file of readdirSync('dist',{recursive:true})){
  if(statSync(path).size>25*1024*1024)throw Error('Oversized asset: '+file)
  if(/\.(?:skbk|pem|env|rules|map)$/i.test(file))throw Error('Private file in web output')
 }
-const html=readFileSync('dist/index.html','utf8').replaceAll(legacy,base)
+const html=readFileSync('dist/index.html','utf8').replaceAll(legacy,base).replaceAll(primary,base)
 writeFileSync('dist/index.html',html)
 writeFileSync('dist/robots.txt','User-agent: *\nAllow: /\nSitemap: '+base+'sitemap.xml\n')
 writeFileSync(

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import type { CustomerOrder as Order } from "../../types";
 import { useAppData } from "../../context/AppDataContext";
 import { audit, providerCheck, pickupDay } from "../../lib/fulfillment";
+import { formatAddressSingleLine } from "../../lib/delivery";
 import { useCycle } from "../../lib/operations";
 const btn =
   "min-h-[42px] rounded-full bg-[#C91852] hover:bg-[#A51141] transition-colors text-white px-4 py-2 text-xs font-semibold disabled:opacity-50";
@@ -28,10 +29,20 @@ export function Dispatch({ orders }: { orders: Order[] }) {
           label.textContent = [
             "Simply Kate’s · " + o.orderNumber + " · " + o.customerName,
             line.name + " · " + i + " of " + line.quantity,
-            [pickupDay(o, events), o.pickupWindow, o.eventTitle]
+            [
+              o.fulfillmentMethod === "delivery" ? "DELIVERY" : "PICKUP",
+              pickupDay(o, events),
+              o.pickupWindow,
+              o.eventTitle,
+            ]
               .filter(Boolean)
               .join(" · "),
-          ].join("\n");
+            o.fulfillmentMethod === "delivery" && o.deliveryAddress
+              ? formatAddressSingleLine(o.deliveryAddress)
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
           d.body.append(label);
         }
     w.print();
@@ -70,12 +81,18 @@ export function Dispatch({ orders }: { orders: Order[] }) {
           >
             <div>
               <b>
-                {o.orderNumber} · {o.customerName}
+                {o.orderNumber} · {o.customerName} ·{" "}
+                {o.fulfillmentMethod === "delivery" ? "Delivery" : "Pickup"}
               </b>
               <p>
                 {pickupDay(o, events) || "No date"} {o.pickupWindow}{" "}
                 {o.eventTitle} · {o.status}
               </p>
+              {o.fulfillmentMethod === "delivery" && o.deliveryAddress && (
+                <p className="text-xs font-medium text-[#C91852]">
+                  Deliver to: {formatAddressSingleLine(o.deliveryAddress)}
+                </p>
+              )}
               {o.items.map((i) => i.quantity + " × " + i.name).join(", ")}
             </div>
             <button

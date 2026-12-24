@@ -119,8 +119,17 @@ function start() {
   localStorage.setItem("sk-seen", "1");
   count = 0;
   area = Promise.resolve({});
+  const isFirstPartyHost =
+    Boolean(import.meta.env.VITE_KITCHEN_URL) ||
+    [
+      "simplykateskitchen.com",
+      "www.simplykateskitchen.com",
+      "simply-kates-kitchen.pages.dev",
+      "simplykateskitchen.shop",
+      "www.simplykateskitchen.shop",
+    ].includes(location.hostname);
   area = fetch(
-    import.meta.env.VITE_KITCHEN_URL ? "/api/area" : "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/area",
+    isFirstPartyHost ? "/api/area" : "https://simply-kates-ask-kate.mynewline2025s.workers.dev/api/area",
     {
       credentials: "omit",
       referrerPolicy: "no-referrer",
@@ -137,6 +146,8 @@ export function track(kind: string, product = "", seconds = 0) {
       (location.origin + "/" !== import.meta.env.VITE_KITCHEN_URL &&
         location.hostname !== "simplykateskitchen.github.io" &&
         ![
+          "simplykateskitchen.com",
+          "www.simplykateskitchen.com",
           "simply-kates-kitchen.pages.dev",
           "simplykateskitchen.shop",
           "www.simplykateskitchen.shop",

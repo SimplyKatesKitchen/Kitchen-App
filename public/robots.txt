@@ -3,4 +3,4 @@ Allow: /
 Disallow: /admin
 Disallow: /Kitchen-App/admin
 
-Sitemap: https://simplykateskitchen.github.io/Kitchen-App/sitemap.xml
+Sitemap: https://simplykateskitchen.com/sitemap.xml

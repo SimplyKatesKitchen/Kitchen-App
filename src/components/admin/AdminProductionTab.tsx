@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
+import { formatAddressSingleLine } from '../../lib/delivery';
 import type { OrderType } from '../../types';
 import { DigitalReadout } from './AdminTelemetryKit';
 
@@ -127,6 +128,8 @@ export const AdminProductionTab: React.FC = () => {
     };
     const header = [
       'Order Number',
+      'Fulfillment',
+      'Delivery Address',
       'Type',
       'Event',
       'Status',
@@ -137,7 +140,7 @@ export const AdminProductionTab: React.FC = () => {
       'Preferred Date',
       'Item',
       'Qty',
-      'Order Subtotal',
+      'Order Total',
       'Notes',
     ];
     const rows: string[] = [header.map(escapeCsv).join(',')];
@@ -146,6 +149,10 @@ export const AdminProductionTab: React.FC = () => {
         rows.push(
           [
             order.orderNumber,
+            order.fulfillmentMethod === 'delivery' ? 'Monday Delivery' : 'Monday Pickup',
+            order.fulfillmentMethod === 'delivery'
+              ? formatAddressSingleLine(order.deliveryAddress)
+              : '',
             order.orderType,
             order.eventTitle || '',
             order.status,

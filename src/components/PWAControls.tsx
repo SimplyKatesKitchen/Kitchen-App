@@ -356,7 +356,7 @@ export const OfflineIndicator: React.FC = () => {
 
 export function getDirectAppDownloadUrl(): string {
   if (typeof window === 'undefined') {
-    return (import.meta.env?.VITE_KITCHEN_URL || 'https://simply-kates-kitchen.pages.dev/') + '?install=1';
+    return (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.com/') + '?install=1';
   }
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;

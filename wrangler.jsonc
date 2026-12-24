@@ -6,7 +6,7 @@
   "preview_urls": false,
   "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   "ai": {"binding":"AI"},
-  "vars": {"ENABLED":"true","CANONICAL_ORIGIN":"https://simply-kates-kitchen.pages.dev","KITCHEN_ORIGIN":"https://simply-kates-kitchen.mynewline2025s.workers.dev,https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop,https://www.simplykateskitchen.shop"},
+  "vars": {"ENABLED":"true","CANONICAL_ORIGIN":"https://simplykateskitchen.com","KITCHEN_ORIGIN":"https://simplykateskitchen.com,https://www.simplykateskitchen.com,https://simply-kates-kitchen.mynewline2025s.workers.dev,https://simply-kates-kitchen.pages.dev,https://simplykateskitchen.shop,https://www.simplykateskitchen.shop"},
   "ratelimits": [
     {"name":"LIMITER","namespace_id":"62101","simple":{"limit":6,"period":60}},
     {"name":"ADMIN_LIMITER","namespace_id":"62102","simple":{"limit":6,"period":60}}

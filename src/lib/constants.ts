@@ -289,18 +289,19 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   websiteUrl: (import.meta.env?.VITE_KITCHEN_URL || 'https://simply-kates-kitchen.mynewline2025s.workers.dev/'),
   contactEmail: '',
   contactPhone: '',
-  serviceArea: '',
-  operatingHours: '',
+  serviceArea: 'Serving Philadelphia and South Jersey',
+  operatingHours: 'Order Pick-up & Delivery: Mondays',
   pickupWindows: '',
   aboutStory:
-    "Simply Kate's LLC was created around a simple philosophy: balanced food that genuinely tastes good. From fresh fruit cups and protein snacks to prepared meals and thoughtfully styled catering spreads, every offering is made with care.",
+    "Simply Kate's LLC was created around a simple philosophy: balanced food that genuinely tastes good. Serving Philadelphia and South Jersey with Monday pickup and delivery, fresh fruit cups, protein snacks, prepared meals, and thoughtfully styled catering spreads.",
   mealPrepIntro:
-    'Designed to make balanced eating effortless during busy weeks. Our weekly prep lineup is managed directly in our kitchen and updated as fresh menus release.',
+    'Designed to make balanced eating effortless during busy weeks. Pick-up and delivery are Mondays across Philadelphia and South Jersey ($50 order minimum).',
   cateringIntro:
-    'Whether you are hosting a brunch, bridal shower, team lunch, or wellness gathering, we craft custom spreads tailored to your guests. Share your event details to start the conversation.',
+    'Whether you are hosting a brunch, bridal shower, team lunch, or wellness gathering across Philadelphia or South Jersey, we craft custom spreads tailored to your guests.',
   popUpIntro:
-    'Catch Simply Kate’s around the community at local markets, gym pop-ups, and seasonal events. Check our calendar below for upcoming dates and locations.',
-  policiesNote: '',
+    'Catch Simply Kate’s around Philadelphia and South Jersey at local markets, gym pop-ups, and seasonal events. Check our calendar below for upcoming dates and locations.',
+  policiesNote:
+    'Pick-up and delivery for orders are Mondays. All orders require a $50 minimum. Local delivery is $10 (free on orders over $100 within 15 miles); deliveries over 15 miles carry an additional $10 fee.',
   venmoUrl: 'https://venmo.com/u/Kathryn-Antonelli-1',
   // Legacy storage key retained for compatibility with published settings.
   stripePaymentLinkUrl: 'https://square.link/u/WmHmpjWq',

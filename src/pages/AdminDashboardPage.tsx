@@ -37,8 +37,9 @@ import {
   DigitalReadout,
 } from '../components/admin/AdminTelemetryKit';
 import { formatCurrencyCents } from '../lib/validation';
+import { countWeeklyDeliveries } from '../lib/delivery';
 import { isThreadUnreadForViewer, subscribeAdminThreads } from '../lib/dmService';
-import type { RoutePath } from '../types';
+import type { FulfillmentMethod, RoutePath } from '../types';
 
 const AdminOverviewTab = lazy(() =>
   import('../components/admin/AdminOverviewTab').then((m) => ({ default: m.AdminOverviewTab }))
@@ -165,14 +166,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     returnTo: OverviewSectionId | null;
     scrollToSection: OverviewSectionId | null;
   }>({ tab: 'overview', returnTo: null, scrollToSection: null });
+  const [ordersFulfillmentPreset, setOrdersFulfillmentPreset] = useState<
+    'all' | FulfillmentMethod
+  >('all');
   const activeTab = selection.tab;
   const setActiveTab = React.useCallback(
-    (tab: AdminTabKey, returnToSection?: OverviewSectionId) =>
+    (tab: AdminTabKey, returnToSection?: OverviewSectionId) => {
+      if (tab !== 'orders') {
+        setOrdersFulfillmentPreset('all');
+      }
       select({
         tab,
         returnTo: tab === 'overview' ? null : (returnToSection ?? null),
         scrollToSection: null,
-      }),
+      });
+    },
     []
   );
   const returnToOverviewSection = React.useCallback(
@@ -295,6 +303,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     const attentionTotal =
       unpaidOpen + openInquiries + pendingReviews + pendingGifts + legacyAdminNotesCount;
 
+    const weeklyDeliveries = countWeeklyDeliveries(orders);
+
     return {
       openOrdersCount: openOrders.length,
       unpaidOpen,
@@ -303,6 +313,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       openInquiries,
       pendingReviews,
       attentionTotal,
+      weeklyDeliveries,
     };
   }, [orders, inquiries, giftCards, reviews, legacyAdminNotesCount]);
 
@@ -431,7 +442,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </div>
 
         {/* Always-Visible Top Digital Readout Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           <DigitalReadout
             label="Open Orders"
             value={topMetrics.openOrdersCount}
@@ -442,7 +453,25 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             }
             tone="berry"
             dark
-            onClick={() => setActiveTab('orders')}
+            onClick={() => {
+              setOrdersFulfillmentPreset('all');
+              setActiveTab('orders');
+            }}
+          />
+          <DigitalReadout
+            label="Deliveries This Week"
+            value={topMetrics.weeklyDeliveries.thisWeekDeliveries}
+            detail={`${topMetrics.weeklyDeliveries.targetMondayLabel} · ${topMetrics.weeklyDeliveries.thisWeekWithinRadius} local / ${topMetrics.weeklyDeliveries.thisWeekExtendedRadius} >15 mi`}
+            tone="rose"
+            dark
+            onClick={() => {
+              setOrdersFulfillmentPreset('delivery');
+              select({
+                tab: 'orders',
+                returnTo: null,
+                scrollToSection: null,
+              });
+            }}
           />
           <DigitalReadout
             label="Prep Queue Dishes"
@@ -582,7 +611,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <AdminNotificationsCenterTab onSelectTab={setActiveTab} />
         )}
         {activeTab === 'messages' && <AdminMessagesTab />}
-        {activeTab === 'orders' && <AdminOrdersTab />}
+        {activeTab === 'orders' && (
+          <AdminOrdersTab initialFulfillmentFilter={ordersFulfillmentPreset} />
+        )}
         {activeTab === 'prep' && <AdminProductionTab />}
         {activeTab === 'alerts' && <AdminNotificationsTab />}
         {activeTab === 'marketing' && user.emailVerified && owners.includes(user.email?.toLowerCase()||'') && <MarketingCenter />}

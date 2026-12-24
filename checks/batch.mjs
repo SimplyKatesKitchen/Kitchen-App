@@ -38,22 +38,29 @@ const t = serverTimestamp(),
   customerName = "Test",
   userId = "owner",
   base = { ...dates, customerName, email, userId, phone: "5555555555" };
-const item = (i) => ({
+const item = (i, price = 5000, quantity = 1) => ({
   menuItemId: "food" + i,
-  quantity: 1,
+  quantity,
   name: "Meal",
-  unitPriceCents: 1000,
+  unitPriceCents: price,
   priceLabel: null,
 });
 const order = {
   ...base,
   notes: "notes",
-  preferredDate: "2099-01-01",
+  preferredDate: "2099-01-05",
   pickupWindow: "test",
   orderNumber: "TEST01",
   orderType: "menu_pickup",
+  fulfillmentMethod: "pickup",
+  deliveryFeeCents: 0,
+  deliveryAddressLabel: null,
+  deliveryAddress: null,
+  deliveryDistanceMiles: null,
+  deliveryOutsideRadius: false,
+  deliveryRadiusVerifiedFromProfile: false,
   items: [item(0)],
-  subtotalCents: 1000,
+  subtotalCents: 5000,
   hasUnpricedItems: false,
   status: "pending",
   paymentStatus: "unpaid",
@@ -61,6 +68,22 @@ const order = {
   promoId: null,
   promoCode: null,
   discountCents: null,
+};
+const validPhillyAddr = {
+  street: "1500 Market St",
+  unit: "Apt 4B",
+  city: "Philadelphia",
+  state: "PA",
+  zip: "19102",
+  instructions: "Leave with front desk",
+};
+const validExtendedAddr = {
+  street: "100 Boardwalk",
+  unit: null,
+  city: "Atlantic City",
+  state: "NJ",
+  zip: "08401",
+  instructions: null,
 };
 const event = {
   status: "published",
@@ -89,9 +112,16 @@ try {
         status: "published",
         availability: "available",
         name: "Meal",
-        priceCents: 1000,
+        priceCents: 5000,
         isDevelopmentSample: false,
       });
+    await set(db, "menuItems/foodCheap", {
+      status: "published",
+      availability: "available",
+      name: "Side",
+      priceCents: 1000,
+      isDevelopmentSample: false,
+    });
     await set(db, "siteConfig/business", { orderingEnabled: true });
     await set(db, "events/gym", event);
     await set(db, "promoCodes/sale", promo);
@@ -124,15 +154,127 @@ try {
   await assertFails(read(other, "giftCards/card"));
   await set(guest, "orders/guest", { ...order, userId: null });
   await set(u, "orders/test", order);
-  console.log("small passed");
+  await assertFails(
+    set(u, "orders/underMin", {
+      ...order,
+      items: [
+        {
+          menuItemId: "foodCheap",
+          quantity: 4,
+          name: "Side",
+          unitPriceCents: 1000,
+          priceLabel: null,
+        },
+      ],
+      subtotalCents: 4000,
+    }),
+  );
+  // Monday delivery pricing tiers (<=15 mi vs >15 mi, <=$100 vs >$100)
+  await set(u, "orders/delivLocalBase", {
+    ...order,
+    fulfillmentMethod: "delivery",
+    deliveryFeeCents: 1000,
+    deliveryAddressLabel: "home",
+    deliveryAddress: validPhillyAddr,
+    deliveryDistanceMiles: 1.2,
+    deliveryOutsideRadius: false,
+    deliveryRadiusVerifiedFromProfile: true,
+    items: [item(0)],
+    subtotalCents: 6000,
+  });
+  await set(u, "orders/delivLocalFree", {
+    ...order,
+    fulfillmentMethod: "delivery",
+    deliveryFeeCents: 0,
+    deliveryAddressLabel: "home",
+    deliveryAddress: validPhillyAddr,
+    deliveryDistanceMiles: 1.2,
+    deliveryOutsideRadius: false,
+    deliveryRadiusVerifiedFromProfile: true,
+    items: [item(0), item(1), item(2)],
+    subtotalCents: 15000,
+  });
+  await set(u, "orders/delivExtBase", {
+    ...order,
+    fulfillmentMethod: "delivery",
+    deliveryFeeCents: 2000,
+    deliveryAddressLabel: "custom",
+    deliveryAddress: validExtendedAddr,
+    deliveryDistanceMiles: 56.7,
+    deliveryOutsideRadius: true,
+    deliveryRadiusVerifiedFromProfile: false,
+    items: [item(0)],
+    subtotalCents: 7000,
+  });
+  await set(u, "orders/delivExtOver100", {
+    ...order,
+    fulfillmentMethod: "delivery",
+    deliveryFeeCents: 1000,
+    deliveryAddressLabel: "work",
+    deliveryAddress: validExtendedAddr,
+    deliveryDistanceMiles: 56.7,
+    deliveryOutsideRadius: true,
+    deliveryRadiusVerifiedFromProfile: true,
+    items: [item(0), item(1), item(2)],
+    subtotalCents: 16000,
+  });
+  await assertFails(
+    set(u, "orders/delivTamperedFee", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 0,
+      deliveryAddressLabel: "home",
+      deliveryAddress: validPhillyAddr,
+      deliveryOutsideRadius: false,
+      items: [item(0)],
+      subtotalCents: 5000,
+    }),
+  );
+  await assertFails(
+    set(u, "orders/delivExtTampered", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 0,
+      deliveryAddressLabel: "custom",
+      deliveryAddress: validExtendedAddr,
+      deliveryOutsideRadius: true,
+      items: [item(0), item(1), item(2)],
+      subtotalCents: 15000,
+    }),
+  );
+  await assertFails(
+    set(u, "orders/delivNoAddr", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 1000,
+      deliveryAddressLabel: "custom",
+      deliveryAddress: null,
+      deliveryOutsideRadius: false,
+      items: [item(0)],
+      subtotalCents: 6000,
+    }),
+  );
+  await assertFails(
+    set(u, "orders/delivBadZip", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 1000,
+      deliveryAddressLabel: "custom",
+      deliveryAddress: { ...validPhillyAddr, zip: "123" },
+      deliveryOutsideRadius: false,
+      items: [item(0)],
+      subtotalCents: 6000,
+    }),
+  );
+  console.log("small and delivery pricing tiers passed");
   const big = {
     ...order,
     orderType: "popup_preorder",
     eventId: "gym",
     eventTitle: "Pop",
     items: Array.from({ length: 4 }, (_, i) => item(i)),
-    subtotalCents: 3600,
-    discountCents: 400,
+    subtotalCents: 18000,
+    discountCents: 2000,
     promoId: "sale",
     promoCode: "SAVE",
   };
@@ -181,11 +323,11 @@ try {
   await assertFails(
     verify(b, "b", "test", "paid_square", 1, "ABCD", "confirmed"),
   );
-  await verify(b, "b", "test", "paid_square", 1000, "ABCD", "confirmed");
+  await verify(b, "b", "test", "paid_square", 5000, "ABCD", "confirmed");
   await assertFails(
-    verify(a, "a", "big", "paid_square", 3600, "ABCD", "pending"),
+    verify(a, "a", "big", "paid_square", 18000, "ABCD", "pending"),
   );
-  await verify(a, "a", "big", "paid_venmo", 3600, "REF2", "pending");
+  await verify(a, "a", "big", "paid_venmo", 18000, "REF2", "pending");
   console.log("Pricing, discount and payment controls passed");
   for (const col of [
     "orders",
@@ -376,8 +518,22 @@ try {
   await assertFails(change(u, "users/owner", { username: "ab" }));
   await assertFails(change(u, "users/owner", { username: "Bad Handle!" }));
   await assertFails(change(other, "users/owner", { username: "stolen" }));
+  await change(u, "users/owner", {
+    homeAddress: validPhillyAddr,
+    workAddress: validExtendedAddr,
+  });
+  await change(u, "users/owner", { workAddress: null });
+  await assertFails(
+    change(u, "users/owner", {
+      homeAddress: { ...validPhillyAddr, zip: "BAD" },
+    }),
+  );
+  await assertFails(
+    change(other, "users/owner", { homeAddress: validPhillyAddr }),
+  );
+  await read(a, "users/owner");
   await assertFails(read(other, "users/owner"));
-  console.log("User profile username, photoUrl validation and privacy passed");
+  console.log("User profile username, photoUrl, home/work address validation and privacy passed");
 } finally {
   await env.cleanup();
 }

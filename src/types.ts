@@ -131,6 +131,18 @@ export interface NotificationPrefs {
   promotions: boolean;
 }
 
+export interface SavedAddress {
+  street: string;
+  unit?: string | null;
+  city: string;
+  state: string;
+  zip: string;
+  instructions?: string | null;
+}
+
+export type FulfillmentMethod = 'pickup' | 'delivery';
+export type DeliveryAddressLabel = 'home' | 'work' | 'custom';
+
 export interface UserProfile {
   uid: string;
   displayName: string;
@@ -140,6 +152,8 @@ export interface UserProfile {
   phone?: string | null;
   preferredContact: 'email' | 'sms' | 'phone';
   dietaryNotes?: string | null;
+  homeAddress?: SavedAddress | null;
+  workAddress?: SavedAddress | null;
   notifications: NotificationPrefs;
   favoriteMenuIds?: string[] | null;
   memberSince?: Timestamp | null;
@@ -238,6 +252,13 @@ export interface CustomerOrder {
   id: string;
   orderNumber: string;
   orderType: OrderType;
+  fulfillmentMethod?: FulfillmentMethod;
+  deliveryFeeCents?: number | null;
+  deliveryAddressLabel?: DeliveryAddressLabel | null;
+  deliveryAddress?: SavedAddress | null;
+  deliveryDistanceMiles?: number | null;
+  deliveryOutsideRadius?: boolean | null;
+  deliveryRadiusVerifiedFromProfile?: boolean | null;
   eventId?: string | null;
   eventTitle?: string | null;
   customerName: string;

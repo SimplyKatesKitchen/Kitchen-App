@@ -51,6 +51,7 @@ export function DeviceAlerts({ uid }: { uid: string }) {
   const { isAdmin } = useAuth();
   const [support, setSupport] = useState(() => getPushSupportState());
   const [serverReady, setServerReady] = useState<boolean | null>(null);
+  const [previewMode, setPreviewMode] = useState(false);
   const [pushActive, setPushActive] = useState(false);
   const [fgOn, setFgOn] = useState(() => foregroundEnabled(uid));
   const [topics, setTopics] = useState<PushTopics>(DEFAULT_PUSH_TOPICS);
@@ -71,6 +72,7 @@ export function DeviceAlerts({ uid }: { uid: string }) {
       ]);
       if (cancelled) return;
       setServerReady(vapid.configured);
+      setPreviewMode(Boolean(vapid.previewMode));
       setPushActive(Boolean(browserSub && record));
       if (record?.topics) {
         setTopics(record.topics);
@@ -137,7 +139,9 @@ export function DeviceAlerts({ uid }: { uid: string }) {
       setSupport(getPushSupportState());
       setMessage(
         nextFg
-          ? 'In-app device alerts turned on (background push will activate automatically once server keys are added).'
+          ? previewMode
+            ? 'In-app device alerts turned on for preview (background lock-screen push runs on https://simplykateskitchen.com).'
+            : 'In-app device alerts turned on.'
           : 'Device alerts turned off on this device.'
       );
     } catch (err) {
@@ -219,7 +223,9 @@ export function DeviceAlerts({ uid }: { uid: string }) {
                 : support.iosNeedsHomeScreen
                   ? 'Apple requires installing this app to your iPhone/iPad Home Screen before iOS can deliver lock-screen push notifications.'
                   : serverReady === false
-                    ? 'Background push setup is waiting on server keys. You can still turn on open-app device alerts right now.'
+                    ? previewMode
+                      ? 'Background lock-screen push runs on https://simplykateskitchen.com. You can still test open-app device alerts here in preview.'
+                      : 'Background push is temporarily unavailable. You can still turn on open-app device alerts right now.'
                     : 'Get instant lock-screen notifications when your order is ready for pickup, when Kate replies to your DM, or when a new weekly menu drops.'}
             </p>
           </div>

@@ -1,21 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Award,
+  Briefcase,
   CheckCircle2,
+  Home,
   Lock,
   Mail,
+  MapPin,
   MessageSquare,
   Printer,
   ShieldCheck,
   ShoppingBag,
+  Store,
+  Truck,
   X,
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { formatCurrencyCents, formatEventDate } from '../../lib/validation';
+import {
+  countWeeklyDeliveries,
+  formatAddressSingleLine,
+  getDeliveryLabelText,
+  isCompleteSavedAddress,
+} from '../../lib/delivery';
 import { sendAdminPushNotification } from '../../lib/webPush';
 import type {
   CustomerOrder,
+  FulfillmentMethod,
   OrderStatus,
   OrderType,
   PaymentStatus,
@@ -38,10 +50,17 @@ const PAYMENT_OPTIONS: Array<{ value: PaymentStatus; label: string }> = [
   { value: 'refunded', label: 'Refunded' },
 ];
 
-export const AdminOrdersTab: React.FC = () => {
+interface AdminOrdersTabProps {
+  initialFulfillmentFilter?: 'all' | FulfillmentMethod;
+}
+
+export const AdminOrdersTab: React.FC<AdminOrdersTabProps> = ({
+  initialFulfillmentFilter = 'all',
+}) => {
   const {
     siteConfig,
     orders,
+    customers,
     rewardAwards,
     adminHealth,
     loadingMoreOrders,
@@ -53,6 +72,9 @@ export const AdminOrdersTab: React.FC = () => {
   } = useAppData();
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | OrderType>('all');
+  const [fulfillmentFilter, setFulfillmentFilter] = useState<
+    'all' | FulfillmentMethod
+  >(initialFulfillmentFilter);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +83,20 @@ export const AdminOrdersTab: React.FC = () => {
   const [packingSlipOrder, setPackingSlipOrder] = useState<CustomerOrder | null>(
     null
   );
+
+  useEffect(() => {
+    setFulfillmentFilter(initialFulfillmentFilter);
+  }, [initialFulfillmentFilter]);
+
+  const weeklyDeliveries = useMemo(
+    () => countWeeklyDeliveries(orders),
+    [orders]
+  );
+
+  const customerByUid = useMemo(() => {
+    const map = new Map(customers.map((c) => [c.uid, c]));
+    return map;
+  }, [customers]);
 
   const awardsByOrderId = useMemo(() => {
     const map = new Map<string, number>();
@@ -75,9 +111,13 @@ export const AdminOrdersTab: React.FC = () => {
       orders.filter((o) => {
         if (statusFilter !== 'all' && o.status !== statusFilter) return false;
         if (typeFilter !== 'all' && o.orderType !== typeFilter) return false;
+        const method: FulfillmentMethod =
+          o.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup';
+        if (fulfillmentFilter !== 'all' && method !== fulfillmentFilter)
+          return false;
         return true;
       }),
-    [orders, statusFilter, typeFilter]
+    [orders, statusFilter, typeFilter, fulfillmentFilter]
   );
 
   const handleSaveOrderStatus = async (
@@ -258,9 +298,23 @@ export const AdminOrdersTab: React.FC = () => {
       }`,
     ];
     if (order.eventTitle) lines.push(`Event: ${order.eventTitle}`);
+    lines.push(
+      `Fulfillment: ${
+        order.fulfillmentMethod === 'delivery'
+          ? 'Monday Delivery'
+          : 'Monday Pickup'
+      }`
+    );
+    if (order.fulfillmentMethod === 'delivery' && order.deliveryAddress) {
+      lines.push(
+        `Delivery Address (${getDeliveryLabelText(order.deliveryAddressLabel)}): ${formatAddressSingleLine(order.deliveryAddress)}`
+      );
+    }
     if (order.preferredDate)
-      lines.push(`Pickup Date: ${formatEventDate(order.preferredDate)}`);
-    if (order.pickupWindow) lines.push(`Pickup Window: ${order.pickupWindow}`);
+      lines.push(
+        `${order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} Date: ${formatEventDate(order.preferredDate)}`
+      );
+    if (order.pickupWindow) lines.push(`Window: ${order.pickupWindow}`);
     if (siteConfig.stripePaymentLinkUrl) {
       lines.push('', `Pay by Card (Square): ${siteConfig.stripePaymentLinkUrl}`);
     }
@@ -290,13 +344,25 @@ export const AdminOrdersTab: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <select
+            value={fulfillmentFilter}
+            onChange={(e) =>
+              setFulfillmentFilter(e.target.value as 'all' | FulfillmentMethod)
+            }
+            aria-label="Filter orders by fulfillment method"
+            className="min-h-[40px] rounded-full border border-[#EBC8D3] bg-[#FDF3F5] px-4 text-xs font-semibold text-[#1F1D1E]"
+          >
+            <option value="all">Pickup &amp; Delivery</option>
+            <option value="delivery">Monday Delivery Only</option>
+            <option value="pickup">Pickup Only</option>
+          </select>
+          <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as 'all' | OrderType)}
             aria-label="Filter orders by type"
             className="min-h-[40px] rounded-full border border-[#EBC8D3] bg-white px-4 text-xs font-semibold text-[#1F1D1E]"
           >
             <option value="all">All Types</option>
-            <option value="menu_pickup">Menu Pickup</option>
+            <option value="menu_pickup">Weekly Menu</option>
             <option value="popup_preorder">Pop-Up Preorder</option>
             <option value="meal_prep">Meal Prep</option>
           </select>
@@ -313,6 +379,47 @@ export const AdminOrdersTab: React.FC = () => {
               </option>
             ))}
           </select>
+        </div>
+      </div>
+
+      {/* Weekly Monday Deliveries Counter Strip */}
+      <div className="rounded-3xl bg-[#1B1718] text-white border border-[#EBC8D3]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-[#C91852]/20 border border-[#F6B3C7]/35 flex items-center justify-center shrink-0">
+            <Truck className="w-5 h-5 text-[#F6B3C7]" />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#F6B3C7]">
+              Monday Deliveries Required · {weeklyDeliveries.targetMondayLabel}
+            </p>
+            <p className="mt-0.5 text-sm text-[#E8D7DC]">
+              <strong className="admin-digital-digits text-xl text-white mr-1.5">
+                {weeklyDeliveries.thisWeekDeliveries}
+              </strong>
+              deliveries this week ({weeklyDeliveries.thisWeekWithinRadius}{' '}
+              within 15 mi · {weeklyDeliveries.thisWeekExtendedRadius} over 15
+              mi) · {weeklyDeliveries.thisWeekPickupCount} pickups
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() =>
+              setFulfillmentFilter(
+                fulfillmentFilter === 'delivery' ? 'all' : 'delivery'
+              )
+            }
+            className={`min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors ${
+              fulfillmentFilter === 'delivery'
+                ? 'bg-[#C91852] text-white'
+                : 'bg-white/10 border border-white/20 text-white hover:bg-white/20'
+            }`}
+          >
+            {fulfillmentFilter === 'delivery'
+              ? 'Showing Deliveries (Show All)'
+              : 'Filter to Deliveries'}
+          </button>
         </div>
       </div>
 
@@ -401,6 +508,11 @@ export const AdminOrdersTab: React.FC = () => {
               typeof order.adminNotes === 'string' &&
               order.adminNotes.trim().length > 0;
 
+            const linkedProfile = order.userId
+              ? customerByUid.get(order.userId)
+              : undefined;
+            const isDeliveryOrder = order.fulfillmentMethod === 'delivery';
+
             return (
               <article
                 key={order.id}
@@ -412,6 +524,22 @@ export const AdminOrdersTab: React.FC = () => {
                       <h3 className="font-sans text-base font-semibold text-[#1F1D1E] tabular-nums">
                         {order.orderNumber}
                       </h3>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 ${
+                          isDeliveryOrder
+                            ? 'bg-[#C91852] text-white'
+                            : 'bg-[#1B1718] text-white'
+                        }`}
+                      >
+                        {isDeliveryOrder ? (
+                          <Truck className="w-3 h-3" />
+                        ) : (
+                          <Store className="w-3 h-3" />
+                        )}
+                        <span>
+                          {isDeliveryOrder ? 'Monday Delivery' : 'Pickup'}
+                        </span>
+                      </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-[#FDF3F5] text-[#C91852] text-[11px] font-semibold capitalize">
                         {order.orderType.replace('_', ' ')}
                       </span>
@@ -430,12 +558,69 @@ export const AdminOrdersTab: React.FC = () => {
                     {(order.preferredDate || order.pickupWindow) && (
                       <p className="text-xs text-[#625A5C]">
                         {order.preferredDate
-                          ? `Preferred pickup: ${formatEventDate(order.preferredDate)}`
+                          ? `${isDeliveryOrder ? 'Delivery' : 'Pickup'} date: ${formatEventDate(order.preferredDate)}`
                           : ''}
                         {order.preferredDate && order.pickupWindow ? ' · ' : ''}
                         {order.pickupWindow ? `Window: ${order.pickupWindow}` : ''}
                       </p>
                     )}
+
+                    {/* Delivery Address & Radius Verification */}
+                    {isDeliveryOrder && order.deliveryAddress && (
+                      <div className="mt-2 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] px-3 py-2 text-xs space-y-1">
+                        <p className="font-semibold text-[#1F1D1E] flex flex-wrap items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
+                          <span>
+                            {getDeliveryLabelText(order.deliveryAddressLabel)}:{' '}
+                            {formatAddressSingleLine(order.deliveryAddress)}
+                          </span>
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                          {typeof order.deliveryDistanceMiles === 'number' && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-semibold ${
+                                order.deliveryOutsideRadius
+                                  ? 'bg-white text-[#A51141] border border-[#EBC8D3]'
+                                  : 'bg-[#EEF2E6] text-[#3C4D20]'
+                              }`}
+                            >
+                              ~{order.deliveryDistanceMiles.toFixed(1)} mi ·{' '}
+                              {order.deliveryOutsideRadius
+                                ? 'Over 15 mi (+$10 fee)'
+                                : 'Within 15 mi'}
+                            </span>
+                          )}
+                          <span className="text-[#5C5255] font-medium">
+                            {order.deliveryRadiusVerifiedFromProfile
+                              ? '✓ Matched customer profile address'
+                              : 'Entered at checkout'}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Linked Customer Saved Profile Addresses (Home / Work) */}
+                    {linkedProfile &&
+                      (isCompleteSavedAddress(linkedProfile.homeAddress) ||
+                        isCompleteSavedAddress(linkedProfile.workAddress)) && (
+                        <div className="mt-1.5 text-[11px] text-[#5C5255] flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {isCompleteSavedAddress(linkedProfile.homeAddress) && (
+                            <span className="inline-flex items-center gap-1">
+                              <Home className="w-3 h-3 text-[#C91852]" />
+                              <strong>Profile Home:</strong>{' '}
+                              {formatAddressSingleLine(linkedProfile.homeAddress)}
+                            </span>
+                          )}
+                          {isCompleteSavedAddress(linkedProfile.workAddress) && (
+                            <span className="inline-flex items-center gap-1">
+                              <Briefcase className="w-3 h-3 text-[#4E632B]" />
+                              <strong>Profile Work:</strong>{' '}
+                              {formatAddressSingleLine(linkedProfile.workAddress)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
                     {order.notes && (
                       <p className="text-xs text-[#5C5255] bg-[#FCF9F7] border border-[#E8DFE0] rounded-xl px-3 py-2 mt-2">
                         Customer note: {order.notes}
@@ -518,6 +703,14 @@ export const AdminOrdersTab: React.FC = () => {
                       {formatCurrencyCents(order.subtotalCents)}
                       {order.hasUnpricedItems ? ' (+ TBD items)' : ''}
                     </span>
+                    {isDeliveryOrder && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FDF3F5] border border-[#EBC8D3] text-[#982043] text-[11px] font-semibold">
+                        Delivery:{' '}
+                        {!order.deliveryFeeCents
+                          ? 'FREE'
+                          : formatCurrencyCents(order.deliveryFeeCents)}
+                      </span>
+                    )}
                     {order.promoCode && (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#EEF2E6] text-[#3C4D20] text-[11px] font-semibold font-mono">
                         Promo {order.promoCode}
@@ -701,7 +894,9 @@ export const AdminOrdersTab: React.FC = () => {
               <div>
                 <p className="text-[#625A5C]">Fulfillment</p>
                 <p className="font-semibold text-[#1F1D1E] capitalize mt-0.5">
-                  {packingSlipOrder.orderType.replace('_', ' ')}
+                  {packingSlipOrder.fulfillmentMethod === 'delivery'
+                    ? 'Monday Delivery'
+                    : packingSlipOrder.orderType.replace('_', ' ')}
                 </p>
                 {packingSlipOrder.eventTitle && (
                   <p className="text-[#4E632B] font-medium">
@@ -718,6 +913,15 @@ export const AdminOrdersTab: React.FC = () => {
                     {packingSlipOrder.pickupWindow}
                   </p>
                 )}
+                {packingSlipOrder.fulfillmentMethod === 'delivery' &&
+                  packingSlipOrder.deliveryAddress && (
+                    <p className="text-[#C91852] font-semibold mt-1">
+                      {getDeliveryLabelText(
+                        packingSlipOrder.deliveryAddressLabel
+                      )}
+                      : {formatAddressSingleLine(packingSlipOrder.deliveryAddress)}
+                    </p>
+                  )}
               </div>
             </div>
 

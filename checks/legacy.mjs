@@ -1,7 +1,7 @@
-import {host,legacy,pages} from './hosts.mjs'
+import {host,legacy,primary} from './hosts.mjs'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const target = host(process.env.KITCHEN_URL || pages)
+const target = host(process.env.KITCHEN_URL || primary)
 if (target === legacy) throw Error('Legacy forwarder cannot target itself')
 const old = new URL(legacy).pathname
 const tags=readFileSync('dist/index.html','utf8').match(/<meta name="(?:google-site-verification|msvalidate\.01)" content="[\w-]+">/g)||[]

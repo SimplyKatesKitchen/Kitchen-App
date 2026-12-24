@@ -68,7 +68,7 @@ jobs:
 
       - name: Require healthy Cloudflare storefront before publishing forwarding pages
         env:
-          KITCHEN_URL: ${{ vars.KITCHEN_URL || 'https://simply-kates-kitchen.pages.dev/' }}
+          KITCHEN_URL: ${{ vars.KITCHEN_URL || 'https://simplykateskitchen.com/' }}
         run: |
           node checks/uptime.mjs
           node checks/legacy.mjs

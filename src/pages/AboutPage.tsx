@@ -2,6 +2,7 @@ import React from 'react';
 import { Instagram, Mail, MapPin, Phone, Clock } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { AUTHENTIC_MEDIA } from '../lib/constants';
+import { resolveServiceArea } from '../lib/delivery';
 import { SmartImage } from '../components/SmartImage';
 
 const GALLERY_MOMENTS = [
@@ -58,7 +59,7 @@ export const AboutPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
             <div className="lg:col-span-6 space-y-6">
               <p className="rule-hairline text-xs font-semibold text-[#4E632B]">
-                About Simply Kate&apos;s
+                About Simply Kate&apos;s · {resolveServiceArea(siteConfig.serviceArea)}
               </p>
               <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold text-[#1B1718] leading-[1.04]">
                 {siteConfig.businessName} — {siteConfig.tagline}
@@ -166,27 +167,16 @@ export const AboutPage: React.FC = () => {
                     <span>{siteConfig.contactPhone}</span>
                   </li>
                 )}
-                {siteConfig.serviceArea && (
-                  <li className="flex items-center gap-3">
-                    <MapPin className="w-4 h-4 text-[#C91852] shrink-0" />
-                    <span>{siteConfig.serviceArea}</span>
-                  </li>
-                )}
-                {siteConfig.operatingHours && (
-                  <li className="flex items-start gap-3">
-                    <Clock className="w-4 h-4 text-[#C91852] shrink-0 mt-0.5" />
-                    <span className="whitespace-pre-line">{siteConfig.operatingHours}</span>
-                  </li>
-                )}
-                {!siteConfig.contactEmail &&
-                  !siteConfig.contactPhone &&
-                  !siteConfig.serviceArea &&
-                  !siteConfig.operatingHours && (
-                    <li className="text-sm text-[#625A5C]">
-                      Additional hours, service area, and direct contact info can be
-                      added anytime by an administrator in Business Information.
-                    </li>
-                  )}
+                <li className="flex items-center gap-3">
+                  <MapPin className="w-4 h-4 text-[#C91852] shrink-0" />
+                  <span>{resolveServiceArea(siteConfig.serviceArea)}</span>
+                </li>
+                <li className="flex items-start gap-3">
+                  <Clock className="w-4 h-4 text-[#C91852] shrink-0 mt-0.5" />
+                  <span className="whitespace-pre-line">
+                    {siteConfig.operatingHours || 'Order Pick-up & Delivery: Mondays'}
+                  </span>
+                </li>
               </ul>
 
               {siteConfig.policiesNote && (

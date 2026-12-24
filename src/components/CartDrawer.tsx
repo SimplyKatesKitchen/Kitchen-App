@@ -1,20 +1,25 @@
-import {incoming} from './Invites'
-import {withClaims} from '../lib/growth'
-import {BagNutrition} from '../components/Nutrition'
-import {WeeklyPrepBox} from '../components/WeeklyPrepBox'
-import {useCycle} from '../lib/operations'
-import {track} from '../lib/traffic'
+import { incoming } from './Invites';
+import { withClaims } from '../lib/growth';
+import { BagNutrition } from '../components/Nutrition';
+import { WeeklyPrepBox } from '../components/WeeklyPrepBox';
+import { useCycle } from '../lib/operations';
+import { track } from '../lib/traffic';
 import { PaymentOptions } from '../components/PaymentOptions';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Briefcase,
+  Calendar,
   CheckCircle2,
-  CreditCard,
-  ExternalLink,
+  Home,
+  MapPin,
   Minus,
   Plus,
+  ShieldCheck,
   ShoppingBag,
+  Store,
   Tag,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
@@ -25,11 +30,38 @@ import {
   formatEventDate,
   validateOrderInput,
 } from '../lib/validation';
-import type { OrderType, RoutePath } from '../types';
+import {
+  calculateOrderPricing,
+  crossCheckProfileDeliveryAddress,
+  formatAddressSingleLine,
+  getDeliveryLabelText,
+  getUpcomingMondays,
+  isCompleteSavedAddress,
+  MIN_ORDER_CENTS,
+  normalizeSavedAddress,
+  resolveServiceArea,
+  validateSavedAddress,
+} from '../lib/delivery';
+import type {
+  DeliveryAddressLabel,
+  FulfillmentMethod,
+  OrderType,
+  RoutePath,
+  SavedAddress,
+} from '../types';
 
 interface CartDrawerProps {
   navigate: (route: RoutePath) => void;
 }
+
+const EMPTY_ADDRESS: SavedAddress = {
+  street: '',
+  unit: '',
+  city: '',
+  state: 'PA',
+  zip: '',
+  instructions: '',
+};
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const {
@@ -49,20 +81,43 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setPreorderEvent,
   } = useCart();
   const { siteConfig, events, promoCodes, submitOrder } = useAppData();
-  const { user, profile } = useAuth();
+  const { user, profile, saveUserAddresses } = useAuth();
+
+  const mondayOptions = useMemo(() => getUpcomingMondays(6), []);
+  const defaultMondayIso = mondayOptions[0]?.iso ?? '';
 
   const sending = React.useRef(false);
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [preferredDate, setPreferredDate] = useState('');
+  const [fulfillmentMethod, setFulfillmentMethod] =
+    useState<FulfillmentMethod>('pickup');
+  const [addressLabel, setAddressLabel] =
+    useState<DeliveryAddressLabel>('home');
+  const [deliveryAddress, setDeliveryAddress] = useState<SavedAddress>({
+    ...EMPTY_ADDRESS,
+  });
+  const [saveToProfileSlot, setSaveToProfileSlot] = useState<
+    'none' | 'home' | 'work'
+  >('none');
+  const [preferredDate, setPreferredDate] = useState(defaultMondayIso);
   const [pickupWindow, setPickupWindow] = useState('');
   const [notes, setNotes] = useState('');
-  const [promoInput, setPromoInput] = useState(()=>new URLSearchParams(location.search).get('offer')?.slice(0,32)||'');
-  const [invite,setInvite]=useState(incoming),[birthday,setBirthday]=useState(false)
-  const started=React.useRef(false)
-  function begin(){if(!started.current){track('checkout','opened');started.current=true}}
-  useEffect(()=>{if(!items.length)started.current=false},[items.length])
+  const [promoInput, setPromoInput] = useState(
+    () => new URLSearchParams(location.search).get('offer')?.slice(0, 32) || ''
+  );
+  const [invite, setInvite] = useState(incoming);
+  const [birthday, setBirthday] = useState(false);
+  const started = React.useRef(false);
+  function begin() {
+    if (!started.current) {
+      track('checkout', 'opened');
+      started.current = true;
+    }
+  }
+  useEffect(() => {
+    if (!items.length) started.current = false;
+  }, [items.length]);
   const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -70,40 +125,97 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const [confirmation, setConfirmation] = useState<{
     orderNumber: string;
     totalCents: number;
+    deliveryFeeCents: number;
+    fulfillmentMethod: FulfillmentMethod;
+    deliveryAddressLine?: string;
+    preferredDate?: string;
     hasUnpriced: boolean;
     promoCode?: string;
     discountCents?: number;
     pickupWindow?: string;
   } | null>(null);
 
-  useEffect(()=>{
-    setCustomerName('');setEmail('');setPhone('');setNotes('');setConfirmation(null);setBirthday(false);setInvite(incoming())
-  },[user?.uid])
+  useEffect(() => {
+    setCustomerName('');
+    setEmail('');
+    setPhone('');
+    setNotes('');
+    setConfirmation(null);
+    setBirthday(false);
+    setInvite(incoming());
+  }, [user?.uid]);
+
   useEffect(() => {
     if (isOpen) {
-      setCustomerName((prev) => prev || profile?.displayName || user?.displayName || '');
+      setCustomerName(
+        (prev) => prev || profile?.displayName || user?.displayName || ''
+      );
       setEmail((prev) => prev || user?.email || '');
       setPhone((prev) => prev || profile?.phone || '');
+      if (!preferredDate && defaultMondayIso) {
+        setPreferredDate(defaultMondayIso);
+      }
     }
-  }, [isOpen, profile, user]);
+  }, [isOpen, profile, user, preferredDate, defaultMondayIso]);
 
-  const {data:cycle}=useCycle()
-  useEffect(()=>{
-    if(items.length>0)setConfirmation(null)
-  },[items.length])
+  // Auto-fill delivery address from saved profile Home or Work when switching to delivery
+  useEffect(() => {
+    if (fulfillmentMethod !== 'delivery') return;
+    if (isCompleteSavedAddress(deliveryAddress)) return;
+    if (isCompleteSavedAddress(profile?.homeAddress)) {
+      setAddressLabel('home');
+      setDeliveryAddress({
+        street: profile.homeAddress.street,
+        unit: profile.homeAddress.unit || '',
+        city: profile.homeAddress.city,
+        state: profile.homeAddress.state,
+        zip: profile.homeAddress.zip,
+        instructions: profile.homeAddress.instructions || '',
+      });
+      setSaveToProfileSlot('none');
+    } else if (isCompleteSavedAddress(profile?.workAddress)) {
+      setAddressLabel('work');
+      setDeliveryAddress({
+        street: profile.workAddress.street,
+        unit: profile.workAddress.unit || '',
+        city: profile.workAddress.city,
+        state: profile.workAddress.state,
+        zip: profile.workAddress.zip,
+        instructions: profile.workAddress.instructions || '',
+      });
+      setSaveToProfileSlot('none');
+    } else if (user) {
+      setAddressLabel('home');
+      setSaveToProfileSlot('home');
+    }
+  }, [fulfillmentMethod, profile?.homeAddress, profile?.workAddress, user, deliveryAddress]);
+
+  // Pop-up preorders are always picked up at the pop-up event
+  useEffect(() => {
+    if (orderType === 'popup_preorder' && fulfillmentMethod === 'delivery') {
+      setFulfillmentMethod('pickup');
+    }
+  }, [orderType, fulfillmentMethod]);
+
+  const { data: cycle } = useCycle();
+  useEffect(() => {
+    if (items.length > 0) setConfirmation(null);
+  }, [items.length]);
+
   if (!isOpen) return null;
 
   const preorderEvents = events.filter(
     (e) => e.status === 'published' && e.preorderEnabled
   );
 
-
-  const limited=Object.keys(cycle.slots).length>0
-  const pickupWindowOptions = limited ? Object.keys(cycle.slots) : (siteConfig.pickupWindows || '')
-    .split(/[\n,]+/)
-    .map((slot) => slot.trim())
-    .filter(Boolean)
-    .slice(0, 12);
+  const limited = Object.keys(cycle.slots).length > 0;
+  const pickupWindowOptions = limited
+    ? Object.keys(cycle.slots)
+    : (siteConfig.pickupWindows || '')
+        .split(/[\n,]+/)
+        .map((slot) => slot.trim())
+        .filter(Boolean)
+        .slice(0, 12);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const activePromo = appliedPromoCode
@@ -125,7 +237,60 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       : Math.min(subtotalCents, activePromo.discountValue)
     : 0;
 
-  const netTotalCents = Math.max(0, subtotalCents - discountCents);
+  const effectiveFulfillment: FulfillmentMethod =
+    orderType === 'popup_preorder' ? 'pickup' : fulfillmentMethod;
+
+  const pricing = calculateOrderPricing({
+    foodSubtotalCents: subtotalCents,
+    discountCents,
+    fulfillmentMethod: effectiveFulfillment,
+    deliveryZip:
+      effectiveFulfillment === 'delivery' ? deliveryAddress.zip : null,
+  });
+
+  const normalizedDraftAddress = normalizeSavedAddress(deliveryAddress);
+  const profileCrossCheck = crossCheckProfileDeliveryAddress(
+    profile,
+    normalizedDraftAddress
+  );
+
+  const hasSavedHome = isCompleteSavedAddress(profile?.homeAddress);
+  const hasSavedWork = isCompleteSavedAddress(profile?.workAddress);
+  const minProgressPct = Math.min(
+    100,
+    Math.round((subtotalCents / MIN_ORDER_CENTS) * 100)
+  );
+  const serviceAreaDisplay = resolveServiceArea(siteConfig.serviceArea);
+
+  const handleSelectProfileAddress = (slot: 'home' | 'work' | 'custom') => {
+    setAddressLabel(slot);
+    if (slot === 'home' && isCompleteSavedAddress(profile?.homeAddress)) {
+      setDeliveryAddress({
+        street: profile.homeAddress.street,
+        unit: profile.homeAddress.unit || '',
+        city: profile.homeAddress.city,
+        state: profile.homeAddress.state,
+        zip: profile.homeAddress.zip,
+        instructions: profile.homeAddress.instructions || '',
+      });
+      setSaveToProfileSlot('none');
+    } else if (slot === 'work' && isCompleteSavedAddress(profile?.workAddress)) {
+      setDeliveryAddress({
+        street: profile.workAddress.street,
+        unit: profile.workAddress.unit || '',
+        city: profile.workAddress.city,
+        state: profile.workAddress.state,
+        zip: profile.workAddress.zip,
+        instructions: profile.workAddress.instructions || '',
+      });
+      setSaveToProfileSlot('none');
+    } else {
+      setDeliveryAddress({ ...EMPTY_ADDRESS });
+      setSaveToProfileSlot(
+        user && !hasSavedHome ? 'home' : user && !hasSavedWork ? 'work' : 'none'
+      );
+    }
+  };
 
   const handleApplyPromo = () => {
     setPromoError(null);
@@ -158,22 +323,88 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (sending.current) return;
-    if (!navigator.onLine) { setError("You’re offline. Reconnect before placing your order."); return; }
+    if (!navigator.onLine) {
+      setError('You’re offline. Reconnect before placing your order.');
+      return;
+    }
     setError(null);
-    if (items.length > 4 || hasUnpricedItems) { setError('Choose up to four priced items per order. You can increase quantities.'); return; }
 
-    if(orderType!=='popup_preorder' && limited && !cycle.slots[pickupWindow]){setError('Select an available pickup window.');return}
-    if(items.some(i=>cycle.stock[i.menuItemId]<i.quantity)){setError('Some quantities exceed remaining stock. Reduce quantities and try again.');return}
-    let orderNotes=notes
-    try{if(user)orderNotes=withClaims(notes,invite,birthday)}catch(e){setError((e as Error).message);return}
+    if (!pricing.meetsMinimum) {
+      setError(
+        `All orders require a $50.00 minimum. Please add ${formatCurrencyCents(
+          pricing.minimumShortfallCents
+        )} more to your bag.`
+      );
+      return;
+    }
+
+    if (items.length > 4 || hasUnpricedItems) {
+      setError(
+        'Choose up to four priced items per order. You can increase quantities.'
+      );
+      return;
+    }
+
+    if (
+      orderType !== 'popup_preorder' &&
+      limited &&
+      !cycle.slots[pickupWindow]
+    ) {
+      setError('Select an available Monday window.');
+      return;
+    }
+    if (items.some((i) => cycle.stock[i.menuItemId] < i.quantity)) {
+      setError(
+        'Some quantities exceed remaining stock. Reduce quantities and try again.'
+      );
+      return;
+    }
+
+    let validatedAddress: SavedAddress | null = null;
+    if (effectiveFulfillment === 'delivery') {
+      const addrErr = validateSavedAddress(deliveryAddress, 'Delivery address');
+      validatedAddress = normalizeSavedAddress(deliveryAddress);
+      if (addrErr || !isCompleteSavedAddress(validatedAddress)) {
+        setError(
+          addrErr ||
+            'Please enter your complete street, city, state, and 5-digit ZIP code for Monday delivery.'
+        );
+        return;
+      }
+    }
+
+    let orderNotes = notes;
+    if (
+      effectiveFulfillment === 'delivery' &&
+      validatedAddress?.instructions &&
+      !notes.includes(validatedAddress.instructions)
+    ) {
+      orderNotes = [notes.trim(), `Drop-off: ${validatedAddress.instructions}`]
+        .filter(Boolean)
+        .join(' · ')
+        .slice(0, 1000);
+    }
+
+    try {
+      if (user) orderNotes = withClaims(orderNotes, invite, birthday);
+    } catch (err) {
+      setError((err as Error).message);
+      return;
+    }
+
+    const chosenDate =
+      orderType === 'popup_preorder'
+        ? preferredDate
+        : preferredDate || defaultMondayIso;
+
     const validationError = validateOrderInput({
       customerName,
       email,
       phone,
       orderType,
       eventId,
-      preferredDate,
-      notes,
+      preferredDate: chosenDate,
+      notes: orderNotes,
       itemCount: items.length,
     });
     if (validationError) {
@@ -184,9 +415,51 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     sending.current = true;
     setSubmitting(true);
     try {
-      begin();track('checkout'); const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
+      begin();
+      track('checkout');
+      const selectedEvent = preorderEvents.find((ev) => ev.id === eventId);
+
+      // Save address back to customer profile if requested
+      let verifiedFromProfile = profileCrossCheck.verifiedFromProfile;
+      let resolvedAddressLabel: DeliveryAddressLabel =
+        profileCrossCheck.matchedLabel || addressLabel || 'custom';
+      if (
+        effectiveFulfillment === 'delivery' &&
+        user &&
+        validatedAddress &&
+        (saveToProfileSlot === 'home' || saveToProfileSlot === 'work')
+      ) {
+        try {
+          await saveUserAddresses(
+            saveToProfileSlot === 'home'
+              ? { homeAddress: validatedAddress }
+              : { workAddress: validatedAddress }
+          );
+          verifiedFromProfile = true;
+          resolvedAddressLabel = saveToProfileSlot;
+        } catch {
+          // Non-blocking: still submit the order even if profile save fails
+        }
+      }
+
       const orderNumber = await submitOrder({
         orderType,
+        fulfillmentMethod: effectiveFulfillment,
+        deliveryFeeCents:
+          effectiveFulfillment === 'delivery' ? pricing.deliveryFeeCents : 0,
+        deliveryAddressLabel:
+          effectiveFulfillment === 'delivery' ? resolvedAddressLabel : null,
+        deliveryAddress: validatedAddress,
+        deliveryDistanceMiles:
+          effectiveFulfillment === 'delivery'
+            ? pricing.radius?.miles ?? null
+            : null,
+        deliveryOutsideRadius:
+          effectiveFulfillment === 'delivery'
+            ? Boolean(pricing.radius?.outsideRadius)
+            : false,
+        deliveryRadiusVerifiedFromProfile:
+          effectiveFulfillment === 'delivery' ? verifiedFromProfile : false,
         eventId: orderType === 'popup_preorder' ? eventId : '',
         eventTitle:
           orderType === 'popup_preorder'
@@ -195,19 +468,27 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         customerName,
         email,
         phone,
-        preferredDate,
-        pickupWindow:
-          orderType !== 'popup_preorder' ? pickupWindow : '',
-        notes:orderNotes,
+        preferredDate: chosenDate,
+        pickupWindow: orderType !== 'popup_preorder' ? pickupWindow : '',
+        notes: orderNotes,
         items,
-        subtotalCents: netTotalCents,
+        subtotalCents: pricing.totalCents,
         promoCode: activePromo?.code,
         discountCents: discountCents > 0 ? discountCents : undefined,
         hasUnpricedItems,
       });
       setConfirmation({
         orderNumber,
-        totalCents: netTotalCents,
+        totalCents: pricing.totalCents,
+        deliveryFeeCents:
+          effectiveFulfillment === 'delivery' ? pricing.deliveryFeeCents : 0,
+        fulfillmentMethod: effectiveFulfillment,
+        deliveryAddressLine: validatedAddress
+          ? `${getDeliveryLabelText(resolvedAddressLabel)} · ${formatAddressSingleLine(
+              validatedAddress
+            )}`
+          : undefined,
+        preferredDate: chosenDate || undefined,
         hasUnpriced: hasUnpricedItems,
         promoCode: activePromo?.code,
         discountCents: discountCents > 0 ? discountCents : undefined,
@@ -216,14 +497,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
             ? pickupWindow
             : undefined,
       });
-      clearCart();setInvite('');setBirthday(false);
+      clearCart();
+      setInvite('');
+      setBirthday(false);
       setAppliedPromoCode(null);
       setPromoInput('');
       setPromoError(null);
       setPickupWindow('');
       setNotes('');
-    } catch {
-      setError('Unable to reserve your order. Check stock, pickup slots and ordering deadlines, then refresh.');
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message && err.message.length < 180
+          ? err.message
+          : 'Unable to reserve your order. Check stock, Monday slots, and ordering deadlines, then refresh.'
+      );
     } finally {
       sending.current = false;
       setSubmitting(false);
@@ -244,12 +531,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         aria-label="Close bag"
       />
       <aside className="w-full max-w-md bg-[#FCF7F6] border-l border-[#E8D5DA] h-full flex flex-col">
-        <div className="px-6 py-5 border-b border-[#E8D5DA] flex items-center justify-between bg-white/80">
-          <div className="flex items-center gap-2.5">
-            <ShoppingBag className="w-5 h-5 text-[#C91852]" />
-            <h2 className="font-display text-2xl font-semibold text-[#1B1718]">
-              Your Bag {itemCount > 0 ? `(${itemCount})` : ''}
-            </h2>
+        <div className="px-6 py-4 border-b border-[#E8D5DA] flex items-center justify-between bg-white/85">
+          <div>
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5 text-[#C91852]" />
+              <h2 className="font-display text-2xl font-semibold text-[#1B1718]">
+                Your Bag {itemCount > 0 ? `(${itemCount})` : ''}
+              </h2>
+            </div>
+            <p className="text-[11px] text-[#625A5C] mt-0.5">
+              Pick-up &amp; Delivery are Mondays · {serviceAreaDisplay}
+            </p>
           </div>
           <button
             type="button"
@@ -261,39 +553,81 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {confirmation ? (
-            <div className="py-10 text-center space-y-4">
+            <div className="py-8 text-center space-y-4">
               <CheckCircle2 className="w-12 h-12 text-[#4E632B] mx-auto stroke-[1.5]" />
               <h3 className="font-display text-3xl font-semibold text-[#1B1718]">
-                {confirmation.totalCents > 0 ? 'Complete your payment' : 'Request received'}
+                {confirmation.totalCents > 0
+                  ? 'Complete your payment'
+                  : 'Request received'}
               </h3>
               <p className="text-sm text-[#5C5255] leading-relaxed">
-                Order <strong className="text-[#1B1718]">{confirmation.orderNumber}</strong>{' '}
-                is pending. {cycle.instructions} Kate verifies payment before preparing your order.</p>
-              <p className="text-base font-semibold text-[#1B1718] tabular-nums">
-                Total:{' '}
-                {confirmation.hasUnpriced && confirmation.totalCents === 0
-                  ? 'TBD upon confirmation'
-                  : `${formatCurrencyCents(confirmation.totalCents)}${
-                      confirmation.hasUnpriced ? ' + TBD items' : ''
-                    }`}
+                Order{' '}
+                <strong className="text-[#1B1718]">
+                  {confirmation.orderNumber}
+                </strong>{' '}
+                ({confirmation.fulfillmentMethod === 'delivery'
+                  ? 'Monday Delivery'
+                  : 'Monday Pickup'}
+                ) is pending. {cycle.instructions} Kate verifies payment before
+                preparing your order.
               </p>
+              <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 text-left text-xs space-y-1.5">
+                {confirmation.preferredDate && (
+                  <p className="text-[#5C5255]">
+                    Scheduled Monday:{' '}
+                    <strong className="text-[#1B1718]">
+                      {formatEventDate(confirmation.preferredDate)}
+                    </strong>
+                  </p>
+                )}
+                {confirmation.deliveryAddressLine && (
+                  <p className="text-[#5C5255]">
+                    Deliver to:{' '}
+                    <strong className="text-[#1B1718]">
+                      {confirmation.deliveryAddressLine}
+                    </strong>
+                  </p>
+                )}
+                {confirmation.fulfillmentMethod === 'delivery' && (
+                  <p className="text-[#5C5255]">
+                    Delivery fee:{' '}
+                    <strong className="text-[#1B1718]">
+                      {confirmation.deliveryFeeCents === 0
+                        ? 'FREE'
+                        : formatCurrencyCents(confirmation.deliveryFeeCents)}
+                    </strong>
+                  </p>
+                )}
+                {confirmation.pickupWindow && (
+                  <p className="text-[#5C5255]">
+                    Window:{' '}
+                    <strong className="text-[#1B1718]">
+                      {confirmation.pickupWindow}
+                    </strong>
+                  </p>
+                )}
+                <p className="text-sm font-semibold text-[#1B1718] pt-1 border-t border-[#E8DFE0] tabular-nums">
+                  Total Due:{' '}
+                  {confirmation.hasUnpriced && confirmation.totalCents === 0
+                    ? 'TBD upon confirmation'
+                    : `${formatCurrencyCents(confirmation.totalCents)}${
+                        confirmation.hasUnpriced ? ' + TBD items' : ''
+                      }`}
+                </p>
+              </div>
               {confirmation.promoCode && confirmation.discountCents ? (
                 <p className="text-xs font-semibold text-[#4E632B]">
                   Promo {confirmation.promoCode} applied (saved{' '}
                   {formatCurrencyCents(confirmation.discountCents)})
                 </p>
               ) : null}
-              {confirmation.pickupWindow && (
-                <p className="text-xs text-[#5C5255]">
-                  Selected pickup window:{' '}
-                  <strong className="text-[#1B1718]">
-                    {confirmation.pickupWindow}
-                  </strong>
-                </p>
+              {confirmation.totalCents > 0 ? (
+                <PaymentOptions />
+              ) : (
+                <p>No payment due.</p>
               )}
-              {confirmation.totalCents > 0 ? <PaymentOptions /> : <p>No payment due.</p>}
               <div className="flex flex-col gap-2.5 pt-3">
                 {user && (
                   <button
@@ -327,18 +661,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </p>
               <p className="text-sm text-[#5C5255] leading-relaxed">
                 Check back soon for the next weekly drop or follow{' '}
-                {siteConfig.instagramHandle || '@simplykates_'} for opening announcements.
+                {siteConfig.instagramHandle || '@simplykates_'} for opening
+                announcements.
               </p>
             </div>
           ) : items.length === 0 ? (
-            <div className="py-14 text-center space-y-4">
+            <div className="py-12 text-center space-y-4">
               <ShoppingBag className="w-10 h-10 text-[#C91852]/55 mx-auto stroke-[1.5]" />
               <h3 className="font-display text-2xl font-semibold text-[#1B1718]">
                 Your bag is empty
               </h3>
               <p className="text-sm text-[#5C5255] max-w-xs mx-auto leading-relaxed">
-                Add items from the Weekly Menu to place a pickup request, meal prep
-                order, or pop-up event preorder.
+                Pick-up and delivery are Mondays ({serviceAreaDisplay}). All
+                orders have a $50 minimum. Delivery is $10 (free over $100
+                within 15 miles; +$10 over 15 miles).
               </p>
               <button
                 type="button"
@@ -353,6 +689,49 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
             </div>
           ) : (
             <>
+              {/* $50 Minimum Order Requirement Progress Bar */}
+              <div
+                className={`rounded-2xl border p-3.5 space-y-2 text-xs ${
+                  pricing.meetsMinimum
+                    ? 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
+                    : 'bg-[#FDF3F5] border-[#EBC8D3] text-[#A51141]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-semibold">
+                  <span>
+                    {pricing.meetsMinimum
+                      ? '$50.00 order minimum met'
+                      : `Add ${formatCurrencyCents(
+                          pricing.minimumShortfallCents
+                        )} more ($50.00 minimum)`}
+                  </span>
+                  <span className="tabular-nums">
+                    {formatCurrencyCents(subtotalCents)} / $50.00
+                  </span>
+                </div>
+                <div className="h-2 w-full rounded-full bg-white/80 overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${
+                      pricing.meetsMinimum ? 'bg-[#4E632B]' : 'bg-[#C91852]'
+                    }`}
+                    style={{ width: `${minProgressPct}%` }}
+                  />
+                </div>
+                {effectiveFulfillment === 'delivery' && pricing.meetsMinimum && (
+                  <p className="text-[11px] font-medium">
+                    {pricing.radius?.valid && pricing.radius.outsideRadius
+                      ? pricing.qualifiesForFreeLocalDelivery
+                        ? 'Over $100 unlocked free local delivery — only the +$10 extended-distance fee (>15 mi) applies.'
+                        : 'Extended radius (>15 mi): $10 base + $10 distance fee ($20). Spend over $100 to waive the $10 base fee.'
+                      : pricing.qualifiesForFreeLocalDelivery
+                      ? 'FREE local delivery unlocked (order over $100 within 15 miles)!'
+                      : `Add ${formatCurrencyCents(
+                          pricing.freeDeliveryShortfallCents
+                        )} more for FREE delivery (orders over $100 within 15 miles).`}
+                  </p>
+                )}
+              </div>
+
               {/* Line items */}
               <div className="space-y-3">
                 {items.map((item) => (
@@ -412,7 +791,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 space-y-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B1718]">
                     <Tag className="w-3.5 h-3.5 text-[#C91852]" />
-                    <span>{!activePromo && promoInput && promoInput===new URLSearchParams(location.search).get('offer') ? 'Offer from your link · tap Apply to check eligibility' : 'Have a promo code?'}</span>
+                    <span>
+                      {!activePromo &&
+                      promoInput &&
+                      promoInput ===
+                        new URLSearchParams(location.search).get('offer')
+                        ? 'Offer from your link · tap Apply to check eligibility'
+                        : 'Have a promo code?'}
+                    </span>
                   </div>
                   {activePromo ? (
                     <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] px-3 py-2 text-xs text-[#3C4D20]">
@@ -459,34 +845,61 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
               {/* Totals */}
               <div className="rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-4 space-y-1.5 text-sm">
+                <div className="flex items-center justify-between text-xs text-[#5C5255]">
+                  <span>Food Subtotal</span>
+                  <span className="tabular-nums font-medium">
+                    {formatCurrencyCents(subtotalCents)}
+                  </span>
+                </div>
                 {discountCents > 0 && (
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#4E632B]">
+                    <span>Promo ({activePromo?.code})</span>
+                    <span className="tabular-nums">
+                      −{formatCurrencyCents(discountCents)}
+                    </span>
+                  </div>
+                )}
+                {effectiveFulfillment === 'delivery' ? (
                   <>
                     <div className="flex items-center justify-between text-xs text-[#5C5255]">
-                      <span>Subtotal</span>
-                      <span className="tabular-nums">
-                        {formatCurrencyCents(subtotalCents)}
+                      <span>Local Delivery (within 15 mi)</span>
+                      <span className="tabular-nums font-medium">
+                        {pricing.baseDeliveryCents === 0
+                          ? 'FREE (over $100)'
+                          : formatCurrencyCents(pricing.baseDeliveryCents)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs font-semibold text-[#4E632B]">
-                      <span>Promo ({activePromo?.code})</span>
-                      <span className="tabular-nums">
-                        −{formatCurrencyCents(discountCents)}
-                      </span>
-                    </div>
+                    {pricing.extendedRadiusSurchargeCents > 0 && (
+                      <div className="flex items-center justify-between text-xs text-[#A51141] font-medium">
+                        <span>Extended Radius Fee (&gt;15 mi)</span>
+                        <span className="tabular-nums">
+                          +{formatCurrencyCents(
+                            pricing.extendedRadiusSurchargeCents
+                          )}
+                        </span>
+                      </div>
+                    )}
                   </>
+                ) : (
+                  <div className="flex items-center justify-between text-xs text-[#5C5255]">
+                    <span>Monday Pickup</span>
+                    <span className="font-medium text-[#4E632B]">FREE</span>
+                  </div>
                 )}
-                <div className="flex items-center justify-between font-semibold text-[#1B1718]">
+                <div className="flex items-center justify-between font-semibold text-[#1B1718] pt-1.5 border-t border-[#EBC8D3]/70">
                   <span>Estimated Total</span>
                   <span className="tabular-nums">
-                    {hasUnpricedItems && netTotalCents === 0
+                    {hasUnpricedItems && pricing.totalCents === 0
                       ? 'TBD'
-                      : `${formatCurrencyCents(netTotalCents)}${
+                      : `${formatCurrencyCents(pricing.totalCents)}${
                           hasUnpricedItems ? ' + TBD' : ''
                         }`}
                   </span>
                 </div>
                 <p className="text-[11px] text-[#5C5255] leading-snug">
-                  {cycle.instructions} Payment is due at checkout via Square or Venmo. No cash or payment at pickup.</p>
+                  {cycle.instructions} Payment is due at checkout via Square or
+                  Venmo. Pick-up and delivery are Mondays.
+                </p>
               </div>
 
               {/* Interactive Weekly Prep Box & Shareable Story Card */}
@@ -496,8 +909,13 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               />
 
               {/* Checkout Form */}
-              <BagNutrition lines={items}/>
-              <form onChange={begin} id="sk-checkout-form" onSubmit={handleCheckout} className="space-y-4">
+              <BagNutrition lines={items} />
+              <form
+                onChange={begin}
+                id="sk-checkout-form"
+                onSubmit={handleCheckout}
+                className="space-y-4"
+              >
                 {error && (
                   <div
                     role="alert"
@@ -507,16 +925,91 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   </div>
                 )}
 
+                {/* Pickup vs Delivery Choice */}
+                {orderType !== 'popup_preorder' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1B1718] mb-1.5">
+                      Monday Fulfillment Method *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setFulfillmentMethod('pickup')}
+                        className={`min-h-[54px] rounded-2xl border px-3 py-2 text-left transition-colors flex items-center gap-2.5 ${
+                          fulfillmentMethod === 'pickup'
+                            ? 'bg-[#1B1718] border-[#1B1718] text-white'
+                            : 'bg-white border-[#E8DFE0] text-[#1B1718] hover:bg-[#FDF3F5]'
+                        }`}
+                      >
+                        <Store
+                          className={`w-4 h-4 shrink-0 ${
+                            fulfillmentMethod === 'pickup'
+                              ? 'text-[#F6B3C7]'
+                              : 'text-[#C91852]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold leading-tight">
+                            Pickup
+                          </p>
+                          <p
+                            className={`text-[10px] ${
+                              fulfillmentMethod === 'pickup'
+                                ? 'text-[#D6C5CB]'
+                                : 'text-[#625A5C]'
+                            }`}
+                          >
+                            Mondays · Free
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFulfillmentMethod('delivery')}
+                        className={`min-h-[54px] rounded-2xl border px-3 py-2 text-left transition-colors flex items-center gap-2.5 ${
+                          fulfillmentMethod === 'delivery'
+                            ? 'bg-[#C91852] border-[#C91852] text-white'
+                            : 'bg-white border-[#E8DFE0] text-[#1B1718] hover:bg-[#FDF3F5]'
+                        }`}
+                      >
+                        <Truck
+                          className={`w-4 h-4 shrink-0 ${
+                            fulfillmentMethod === 'delivery'
+                              ? 'text-[#FDE4EC]'
+                              : 'text-[#C91852]'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold leading-tight">
+                            Delivery
+                          </p>
+                          <p
+                            className={`text-[10px] ${
+                              fulfillmentMethod === 'delivery'
+                                ? 'text-[#FDE4EC]'
+                                : 'text-[#625A5C]'
+                            }`}
+                          >
+                            Mondays · $10 / Free $100+
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Order Category */}
                 <div>
                   <label className="block text-xs font-semibold text-[#1B1718] mb-1.5">
-                    Order Type
+                    Order Category
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {(
                       [
-                        ['menu_pickup', 'Pickup'],
-                        ['popup_preorder', 'Pop-Up'],
+                        ['menu_pickup', 'Weekly Menu'],
                         ['meal_prep', 'Meal Prep'],
+                        ['popup_preorder', 'Pop-Up'],
                       ] as Array<[OrderType, string]>
                     ).map(([type, label]) => (
                       <button
@@ -534,6 +1027,206 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                     ))}
                   </div>
                 </div>
+
+                {/* Delivery Address & Profile 15-Mile Radius Cross-Check */}
+                {effectiveFulfillment === 'delivery' && (
+                  <div className="rounded-2xl bg-white border border-[#EBC8D3] p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#1B1718] inline-flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#C91852]" />
+                        <span>Monday Delivery Address</span>
+                      </p>
+                      <span className="text-[10px] font-semibold text-[#4E632B]">
+                        Philly &amp; South Jersey
+                      </span>
+                    </div>
+
+                    {/* Profile Quick-Pick Chips (Home / Work / Custom) */}
+                    {user && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {hasSavedHome && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectProfileAddress('home')}
+                            className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                              addressLabel === 'home' &&
+                              profileCrossCheck.matchedLabel === 'home'
+                                ? 'bg-[#1B1718] text-white'
+                                : 'bg-[#FDF3F5] border border-[#EBC8D3] text-[#1B1718]'
+                            }`}
+                          >
+                            <Home className="w-3 h-3" />
+                            <span>Saved Home</span>
+                          </button>
+                        )}
+                        {hasSavedWork && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectProfileAddress('work')}
+                            className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                              addressLabel === 'work' &&
+                              profileCrossCheck.matchedLabel === 'work'
+                                ? 'bg-[#1B1718] text-white'
+                                : 'bg-[#FDF3F5] border border-[#EBC8D3] text-[#1B1718]'
+                            }`}
+                          >
+                            <Briefcase className="w-3 h-3" />
+                            <span>Saved Work</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleSelectProfileAddress('custom')}
+                          className={`min-h-[32px] px-3 rounded-full text-[11px] font-semibold transition-colors ${
+                            !profileCrossCheck.matchedLabel
+                              ? 'bg-[#1B1718] text-white'
+                              : 'bg-white border border-[#E8DFE0] text-[#5C5255]'
+                          }`}
+                        >
+                          {hasSavedHome || hasSavedWork
+                            ? 'Other Address'
+                            : 'Enter Address'}
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="space-y-2.5">
+                      <input
+                        type="text"
+                        required
+                        maxLength={140}
+                        aria-label="Delivery street address"
+                        value={deliveryAddress.street}
+                        onChange={(e) =>
+                          setDeliveryAddress((prev) => ({
+                            ...prev,
+                            street: e.target.value,
+                          }))
+                        }
+                        placeholder="Street address (e.g., 123 Market St)"
+                        className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+                      />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          maxLength={40}
+                          aria-label="Apartment or suite"
+                          value={deliveryAddress.unit || ''}
+                          onChange={(e) =>
+                            setDeliveryAddress((prev) => ({
+                              ...prev,
+                              unit: e.target.value,
+                            }))
+                          }
+                          placeholder="Apt / Suite (opt.)"
+                          className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+                        />
+                        <input
+                          type="text"
+                          required
+                          maxLength={80}
+                          aria-label="Delivery city"
+                          value={deliveryAddress.city}
+                          onChange={(e) =>
+                            setDeliveryAddress((prev) => ({
+                              ...prev,
+                              city: e.target.value,
+                            }))
+                          }
+                          placeholder="City"
+                          className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          aria-label="Delivery state"
+                          value={deliveryAddress.state || 'PA'}
+                          onChange={(e) =>
+                            setDeliveryAddress((prev) => ({
+                              ...prev,
+                              state: e.target.value,
+                            }))
+                          }
+                          className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm"
+                        >
+                          <option value="PA">PA</option>
+                          <option value="NJ">NJ</option>
+                          <option value="DE">DE</option>
+                        </select>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          maxLength={5}
+                          aria-label="Delivery ZIP code"
+                          value={deliveryAddress.zip}
+                          onChange={(e) =>
+                            setDeliveryAddress((prev) => ({
+                              ...prev,
+                              zip: e.target.value
+                                .replace(/\D/g, '')
+                                .slice(0, 5),
+                            }))
+                          }
+                          placeholder="5-digit ZIP"
+                          className="w-full min-h-[40px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-sm tabular-nums"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Live 15-Mile Radius + Profile Cross-Check Banner */}
+                    {pricing.radius && (
+                      <div
+                        className={`rounded-xl border px-3 py-2 text-[11px] space-y-1 ${
+                          !pricing.radius.valid
+                            ? 'bg-[#FCF9F7] border-[#E8DFE0] text-[#5C5255]'
+                            : pricing.radius.withinRadius
+                            ? 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
+                            : 'bg-[#FDF3F5] border-[#EBC8D3] text-[#A51141]'
+                        }`}
+                      >
+                        <p className="font-semibold flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          <span>{pricing.radius.zoneLabel}</span>
+                        </p>
+                        {user && (
+                          <p className="opacity-90">
+                            {profileCrossCheck.summary}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Save new/updated delivery address to user profile */}
+                    {user && !profileCrossCheck.verifiedFromProfile && (
+                      <div className="pt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#5C5255]">
+                        <span className="font-semibold text-[#1B1718]">
+                          Save to profile:
+                        </span>
+                        {(
+                          [
+                            ['home', 'Save as Home'],
+                            ['work', 'Save as Work'],
+                            ['none', 'Don’t save'],
+                          ] as const
+                        ).map(([slot, label]) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => setSaveToProfileSlot(slot)}
+                            className={`px-2.5 py-1 rounded-full font-semibold border transition-colors ${
+                              saveToProfileSlot === slot
+                                ? 'bg-[#1B1718] border-[#1B1718] text-white'
+                                : 'bg-[#FCF9F7] border-[#E8DFE0] text-[#5C5255]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {orderType === 'popup_preorder' && (
                   <div>
@@ -565,8 +1258,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       </select>
                     ) : (
                       <p className="text-xs text-[#625A5C] rounded-xl bg-white border border-[#E8DFE0] p-3">
-                        No pop-up events currently have preorders open. Switch to
-                        Pickup or Meal Prep to submit your request.
+                        No pop-up events currently have preorders open. Switch
+                        to Weekly Menu or Meal Prep for Monday pickup or
+                        delivery.
                       </p>
                     )}
                   </div>
@@ -627,21 +1321,43 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       />
                     </div>
                   </div>
-                  <div>
-                    <label
-                      htmlFor="cart-date"
-                      className="block text-xs font-semibold text-[#1B1718] mb-1"
-                    >
-                      Preferred Pickup Date (Optional)
-                    </label>
-                    <input
-                      id="cart-date"
-                      type="date"
-                      value={preferredDate}
-                      onChange={(e) => setPreferredDate(e.target.value)}
-                      className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-sm tabular-nums"
-                    />
-                  </div>
+
+                  {/* Monday Date Selector */}
+                  {orderType !== 'popup_preorder' && (
+                    <div>
+                      <label
+                        htmlFor="cart-date"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#1B1718] mb-1"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-[#C91852]" />
+                        <span>
+                          Monday{' '}
+                          {effectiveFulfillment === 'delivery'
+                            ? 'Delivery'
+                            : 'Pickup'}{' '}
+                          Date *
+                        </span>
+                      </label>
+                      <select
+                        id="cart-date"
+                        required
+                        value={preferredDate || defaultMondayIso}
+                        onChange={(e) => setPreferredDate(e.target.value)}
+                        className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-sm text-[#1B1718]"
+                      >
+                        {mondayOptions.map((opt) => (
+                          <option key={opt.iso} value={opt.iso}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-[11px] text-[#625A5C]">
+                        All weekly order pick-ups and deliveries take place on
+                        Mondays.
+                      </p>
+                    </div>
+                  )}
+
                   {orderType !== 'popup_preorder' &&
                     pickupWindowOptions.length > 0 && (
                       <div>
@@ -649,7 +1365,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           htmlFor="cart-pickup-window"
                           className="block text-xs font-semibold text-[#1B1718] mb-1"
                         >
-                          {limited?'Pickup window (required)':'Preferred pickup window (optional)'}
+                          {limited
+                            ? `Monday ${
+                                effectiveFulfillment === 'delivery'
+                                  ? 'delivery'
+                                  : 'pickup'
+                              } window (required)`
+                            : `Preferred Monday ${
+                                effectiveFulfillment === 'delivery'
+                                  ? 'delivery'
+                                  : 'pickup'
+                              } window (optional)`}
                         </label>
                         <select
                           id="cart-pickup-window"
@@ -657,36 +1383,77 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           onChange={(e) => setPickupWindow(e.target.value)}
                           className="w-full min-h-[42px] rounded-xl border border-[#E8DFE0] bg-white px-3 text-xs text-[#1B1718]"
                         >
-                          <option value="">{limited?'Choose a pickup window':'Any available pickup window'}</option>
+                          <option value="">
+                            {limited
+                              ? 'Choose a window'
+                              : 'Any available Monday window'}
+                          </option>
                           {pickupWindowOptions.map((slot) => (
-                            <option key={slot} value={slot} disabled={cycle.slots[slot]===0}>
-                              {slot} {limited?' · '+cycle.slots[slot]+' left':''}
+                            <option
+                              key={slot}
+                              value={slot}
+                              disabled={cycle.slots[slot] === 0}
+                            >
+                              {slot} {limited ? ' · ' + cycle.slots[slot] + ' left' : ''}
                             </option>
                           ))}
                         </select>
                       </div>
                     )}
-                  {user&&<div className="space-y-2 text-sm">
-                    <label className="block">Friend’s referral code (optional)
-                    <input className="w-full rounded-xl border p-3" value={invite} maxLength={14} onChange={e=>setInvite(e.target.value.trim().toUpperCase())}/></label>
-                    <label><input type="checkbox" checked={birthday} onChange={e=>setBirthday(e.target.checked)}/> It’s my birthday month. Request reward review.</label>
-                    <p className="text-xs">Requests appear in order notes. Kate verifies eligibility after payment. No instant discount.</p>
-                  </div>}
+
+                  {user && (
+                    <div className="space-y-2 text-sm">
+                      <label className="block text-xs font-semibold text-[#1B1718]">
+                        Friend’s referral code (optional)
+                        <input
+                          className="mt-1 w-full rounded-xl border border-[#E8DFE0] bg-white p-2.5 text-sm"
+                          value={invite}
+                          maxLength={14}
+                          onChange={(e) =>
+                            setInvite(e.target.value.trim().toUpperCase())
+                          }
+                        />
+                      </label>
+                      <label className="flex items-center gap-2 text-xs text-[#1B1718]">
+                        <input
+                          type="checkbox"
+                          checked={birthday}
+                          onChange={(e) => setBirthday(e.target.checked)}
+                          className="accent-[#C91852]"
+                        />
+                        <span>
+                          It’s my birthday month. Request reward review.
+                        </span>
+                      </label>
+                      <p className="text-[11px] text-[#625A5C]">
+                        Requests appear in order notes. Kate verifies
+                        eligibility after payment. No instant discount.
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Notes Section */}
                   <div>
                     <label
                       htmlFor="cart-notes"
                       className="block text-xs font-semibold text-[#1B1718] mb-1"
                     >
-                      Allergies or Pickup Notes
+                      {effectiveFulfillment === 'delivery'
+                        ? 'Delivery Instructions, Allergies & Order Notes'
+                        : 'Pickup Notes, Allergies & Special Requests'}
                     </label>
                     <textarea
                       id="cart-notes"
-                      rows={2}
+                      rows={3}
                       maxLength={1000}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       className="w-full rounded-xl border border-[#E8DFE0] bg-white p-3 text-sm"
-                      placeholder="Optional dietary notes or timing requests…"
+                      placeholder={
+                        effectiveFulfillment === 'delivery'
+                          ? 'Gate/buzzer code, porch or lobby drop-off instructions, allergies, or timing notes…'
+                          : 'Dietary allergies, preferred Monday pickup timing, or order requests…'
+                      }
                     />
                   </div>
                 </div>
@@ -700,10 +1467,20 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
             <button
               type="submit"
               form="sk-checkout-form"
-              disabled={submitting}
-              className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-60"
+              disabled={submitting || !pricing.meetsMinimum}
+              className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-55"
             >
-              {submitting ? 'Submitting Order…' : netTotalCents > 0 ? 'Continue to payment' : 'Submit request'}
+              {submitting
+                ? 'Submitting Order…'
+                : !pricing.meetsMinimum
+                ? `Add ${formatCurrencyCents(
+                    pricing.minimumShortfallCents
+                  )} more ($50.00 min)`
+                : pricing.totalCents > 0
+                ? `Continue to payment · ${formatCurrencyCents(
+                    pricing.totalCents
+                  )}`
+                : 'Submit request'}
             </button>
           </div>
         )}

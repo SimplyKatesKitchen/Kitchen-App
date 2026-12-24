@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { edge, host, legacy, pages } from "./hosts.mjs";
+import { edge, host, legacy, pages, primary } from "./hosts.mjs";
 import worker from "../cloudflare/ask-kate/worker.mjs";
 import {
   base64UrlDecode,
@@ -31,6 +31,8 @@ import {
 } from "../src/lib/dmHelpers.ts";
 
 // 1. Deployment host allowlist checks
+assert.equal(host(primary), "https://simplykateskitchen.com/");
+assert.equal(host("https://www.simplykateskitchen.com/"), "https://www.simplykateskitchen.com/");
 assert.equal(host(pages), "https://simply-kates-kitchen.pages.dev/");
 assert.equal(host(edge), "https://simply-kates-kitchen.mynewline2025s.workers.dev/");
 assert.equal(host(legacy), "https://simplykateskitchen.github.io/Kitchen-App/");
@@ -40,9 +42,9 @@ assert.throws(() => host("https://evil.example.com/"));
 // 2. Multi-origin strict allowlist & workers.dev canonical redirect in Worker
 const multiOriginEnv = {
   ENABLED: "true",
-  CANONICAL_ORIGIN: "https://simply-kates-kitchen.pages.dev",
+  CANONICAL_ORIGIN: "https://simplykateskitchen.com",
   KITCHEN_ORIGIN:
-    "https://simply-kates-kitchen.mynewline2025s.workers.dev, https://simply-kates-kitchen.pages.dev, https://simplykateskitchen.shop",
+    "https://simplykateskitchen.com, https://www.simplykateskitchen.com, https://simply-kates-kitchen.mynewline2025s.workers.dev, https://simply-kates-kitchen.pages.dev, https://simplykateskitchen.shop",
   AI: { run: async () => ({ response: "Fresh weekly meals are listed on the Weekly Menu page." }) },
   LIMITER: { limit: async () => ({ success: true }) },
 };
@@ -54,7 +56,7 @@ const redirectRes = await worker.fetch(
 assert.equal(redirectRes.status, 301);
 assert.equal(
   redirectRes.headers.get("Location"),
-  "https://simply-kates-kitchen.pages.dev/discover/menu/?ref=qr"
+  "https://simplykateskitchen.com/discover/menu/?ref=qr"
 );
 
 const swUnregRes = await worker.fetch(
@@ -65,12 +67,14 @@ assert.equal(swUnregRes.status, 200);
 assert.ok((await swUnregRes.text()).includes("unregister"));
 
 for (const allowedOrigin of [
+  "https://simplykateskitchen.com",
+  "https://www.simplykateskitchen.com",
   "https://simply-kates-kitchen.mynewline2025s.workers.dev",
   "https://simply-kates-kitchen.pages.dev",
   "https://simplykateskitchen.shop",
 ]) {
   const res = await worker.fetch(
-    new Request("https://simply-kates-kitchen.pages.dev/api/health", {
+    new Request("https://simplykateskitchen.com/api/health", {
       headers: { Origin: allowedOrigin },
     }),
     multiOriginEnv
@@ -458,8 +462,8 @@ assert.equal(unauthPushRes.status, 403);
 // Pages Function routes /api/push-key locally when Pages VAPID keys are configured (even with API_WORKER bound)
 let workerWasCalledForPush = false;
 const pagesPushKeyRes = await onRequest({
-  request: new Request("https://simply-kates-kitchen.pages.dev/api/push-key", {
-    headers: { Origin: "https://simply-kates-kitchen.pages.dev" },
+  request: new Request("https://simplykateskitchen.com/api/push-key", {
+    headers: { Origin: "https://simplykateskitchen.com" },
   }),
   env: {
     VAPID_PUBLIC_KEY: vapidKeys.publicKey,

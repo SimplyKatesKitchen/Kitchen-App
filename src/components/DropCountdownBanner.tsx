@@ -64,7 +64,7 @@ export const DropCountdownBanner: React.FC<DropCountdownBannerProps> = ({
     const url =
       typeof window !== 'undefined'
         ? `${window.location.origin}${window.location.pathname}#/menu`
-        : 'https://simply-kates-kitchen.pages.dev/#/menu';
+        : 'https://simplykateskitchen.com/#/menu';
 
     const ics = buildDropReminderIcs({
       title,

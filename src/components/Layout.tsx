@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../context/AppDataContext';
 import { useCart } from '../context/CartContext';
 import { AUTHENTIC_MEDIA, FUTURE_ROADMAP_MODULES } from '../lib/constants';
+import { resolveServiceArea } from '../lib/delivery';
 import {
   buildUserNotifications,
   loadReadUserNotifIds,
@@ -621,10 +622,12 @@ export const Layout: React.FC<LayoutProps> = ({
                   </li>
                 )}
                 {siteConfig.contactPhone && <li>{siteConfig.contactPhone}</li>}
-                {siteConfig.serviceArea && <li>{siteConfig.serviceArea}</li>}
-                {siteConfig.operatingHours && (
-                  <li className="whitespace-pre-line">{siteConfig.operatingHours}</li>
-                )}
+                <li className="font-medium text-[#F7C7D6]">
+                  {resolveServiceArea(siteConfig.serviceArea)}
+                </li>
+                <li className="whitespace-pre-line">
+                  {siteConfig.operatingHours || 'Order Pick-up & Delivery: Mondays'}
+                </li>
                 {siteConfig.websiteUrl && (
                   <li>
                     <a

@@ -146,7 +146,10 @@ function summarizeSnapshot(snapshot, activeTab) {
 }
 
 function parseAllowedOrigins(raw) {
-  const source = typeof raw === "string" && raw.trim() ? raw : "https://simplykateskitchen.github.io";
+  const source =
+    typeof raw === "string" && raw.trim()
+      ? raw
+      : "https://simplykateskitchen.com,https://www.simplykateskitchen.com,https://simplykateskitchen.github.io";
   const set = new Set();
   for (const part of source.split(",")) {
     const trimmed = part.trim().replace(/\/+$/, "");

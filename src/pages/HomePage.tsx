@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Calendar, ChefHat, Instagram, Star, Utensils } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { AUTHENTIC_MEDIA, EVENT_TYPE_LABELS } from '../lib/constants';
+import { resolveServiceArea } from '../lib/delivery';
 import { formatEventDate, formatPrice } from '../lib/validation';
 import { SmartImage } from '../components/SmartImage';
 import { PWAInstallButton } from '../components/PWAControls';
@@ -117,13 +118,16 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             <div className="lg:col-span-5 flex flex-col justify-center">
               <p className="rule-hairline text-xs font-semibold text-[#4E632B] tracking-wide mb-5">
-                Simply Kate&apos;s LLC
+                Simply Kate&apos;s LLC · {resolveServiceArea(siteConfig.serviceArea)}
               </p>
               <h1 className="font-display text-5xl sm:text-6xl lg:text-[4.5rem] font-semibold leading-[1.02] tracking-tight text-[#1B1718]">
                 {siteConfig.tagline}
               </h1>
               <p className="mt-6 text-base text-[#5C5255] leading-relaxed max-w-lg">
                 {siteConfig.aboutStory}
+              </p>
+              <p className="mt-3 text-xs font-medium text-[#4E632B]">
+                Order Pick-up &amp; Delivery: Mondays · $50 minimum · $10 local delivery (free over $100 within 15 mi)
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">

@@ -45,6 +45,13 @@ import {
   handleFirestoreError,
 } from '../lib/firebase';
 import { clampText, generateOrderNumber, LIMITS, sanitizeId } from '../lib/validation';
+import {
+  calculateOrderPricing,
+  isCompleteSavedAddress,
+  MIN_ORDER_CENTS,
+  normalizeSavedAddress,
+  validateSavedAddress,
+} from '../lib/delivery';
 import type {
   AdminCollectionHealth,
   AdminCollectionKey,
@@ -55,9 +62,11 @@ import type {
   CateringPaymentStatus,
   CustomerOrder,
   CustomerReview,
+  DeliveryAddressLabel,
   DietaryTag,
   EventRsvp,
   EventType,
+  FulfillmentMethod,
   GiftCard,
   GiftCardPaymentStatus,
   GiftCardStatus,
@@ -83,6 +92,7 @@ import type {
   ReviewStatus,
   RewardAward,
   RewardsAccount,
+  SavedAddress,
   SiteConfig,
   StaffNote,
   StaffNoteTarget,
@@ -186,6 +196,13 @@ export interface MediaAssetDraft {
 
 export interface OrderDraft {
   orderType: OrderType;
+  fulfillmentMethod?: FulfillmentMethod;
+  deliveryFeeCents?: number | null;
+  deliveryAddressLabel?: DeliveryAddressLabel | null;
+  deliveryAddress?: SavedAddress | null;
+  deliveryDistanceMiles?: number | null;
+  deliveryOutsideRadius?: boolean | null;
+  deliveryRadiusVerifiedFromProfile?: boolean | null;
   eventId?: string;
   eventTitle?: string;
   customerName: string;
@@ -2394,17 +2411,67 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
 
-      const estimatedNetSubtotal = Math.max(
-        0,
-        rawSubtotalCents - (resolvedDiscountCents ?? 0)
-      );
+      if (rawSubtotalCents < MIN_ORDER_CENTS) {
+        throw new Error('All orders require a $50.00 minimum before delivery fees.');
+      }
 
-      if (estimatedNetSubtotal !== draft.subtotalCents || computedHasUnpriced ||
-          draft.items.length > 4 || (draft.promoCode && !promoId)) throw new Error('Review order totals.');
-      const payload = {
-        ...(promoId ? {promoId} : {}),
+      const fulfillmentMethod: FulfillmentMethod =
+        draft.fulfillmentMethod === 'delivery' && draft.orderType !== 'popup_preorder'
+          ? 'delivery'
+          : 'pickup';
+
+      let normalizedDeliveryAddress: SavedAddress | null = null;
+      if (fulfillmentMethod === 'delivery') {
+        const addrErr = validateSavedAddress(draft.deliveryAddress, 'Delivery address');
+        normalizedDeliveryAddress = normalizeSavedAddress(draft.deliveryAddress);
+        if (addrErr || !isCompleteSavedAddress(normalizedDeliveryAddress)) {
+          throw new Error(
+            addrErr || 'Please enter a complete delivery street, city, state, and 5-digit ZIP code.'
+          );
+        }
+      }
+
+      const pricing = calculateOrderPricing({
+        foodSubtotalCents: rawSubtotalCents,
+        discountCents: resolvedDiscountCents ?? 0,
+        fulfillmentMethod,
+        deliveryZip: normalizedDeliveryAddress?.zip ?? null,
+      });
+
+      const estimatedNetSubtotal = pricing.totalCents;
+
+      if (
+        estimatedNetSubtotal !== draft.subtotalCents ||
+        computedHasUnpriced ||
+        draft.items.length > 4 ||
+        (draft.promoCode && !promoId)
+      ) {
+        throw new Error('Review order totals.');
+      }
+
+      const payload: Record<string, unknown> = {
+        ...(promoId ? { promoId } : {}),
         orderNumber,
         orderType: draft.orderType,
+        fulfillmentMethod,
+        deliveryFeeCents: fulfillmentMethod === 'delivery' ? pricing.deliveryFeeCents : 0,
+        deliveryAddressLabel:
+          fulfillmentMethod === 'delivery'
+            ? draft.deliveryAddressLabel || 'custom'
+            : null,
+        deliveryAddress: normalizedDeliveryAddress,
+        deliveryDistanceMiles:
+          fulfillmentMethod === 'delivery' && pricing.radius?.miles !== null
+            ? pricing.radius?.miles ?? null
+            : null,
+        deliveryOutsideRadius:
+          fulfillmentMethod === 'delivery'
+            ? Boolean(pricing.radius?.outsideRadius)
+            : false,
+        deliveryRadiusVerifiedFromProfile:
+          fulfillmentMethod === 'delivery'
+            ? Boolean(draft.deliveryRadiusVerifiedFromProfile)
+            : false,
         eventId: clampText(draft.eventId, 128),
         eventTitle: clampText(draft.eventTitle, 140),
         customerName: clampText(draft.customerName, LIMITS.customerName),
@@ -2425,7 +2492,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: serverTimestamp(),
       };
       try {
-        await reserve(id,payload); track('order');
+        await reserve(id, payload);
+        track('order');
         if (user?.uid) refreshCustomerData().catch(() => {});
         if (isAdmin) refreshAdminData().catch(() => {});
         return orderNumber;

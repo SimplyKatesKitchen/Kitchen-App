@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import { FUTURE_ROADMAP_MODULES } from '../../lib/constants';
+import { countWeeklyDeliveries } from '../../lib/delivery';
 import { formatCurrencyCents } from '../../lib/validation';
 import type { AdminCollectionKey } from '../../types';
 import {
@@ -219,6 +220,8 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   const handledInboxItems =
     totalInboxItems - pendingReviewCount - openInquiryCount;
 
+  const weeklyDeliveries = countWeeklyDeliveries(orders);
+
   const stats: Array<{
     label: string;
     value: string | number;
@@ -226,6 +229,13 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     tab: AdminTabKey;
     accent: string;
   }> = [
+    {
+      label: 'Deliveries Required This Week',
+      value: weeklyDeliveries.thisWeekDeliveries,
+      detail: `${weeklyDeliveries.targetMondayLabel} · ${weeklyDeliveries.thisWeekWithinRadius} local, ${weeklyDeliveries.thisWeekExtendedRadius} >15 mi`,
+      tab: 'orders',
+      accent: 'text-[#C91852]',
+    },
     {
       label: 'Open Orders & Preorders',
       value: openOrderCount,

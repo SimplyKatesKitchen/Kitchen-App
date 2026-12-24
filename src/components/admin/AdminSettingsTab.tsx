@@ -242,17 +242,17 @@ export const AdminSettingsTab: React.FC = () => {
         </h3>
         <ul className="list-disc list-inside space-y-1.5 leading-relaxed">
           <li>
-            Primary production storefront runs at root on Cloudflare Workers:{' '}
-            <strong className="text-[#1F1D1E]">https://simply-kates-kitchen.mynewline2025s.workers.dev/</strong>.
+            Primary production storefront runs at root on Cloudflare Pages:{' '}
+            <strong className="text-[#1F1D1E]">https://simplykateskitchen.com/</strong>.
           </li>
           <li>
-            Legacy GitHub Pages (<strong className="text-[#1F1D1E]">simplykateskitchen.github.io/Kitchen-App/</strong>) acts strictly as a forwarding mirror and unregisters old service workers after live Cloudflare uptime checks pass.
+            Legacy GitHub Pages (<strong className="text-[#1F1D1E]">simplykateskitchen.github.io/Kitchen-App/</strong>) acts strictly as a forwarding mirror and unregisters old service workers after live uptime checks pass.
           </li>
           <li>
             After publishing major menu changes, trigger a Cloudflare production rebuild so static <code className="text-xs">/discover/</code> search pages and sitemaps stay fresh (the live app itself reads Firestore immediately).
           </li>
           <li>
-            When Kate is ready to connect <strong className="text-[#1F1D1E]">simplykateskitchen.shop</strong>, attach the custom domain in Cloudflare, add it to Firebase Authorized Domains, and keep DNS untouched until ready.
+            Production Web Push signing credentials are managed server-side in Cloudflare Pages and remain optional during local development previews.
           </li>
           <li>
             Square and Venmo remain manual checkout links until Kate explicitly completes Square Merchant OAuth authorization.

@@ -1,10 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Briefcase, Home, Search } from 'lucide-react';
 import { useAppData } from '../../context/AppDataContext';
 import {
   AUTHORIZED_ADMIN_EMAILS,
   getAdminRoleTitle,
 } from '../../lib/constants';
+import {
+  estimateDistanceFromKitchenMiles,
+  formatAddressSingleLine,
+  isCompleteSavedAddress,
+} from '../../lib/delivery';
 import { UserAvatar } from '../UserAvatar';
 
 const PAGE_SIZE = 25;
@@ -24,6 +29,8 @@ export const AdminCustomersTab: React.FC = () => {
         customer.email,
         customer.phone,
         customer.dietaryNotes,
+        formatAddressSingleLine(customer.homeAddress),
+        formatAddressSingleLine(customer.workAddress),
       ]
         .filter(Boolean)
         .join(' ')
@@ -157,6 +164,63 @@ export const AdminCustomersTab: React.FC = () => {
                         <p className="text-xs text-[#8F8588] mt-1">
                           Notes: {customer.dietaryNotes}
                         </p>
+                      )}
+                      {(isCompleteSavedAddress(customer.homeAddress) ||
+                        isCompleteSavedAddress(customer.workAddress)) && (
+                        <div className="mt-2 space-y-1 text-xs">
+                          {isCompleteSavedAddress(customer.homeAddress) && (() => {
+                            const r = estimateDistanceFromKitchenMiles(
+                              customer.homeAddress.zip
+                            );
+                            return (
+                              <p className="text-[#4E4649] flex flex-wrap items-center gap-1.5">
+                                <Home className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
+                                <strong className="text-[#1F1D1E]">Home:</strong>
+                                <span>
+                                  {formatAddressSingleLine(customer.homeAddress)}
+                                </span>
+                                {r.valid && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                      r.withinRadius
+                                        ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                                        : 'bg-[#FDF3F5] text-[#A51141]'
+                                    }`}
+                                  >
+                                    {r.miles !== null ? `~${r.miles} mi · ` : ''}
+                                    {r.withinRadius ? '≤15 mi' : '>15 mi (+$10)'}
+                                  </span>
+                                )}
+                              </p>
+                            );
+                          })()}
+                          {isCompleteSavedAddress(customer.workAddress) && (() => {
+                            const r = estimateDistanceFromKitchenMiles(
+                              customer.workAddress.zip
+                            );
+                            return (
+                              <p className="text-[#4E4649] flex flex-wrap items-center gap-1.5">
+                                <Briefcase className="w-3.5 h-3.5 text-[#4E632B] shrink-0" />
+                                <strong className="text-[#1F1D1E]">Work:</strong>
+                                <span>
+                                  {formatAddressSingleLine(customer.workAddress)}
+                                </span>
+                                {r.valid && (
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                      r.withinRadius
+                                        ? 'bg-[#EEF2E6] text-[#3C4D20]'
+                                        : 'bg-[#FDF3F5] text-[#A51141]'
+                                    }`}
+                                  >
+                                    {r.miles !== null ? `~${r.miles} mi · ` : ''}
+                                    {r.withinRadius ? '≤15 mi' : '>15 mi (+$10)'}
+                                  </span>
+                                )}
+                              </p>
+                            );
+                          })()}
+                        </div>
                       )}
                     </div>
                   </div>

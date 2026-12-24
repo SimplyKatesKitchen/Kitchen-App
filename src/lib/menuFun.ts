@@ -511,7 +511,7 @@ export function buildDropReminderIcs(input: {
   const start = input.startDate;
   const end = new Date(start.getTime() + durationMs);
   const now = new Date();
-  const uid = `sk-drop-${start.getTime()}@simply-kates-kitchen.pages.dev`;
+  const uid = `sk-drop-${start.getTime()}@simplykateskitchen.com`;
 
   const lines = [
     'BEGIN:VCALENDAR',

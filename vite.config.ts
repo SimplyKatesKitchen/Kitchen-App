@@ -16,9 +16,9 @@ const appVersion = process.env.npm_package_version || '1.0.0';
 const buildTimestamp = new Date().toISOString();
 
 export default defineConfig(({ command }) => {
-  // Default production builds to the official GitHub Pages repository path.
-  // Override with VITE_BASE_PATH="/" when deploying to a custom domain.
-  const defaultBase = command === 'build' ? '/Kitchen-App/' : '/';
+  // Default to root '/' for our primary production domain (https://simplykateskitchen.com).
+  // GitHub Pages workflow explicitly overrides with VITE_BASE_PATH="/Kitchen-App/".
+  const defaultBase = '/';
   const basePath = normalizeBasePath(process.env.VITE_BASE_PATH || defaultBase);
   const joinBase = (asset: string) =>
     `${basePath}${asset.replace(/^\/+/, '')}`.replace(/\/+/g, '/');
@@ -59,7 +59,7 @@ export default defineConfig(({ command }) => {
           theme_color: '#FDF4F6',
           background_color: '#000000',
           display: 'standalone',
-          display_override: ['standalone', 'minimal-ui'],
+          display_override: ['standalone'],
           orientation: 'any',
           start_url: basePath,
           scope: basePath,

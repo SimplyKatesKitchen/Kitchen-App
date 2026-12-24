@@ -33,7 +33,7 @@ export default function MarketingCenter(){
  const {user}=useAuth(),data=useAppData(),cycle=useCycle()
  const [tab,setTab]=useState(0),[copy,setCopy]=useState<Copy>(blank),[due,date]=useState(''),[brief,describe]=useState('')
  const [rows,ledger]=useState<Campaign[]>([]),[events,measure]=useState<Signal[]>([]),[subs,list]=useState<PushSubscriptionRecord[]>([])
- const [people,profilesLoaded]=useState<UserProfile[]>([]),[busy,working]=useState(false),[msg,note]=useState(''),[ready,connect]=useState(false),[loaded,load]=useState(false)
+ const [people,profilesLoaded]=useState<UserProfile[]>([]),[busy,working]=useState(false),[msg,note]=useState(''),[ready,connect]=useState(false),[preview,setPreview]=useState(false),[loaded,load]=useState(false)
  const [now,tick]=useState(Date.now),[approved,review]=useState(false)
  const lock=useRef(false),id=useRef(crypto.randomUUID()),top=useRef<HTMLDivElement>(null)
  function go(i:number){setTab(i);requestAnimationFrame(()=>top.current?.scrollIntoView({block:'start'}))}
@@ -47,7 +47,7 @@ export default function MarketingCenter(){
  async function refresh(){
   const [d,status]=await Promise.all([devices(),fetchVapidStatus(true)])
   const p=await profiles(d)
-  list(d);profilesLoaded(p);connect(status.configured);load(true)
+  list(d);profilesLoaded(p);connect(status.configured);setPreview(Boolean(status.previewMode));load(true)
   measure(await signals())
   return ''
  }
@@ -118,7 +118,7 @@ export default function MarketingCenter(){
  <button className={light} disabled={busy} onClick={()=>run(refresh)}><RefreshCw size={14}/>Refresh</button>
  <button className={primary} onClick={()=>go(1)}>Create campaign</button></div>
  <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{counts.map(([label,v],i)=><DigitalReadout key={label} label={label} value={loaded?v:'—'} tone={i%2?'sage':'berry'} onClick={()=>go(4)}/>)}</div>
- <p className="text-xs text-[#F6DDE6]">{loaded?(ready?'Push connected':'Push unavailable'):'Checking subscriptions…'} · {paused?'Sending paused':queue.length+' scheduled'} · {users(customers.filter(x=>x.topics.announcements))} customers opted into announcements</p>
+ <p className="text-xs text-[#F6DDE6]">{loaded?(ready?'Push connected':preview?'Preview mode (live push uses Cloudflare production)':'Push unavailable'):'Checking subscriptions…'} · {paused?'Sending paused':queue.length+' scheduled'} · {users(customers.filter(x=>x.topics.announcements))} customers opted into announcements</p>
  </section>
  <nav aria-label="Marketing sections" className="flex gap-2 flex-wrap">{tabs.map((t,i)=><button key={t} aria-pressed={tab===i} className={tab===i?primary:light} onClick={()=>go(i)}>{t}</button>)}</nav>
  <div role="status" className="text-sm font-semibold text-[#902046] break-words">{busy?'Working…':msg}</div>

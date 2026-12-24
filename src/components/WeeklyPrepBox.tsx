@@ -167,7 +167,7 @@ async function renderStoryCardBlob(
   ctx.fillStyle = '#C91852';
   ctx.font = '700 30px "Plus Jakarta Sans", -apple-system, sans-serif';
   ctx.fillText(
-    `${handle}  ·  simply-kates-kitchen.pages.dev`,
+    `${handle}  ·  simplykateskitchen.com`,
     width / 2,
     1785
   );

@@ -16,6 +16,7 @@ import {
   type MacroQuickFilterId,
 } from '../lib/menuFun';
 import { formatCurrencyCents, formatPrice } from '../lib/validation';
+import { resolveServiceArea } from '../lib/delivery';
 import { DropCountdownBanner } from '../components/DropCountdownBanner';
 import { SmartImage } from '../components/SmartImage';
 import { SpinMenuModal } from '../components/SpinMenuModal';
@@ -173,7 +174,7 @@ export const WeeklyMenuPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7">
               <p className="rule-hairline text-xs font-semibold text-[#C91852] mb-2">
-                Weekly Menu
+                Weekly Menu · {resolveServiceArea(siteConfig.serviceArea)}
               </p>
               <h1 className="font-display text-4xl sm:text-5xl font-semibold text-[#1B1718]">
                 Freshly prepared weekly selections
@@ -182,7 +183,7 @@ export const WeeklyMenuPage: React.FC = () => {
                 Browse our current published offerings, ingredients, and
                 verified nutritional details.
                 {siteConfig.orderingEnabled
-                  ? ' Add items to your bag to submit a pickup or pop-up order request.'
+                  ? ' Pick-up & delivery for orders are Mondays ($50 minimum). Delivery is $10 (free over $100 within 15 miles; +$10 fee over 15 miles).'
                   : ' Online order requests are currently paused — check back for our next drop.'}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-2.5">

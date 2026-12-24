@@ -45,6 +45,7 @@ export interface PushSupportState {
 export interface VapidStatus {
   configured: boolean;
   publicKey: string | null;
+  previewMode?: boolean;
 }
 
 export interface AdminPushDispatchResult {
@@ -58,7 +59,38 @@ export interface AdminPushDispatchResult {
 
 let cachedVapidStatus: VapidStatus | null = null;
 
+const FIRST_PARTY_CLOUDFLARE_HOSTS = new Set([
+  'simplykateskitchen.com',
+  'www.simplykateskitchen.com',
+  'simply-kates-kitchen.pages.dev',
+  'simplykateskitchen.shop',
+  'www.simplykateskitchen.shop',
+]);
+
+function isPreviewRuntime(): boolean {
+  if (typeof import.meta !== 'undefined' && import.meta.env?.DEV) return true;
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  if (FIRST_PARTY_CLOUDFLARE_HOSTS.has(host) || host.endsWith('.pages.dev')) {
+    return false;
+  }
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.run.app') ||
+    host.endsWith('.usercontent.goog') ||
+    host.endsWith('.aistudio.google.com')
+  );
+}
+
 export function resolvePushApiUrl(path: '/api/push-key' | '/api/push'): string {
+  if (
+    typeof window !== 'undefined' &&
+    FIRST_PARTY_CLOUDFLARE_HOSTS.has(window.location.hostname.toLowerCase())
+  ) {
+    return path;
+  }
+
   const askKate =
     typeof import.meta !== 'undefined' && import.meta.env
       ? (import.meta.env.VITE_ASK_KATE_ENDPOINT as string | undefined)
@@ -178,28 +210,29 @@ export async function fetchVapidStatus(force = false): Promise<VapidStatus> {
       method: 'GET',
       cache: 'no-store',
     });
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const data = (await res.json()) as {
         configured?: boolean;
         publicKey?: string | null;
       };
       if (data.configured && typeof data.publicKey === 'string' && data.publicKey.length >= 40) {
-        cachedVapidStatus = { configured: true, publicKey: data.publicKey };
+        cachedVapidStatus = { configured: true, publicKey: data.publicKey, previewMode: false };
         return cachedVapidStatus;
       }
-      cachedVapidStatus = { configured: false, publicKey: null };
+      cachedVapidStatus = { configured: false, publicKey: null, previewMode: isPreviewRuntime() };
       return cachedVapidStatus;
     }
   } catch {
-    // Fall through cleanly
+    // Fall through cleanly in local development or preview environments
   }
 
   if (typeof envPub === 'string' && envPub.trim().length >= 40) {
-    cachedVapidStatus = { configured: true, publicKey: envPub.trim() };
+    cachedVapidStatus = { configured: true, publicKey: envPub.trim(), previewMode: false };
     return cachedVapidStatus;
   }
 
-  cachedVapidStatus = { configured: false, publicKey: null };
+  cachedVapidStatus = { configured: false, publicKey: null, previewMode: isPreviewRuntime() };
   return cachedVapidStatus;
 }
 
@@ -535,7 +568,7 @@ export async function sendAdminPushNotification(params: {
           targeted: matched.length,
           pruned: 0,
           serverConfigured: false,
-          error: 'Web Push server keys (VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY) are not configured on Cloudflare yet.',
+          error: 'Push delivery is inactive in this environment. Production push uses your configured Cloudflare Pages environment variables.',
         };
       }
 
