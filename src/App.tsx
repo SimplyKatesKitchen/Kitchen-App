@@ -2,7 +2,7 @@ import {arrival,syncPrivacy} from './lib/pushMetrics'
 import {view} from './lib/traffic'
 import {OrderUpdates,MetricsControl} from './components/OrderUpdates'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { AuthProvider } from './context/AuthContext';
 import { AppDataProvider } from './context/AppDataContext';
 import { CartProvider } from './context/CartContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -166,40 +166,34 @@ function RouterShell() {
     }
   };
 
-  if (!hasEntered) {
-    return (
-      <>
-        <SplashScreen onEnter={handleEnterSite} />
-        <ServiceWorkerUpdater />
-      </>
-    );
-  }
-
   return (
     <>
-      <OfflineBanner />
-      <Layout currentRoute={route} navigate={navigate}>
-        <OrderUpdates /><Suspense fallback={<p role="status" className="p-8 text-center">Loading page…</p>}>{renderPage()}</Suspense><MetricsControl />
-      </Layout>
-      <CartDrawer navigate={navigate} />
-      {route !== 'admin' && <AskKateDrawer navigate={navigate} />}
+      {!hasEntered ? (
+        <SplashScreen onEnter={handleEnterSite} />
+      ) : (
+        <>
+          <OfflineBanner />
+          <Layout currentRoute={route} navigate={navigate}>
+            <OrderUpdates /><Suspense fallback={<p role="status" className="p-8 text-center">Loading page…</p>}>{renderPage()}</Suspense><MetricsControl />
+          </Layout>
+          <CartDrawer navigate={navigate} />
+          {route !== 'admin' && <AskKateDrawer navigate={navigate} />}
+        </>
+      )}
       <ServiceWorkerUpdater />
     </>
   );
-}
-
-function Session() {
-  const { user, isAdmin } = useAuth();
-  return <AppDataProvider key={(user?.uid ?? 'guest') + ':' + isAdmin}>
-    <CartProvider><RouterShell /></CartProvider>
-  </AppDataProvider>;
 }
 
 export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <Session />
+        <AppDataProvider>
+          <CartProvider>
+            <RouterShell />
+          </CartProvider>
+        </AppDataProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

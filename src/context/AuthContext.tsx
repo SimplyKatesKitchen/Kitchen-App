@@ -226,76 +226,102 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     [user?.email, isAdmin]
   );
 
-  const ensureProfileLoaded = useCallback(async (firebaseUser: User, current: () => boolean) => {
-    const profilePath = `users/${firebaseUser.uid}`;
-    try {
-      const ref = doc(db, 'users', firebaseUser.uid);
-      const snap = await getDoc(ref);
-      if (!current()) return;
-      const cachedUsername = readCachedUsername(firebaseUser.uid);
-      const cachedPhoto = readCachedPhoto(firebaseUser.uid);
-      if (snap.exists()) {
-        const data = snap.data() as UserProfile;
-        const resolvedUsername = normalizeUsername(data.username) || cachedUsername;
-        if (resolvedUsername) writeCachedUsername(firebaseUser.uid, resolvedUsername);
-        const resolvedPhoto =
-          data.photoUrl !== undefined && data.photoUrl !== null
-            ? data.photoUrl
-            : cachedPhoto !== undefined
-            ? cachedPhoto
-            : null;
-        if (data.photoUrl !== undefined && data.photoUrl !== null) {
-          writeCachedPhoto(firebaseUser.uid, data.photoUrl);
-        }
-        setProfile({
-          ...data,
-          username: resolvedUsername || null,
-          photoUrl: resolvedPhoto,
-        });
-      } else {
-        const newProfile = {
-          uid: firebaseUser.uid,
-          displayName: clampText(
-            firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Guest',
-            LIMITS.displayName
-          ),
-          email: clampText(firebaseUser.email || '', LIMITS.email),
-          phone: '',
-          preferredContact: 'email' as const,
-          dietaryNotes: '',
-          notifications: DEFAULT_NOTIFICATIONS,
-          memberSince: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        };
-        await setDoc(ref, newProfile);
-        track('signup');
-        const created = await getDoc(ref);
-        if (current() && created.exists()) {
-          const data = created.data() as UserProfile;
-          setProfile({
-            ...data,
-            username: normalizeUsername(data.username) || cachedUsername || null,
-            photoUrl:
+  const ensureProfileLoaded = useCallback(
+    async (
+      firebaseUser: User,
+      current: () => boolean
+    ): Promise<{ profile: UserProfile | null; adminUid: string | null }> => {
+      const profilePath = `users/${firebaseUser.uid}`;
+      const emailIsAuthorizedAdmin =
+        Boolean(firebaseUser.email && firebaseUser.emailVerified) &&
+        (AUTHORIZED_ADMIN_EMAILS as readonly string[]).includes(
+          firebaseUser.email!.toLowerCase()
+        );
+
+      const loadProfile = async (): Promise<UserProfile | null> => {
+        try {
+          const ref = doc(db, 'users', firebaseUser.uid);
+          const snap = await getDoc(ref);
+          if (!current()) return null;
+          const cachedUsername = readCachedUsername(firebaseUser.uid);
+          const cachedPhoto = readCachedPhoto(firebaseUser.uid);
+          if (snap.exists()) {
+            const data = snap.data() as UserProfile;
+            const resolvedUsername = normalizeUsername(data.username) || cachedUsername;
+            if (resolvedUsername) writeCachedUsername(firebaseUser.uid, resolvedUsername);
+            const resolvedPhoto =
               data.photoUrl !== undefined && data.photoUrl !== null
                 ? data.photoUrl
                 : cachedPhoto !== undefined
                 ? cachedPhoto
-                : null,
-          });
+                : null;
+            if (data.photoUrl !== undefined && data.photoUrl !== null) {
+              writeCachedPhoto(firebaseUser.uid, data.photoUrl);
+            }
+            return {
+              ...data,
+              username: resolvedUsername || null,
+              photoUrl: resolvedPhoto,
+            };
+          } else {
+            const newProfile = {
+              uid: firebaseUser.uid,
+              displayName: clampText(
+                firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Guest',
+                LIMITS.displayName
+              ),
+              email: clampText(firebaseUser.email || '', LIMITS.email),
+              phone: '',
+              preferredContact: 'email' as const,
+              dietaryNotes: '',
+              notifications: DEFAULT_NOTIFICATIONS,
+              memberSince: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            };
+            await setDoc(ref, newProfile);
+            track('signup');
+            const created = await getDoc(ref);
+            if (current() && created.exists()) {
+              const data = created.data() as UserProfile;
+              return {
+                ...data,
+                username: normalizeUsername(data.username) || cachedUsername || null,
+                photoUrl:
+                  data.photoUrl !== undefined && data.photoUrl !== null
+                    ? data.photoUrl
+                    : cachedPhoto !== undefined
+                    ? cachedPhoto
+                    : null,
+              };
+            }
+            return null;
+          }
+        } catch (error) {
+          handleFirestoreError(error, OperationType.GET, profilePath);
+          return null;
         }
-      }
-    } catch (error) {
-      handleFirestoreError(error, OperationType.GET, profilePath);
-    }
+      };
 
-    // Optional explicit UID admin registry check
-    try {
-      const adminSnap = await getDocFromServer(doc(db, 'admins', firebaseUser.uid));
-      if (current()) setAdminUid(adminSnap.exists() ? firebaseUser.uid : null);
-    } catch {
-      if (current()) setAdminUid(null);
-    }
-  }, []);
+      const loadAdminUid = async (): Promise<string | null> => {
+        // Authorized verified admin emails are already recognized without waiting on a server-only roundtrip.
+        if (emailIsAuthorizedAdmin) return firebaseUser.uid;
+        try {
+          const adminSnap = await getDocFromServer(doc(db, 'admins', firebaseUser.uid));
+          return current() && adminSnap.exists() ? firebaseUser.uid : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const [loadedProfile, loadedAdminUid] = await Promise.all([
+        loadProfile().catch(() => null),
+        loadAdminUid(),
+      ]);
+
+      return { profile: loadedProfile, adminUid: loadedAdminUid };
+    },
+    []
+  );
 
   useEffect(() => {
     testConnection().catch(() => {});
@@ -312,24 +338,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       });
 
     let generation = 0;
+    let hasResolvedOnce = false;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       const id = ++generation;
       const current = () => generation === id && auth.currentUser?.uid === firebaseUser?.uid;
-      setAuthReady(false);
-      setProfile(null);
-      setAdminUid(null);
-      setUser(firebaseUser);
-      if (firebaseUser) {
-        try {
-          await ensureProfileLoaded(firebaseUser, current);
-        } catch (err) {
-          console.warn("Profile sync unavailable");
-        }
+
+      if (!firebaseUser) {
+        hasResolvedOnce = true;
+        setUser(null);
+        setProfile(null);
+        setAdminUid(null);
+        setAuthReady(true);
+        return;
       }
-      if (current()) setAuthReady(true);
+
+      // On subsequent user switches after initial boot, immediately clear previous account's private state
+      if (hasResolvedOnce) {
+        setAuthReady(false);
+        setProfile(null);
+        setAdminUid(null);
+        setUser(firebaseUser);
+      }
+
+      let resolved: { profile: UserProfile | null; adminUid: string | null } = {
+        profile: null,
+        adminUid: null,
+      };
+      try {
+        resolved = await ensureProfileLoaded(firebaseUser, current);
+      } catch {
+        console.warn('Profile sync unavailable');
+      }
+
+      if (current()) {
+        hasResolvedOnce = true;
+        setUser(firebaseUser);
+        setProfile(resolved.profile);
+        setAdminUid(resolved.adminUid);
+        setAuthReady(true);
+      }
     });
 
-    return () => { generation++; unsubscribe(); };
+    return () => {
+      generation++;
+      unsubscribe();
+    };
   }, [ensureProfileLoaded]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);

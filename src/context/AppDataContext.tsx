@@ -445,6 +445,41 @@ interface AppDataContextValue {
   deleteEventRsvp: (id: string) => Promise<void>;
 }
 
+const SITE_CONFIG_CACHE_KEY = 'sk_site_config_cache_v1';
+
+function readCachedSiteConfig(): SiteConfig {
+  if (typeof window === 'undefined') return DEFAULT_SITE_CONFIG;
+  try {
+    const raw = localStorage.getItem(SITE_CONFIG_CACHE_KEY);
+    if (!raw) return DEFAULT_SITE_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<SiteConfig>;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_SITE_CONFIG;
+    return {
+      ...DEFAULT_SITE_CONFIG,
+      ...parsed,
+      stripePaymentLinkUrl: DEFAULT_SITE_CONFIG.stripePaymentLinkUrl,
+      venmoUrl: DEFAULT_SITE_CONFIG.venmoUrl,
+    };
+  } catch {
+    return DEFAULT_SITE_CONFIG;
+  }
+}
+
+function writeCachedSiteConfig(config: SiteConfig): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const { updatedAt: _u, updatedBy: _b, ...safeFields } = config as SiteConfig & {
+      updatedAt?: unknown;
+      updatedBy?: unknown;
+    };
+    void _u;
+    void _b;
+    localStorage.setItem(SITE_CONFIG_CACHE_KEY, JSON.stringify(safeFields));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -452,7 +487,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { user, authReady, isAdmin } = useAuth();
 
-  const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig>(() => readCachedSiteConfig());
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [events, setEvents] = useState<PopupEvent[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
@@ -494,6 +529,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const lastOrderDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
   const lastGiftCardDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
   const firestoreMenuCountRef = useRef(0);
+  const hasLoadedPublicOnceRef = useRef(false);
+  const publicFetchGenRef = useRef(0);
+  const prevCustomerUidRef = useRef<string | null>(null);
   const seedShopPromiseRef = useRef<Promise<void> | null>(null);
   const importShopMenuRef = useRef<
     | ((options?: {
@@ -540,66 +578,130 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [orders, inquiries, giftCards, subscriptions]);
 
   const refreshPublicData = useCallback(async () => {
-    setLoadingPublic(true);
+    const fetchGen = ++publicFetchGenRef.current;
+    if (!hasLoadedPublicOnceRef.current) {
+      setLoadingPublic(true);
+    }
     try {
-      // Business config
-      try {
-        const configSnap = await getDoc(doc(db, 'siteConfig', 'business'));
-        if (configSnap.exists()) {
-          setSiteConfig({
-            ...DEFAULT_SITE_CONFIG,
-            ...(configSnap.data() as Partial<SiteConfig>),
-            // Only the owner-approved payment destinations are supported.
-            stripePaymentLinkUrl: DEFAULT_SITE_CONFIG.stripePaymentLinkUrl,
-            venmoUrl: DEFAULT_SITE_CONFIG.venmoUrl,
-          });
-        }
-      } catch (err) {
-        console.warn('Site config read notice:', err);
+      const menuQuery = isAdmin
+        ? query(collection(db, 'menuItems'), limit(150))
+        : query(
+            collection(db, 'menuItems'),
+            where('status', '==', 'published'),
+            limit(150)
+          );
+      const eventsQuery = isAdmin
+        ? query(collection(db, 'events'), limit(100))
+        : query(
+            collection(db, 'events'),
+            where('status', '==', 'published'),
+            limit(100)
+          );
+      const plansQuery = isAdmin
+        ? query(collection(db, 'mealPrepPlans'), limit(50))
+        : query(
+            collection(db, 'mealPrepPlans'),
+            where('status', '==', 'published'),
+            limit(50)
+          );
+      const annQuery = isAdmin
+        ? query(collection(db, 'announcements'), limit(50))
+        : query(
+            collection(db, 'announcements'),
+            where('status', '==', 'published'),
+            limit(25)
+          );
+      const promoQuery = isAdmin
+        ? query(collection(db, 'promoCodes'), limit(50))
+        : query(
+            collection(db, 'promoCodes'),
+            where('active', '==', true),
+            limit(30)
+          );
+      const reviewsQuery = isAdmin
+        ? query(collection(db, 'reviews'), limit(100))
+        : query(
+            collection(db, 'reviews'),
+            where('status', '==', 'approved'),
+            limit(40)
+          );
+
+      // Run all 8 public reads in parallel so the UI updates in one smooth batched frame
+      const [
+        configSnap,
+        menuSnap,
+        eventSnap,
+        mediaSnap,
+        plansSnap,
+        annSnap,
+        promoSnap,
+        revSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'siteConfig', 'business')).catch((err) => {
+          console.warn('Site config read notice:', err);
+          return null;
+        }),
+        getDocs(menuQuery).catch((err) => {
+          console.warn('Menu read notice:', err);
+          return null;
+        }),
+        getDocs(eventsQuery).catch((err) => {
+          console.warn('Events read notice:', err);
+          return null;
+        }),
+        getDocs(query(collection(db, 'mediaAssets'), limit(200))).catch((err) => {
+          console.warn('Media assets read notice:', err);
+          return null;
+        }),
+        getDocs(plansQuery).catch((err) => {
+          console.warn('Meal prep plans read notice:', err);
+          return null;
+        }),
+        getDocs(annQuery).catch((err) => {
+          console.warn('Announcements read notice:', err);
+          return null;
+        }),
+        getDocs(promoQuery).catch((err) => {
+          console.warn('Promo codes read notice:', err);
+          return null;
+        }),
+        getDocs(reviewsQuery).catch((err) => {
+          console.warn('Reviews read notice:', err);
+          return null;
+        }),
+      ]);
+
+      // Discard stale responses if a newer refresh started
+      if (fetchGen !== publicFetchGenRef.current) return;
+
+      if (configSnap?.exists()) {
+        const nextConfig: SiteConfig = {
+          ...DEFAULT_SITE_CONFIG,
+          ...(configSnap.data() as Partial<SiteConfig>),
+          // Only the owner-approved payment destinations are supported.
+          stripePaymentLinkUrl: DEFAULT_SITE_CONFIG.stripePaymentLinkUrl,
+          venmoUrl: DEFAULT_SITE_CONFIG.venmoUrl,
+        };
+        writeCachedSiteConfig(nextConfig);
+        setSiteConfig(nextConfig);
       }
 
-      // Published menu items (or all if admin)
-      try {
-        const menuQuery = isAdmin
-          ? query(collection(db, 'menuItems'), limit(150))
-          : query(
-              collection(db, 'menuItems'),
-              where('status', '==', 'published'),
-              limit(150)
-            );
-        const menuSnap = await getDocs(menuQuery);
+      if (menuSnap) {
         const loaded = menuSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<MenuItem, 'id'>) }))
           .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
         firestoreMenuCountRef.current = loaded.length;
         setMenuItems(loaded);
-      } catch (err) {
-        console.warn('Menu read notice:', err);
       }
 
-      // Published events (or all if admin)
-      try {
-        const eventsQuery = isAdmin
-          ? query(collection(db, 'events'), limit(100))
-          : query(
-              collection(db, 'events'),
-              where('status', '==', 'published'),
-              limit(100)
-            );
-        const eventSnap = await getDocs(eventsQuery);
+      if (eventSnap) {
         const loadedEvents = eventSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<PopupEvent, 'id'>) }))
           .sort((a, b) => a.date.localeCompare(b.date));
         setEvents(loadedEvents);
-      } catch (err) {
-        console.warn('Events read notice:', err);
       }
 
-      // Media assets
-      try {
-        const mediaSnap = await getDocs(
-          query(collection(db, 'mediaAssets'), limit(200))
-        );
+      if (mediaSnap) {
         setMediaAssets(
           mediaSnap.docs
             .map((d) => ({
@@ -612,20 +714,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
                 (a.createdAt?.toMillis?.() ?? 0)
             )
         );
-      } catch (err) {
-        console.warn('Media assets read notice:', err);
       }
 
-      // Meal Prep Plans
-      try {
-        const plansQuery = isAdmin
-          ? query(collection(db, 'mealPrepPlans'), limit(50))
-          : query(
-              collection(db, 'mealPrepPlans'),
-              where('status', '==', 'published'),
-              limit(50)
-            );
-        const plansSnap = await getDocs(plansQuery);
+      if (plansSnap) {
         setMealPrepPlans(
           plansSnap.docs
             .map((d) => ({
@@ -634,20 +725,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             }))
             .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
         );
-      } catch (err) {
-        console.warn('Meal prep plans read notice:', err);
       }
 
-      // Kitchen Announcements
-      try {
-        const annQuery = isAdmin
-          ? query(collection(db, 'announcements'), limit(50))
-          : query(
-              collection(db, 'announcements'),
-              where('status', '==', 'published'),
-              limit(25)
-            );
-        const annSnap = await getDocs(annQuery);
+      if (annSnap) {
         setAnnouncements(
           annSnap.docs
             .map((d) => ({
@@ -662,20 +742,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               );
             })
         );
-      } catch (err) {
-        console.warn('Announcements read notice:', err);
       }
 
-      // Promo Codes (active for checkout, or all for admin)
-      try {
-        const promoQuery = isAdmin
-          ? query(collection(db, 'promoCodes'), limit(50))
-          : query(
-              collection(db, 'promoCodes'),
-              where('active', '==', true),
-              limit(30)
-            );
-        const promoSnap = await getDocs(promoQuery);
+      if (promoSnap) {
         setPromoCodes(
           promoSnap.docs
             .map((d) => ({
@@ -684,20 +753,9 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             }))
             .sort((a, b) => a.code.localeCompare(b.code))
         );
-      } catch (err) {
-        console.warn('Promo codes read notice:', err);
       }
 
-      // Customer Reviews (approved publicly, or all for admin)
-      try {
-        const reviewsQuery = isAdmin
-          ? query(collection(db, 'reviews'), limit(100))
-          : query(
-              collection(db, 'reviews'),
-              where('status', '==', 'approved'),
-              limit(40)
-            );
-        const revSnap = await getDocs(reviewsQuery);
+      if (revSnap) {
         setReviews(
           revSnap.docs
             .map((d) => ({
@@ -712,11 +770,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               );
             })
         );
-      } catch (err) {
-        console.warn('Reviews read notice:', err);
       }
     } finally {
-      setLoadingPublic(false);
+      if (fetchGen === publicFetchGenRef.current) {
+        hasLoadedPublicOnceRef.current = true;
+        setLoadingPublic(false);
+      }
     }
   }, [isAdmin]);
 
@@ -1488,12 +1547,26 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [authReady, isAdmin, refreshPublicData]);
 
   useEffect(() => {
-    if (!authReady) return;
+    const nextUid = user?.uid ?? null;
+    if (prevCustomerUidRef.current !== nextUid) {
+      prevCustomerUidRef.current = nextUid;
+      setMyOrders([]);
+      setMySubscriptions([]);
+      setMyGiftCards([]);
+      setMyReviews([]);
+      setMyInquiries([]);
+      setMyEventRsvps([]);
+    }
+    if (!authReady || !nextUid) return;
     refreshCustomerData().catch(() => {});
   }, [authReady, user?.uid, refreshCustomerData]);
 
   useEffect(() => {
-    if (!authReady || !isAdmin) return;
+    if (!isAdmin) {
+      refreshAdminData().catch(() => {});
+      return;
+    }
+    if (!authReady) return;
     refreshAdminData().catch(() => {});
   }, [authReady, isAdmin, refreshAdminData]);
 

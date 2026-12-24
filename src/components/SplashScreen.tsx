@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ArrowRight, Instagram } from 'lucide-react';
 import { useAppData } from '../context/AppDataContext';
 import { AUTHENTIC_MEDIA } from '../lib/constants';
@@ -7,6 +7,41 @@ import { SmartImage } from './SmartImage';
 interface SplashScreenProps {
   onEnter: () => void;
 }
+
+const SplashBgTile: React.FC<{
+  src: string;
+  className: string;
+  wrapperClassName?: string;
+  highPriority?: boolean;
+}> = ({ src, className, wrapperClassName = '', highPriority = false }) => {
+  const [loaded, setLoaded] = useState(false);
+  const handleImgRef = useCallback((node: HTMLImageElement | null) => {
+    if (node?.complete && node.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, []);
+
+  return (
+    <div
+      className={`relative h-full w-full min-h-0 min-w-0 overflow-hidden bg-[#F7C5D8] ${wrapperClassName}`}
+    >
+      <img
+        ref={handleImgRef}
+        src={src}
+        alt=""
+        loading="eager"
+        decoding="async"
+        fetchPriority={highPriority ? 'high' : 'auto'}
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={`h-full w-full transition-opacity duration-300 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        } ${className}`}
+      />
+    </div>
+  );
+};
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
   const { siteConfig } = useAppData();
@@ -70,34 +105,20 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onEnter }) => {
       >
         <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 md:grid-cols-3 md:grid-rows-2 gap-0">
           {mobileBgPhotos.map((photo) => (
-            <div
+            <SplashBgTile
               key={photo.src}
-              className="relative h-full w-full min-h-0 min-w-0 overflow-hidden"
-            >
-              <img
-                src={photo.src}
-                alt=""
-                loading="eager"
-                decoding="sync"
-                referrerPolicy="no-referrer"
-                className={`h-full w-full ${photo.className}`}
-              />
-            </div>
+              src={photo.src}
+              className={photo.className}
+              highPriority
+            />
           ))}
           {desktopExtraBgPhotos.map((photo) => (
-            <div
+            <SplashBgTile
               key={photo.src}
-              className="relative hidden md:block h-full w-full min-h-0 min-w-0 overflow-hidden"
-            >
-              <img
-                src={photo.src}
-                alt=""
-                loading="eager"
-                decoding="sync"
-                referrerPolicy="no-referrer"
-                className={`h-full w-full ${photo.className}`}
-              />
-            </div>
+              src={photo.src}
+              className={photo.className}
+              wrapperClassName="hidden md:block"
+            />
           ))}
         </div>
 

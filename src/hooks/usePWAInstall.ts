@@ -18,20 +18,26 @@ function detectPlatform(): PlatformKind {
   return 'other';
 }
 
+function detectIsStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [platform, setPlatform] = useState<PlatformKind>('other');
+  const [isInstalled, setIsInstalled] = useState<boolean>(() =>
+    detectIsStandalone()
+  );
+  const [platform] = useState<PlatformKind>(() => detectPlatform());
 
   useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      window.matchMedia('(display-mode: window-controls-overlay)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone ===
-        true;
-    setIsInstalled(isStandalone);
-    setPlatform(detectPlatform());
+    const standalone = detectIsStandalone();
+    setIsInstalled((prev) => (prev === standalone ? prev : standalone));
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
