@@ -183,7 +183,7 @@ export const WeeklyMenuPage: React.FC = () => {
                 Browse our current published offerings, ingredients, and
                 verified nutritional details.
                 {siteConfig.orderingEnabled
-                  ? ' Pick-up & delivery for orders are Mondays ($50 minimum). Delivery is $10 (free over $100 within 15 miles; +$10 fee over 15 miles).'
+                  ? ' Pick-up & delivery are Mondays — all orders due Fridays by 11:59 PM ($50 minimum). Delivery is $10 within 15 miles (free over $100), +$10 for 15–25 miles (25-mile max radius).'
                   : ' Online order requests are currently paused — check back for our next drop.'}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-2.5">

@@ -198,7 +198,9 @@ export const SavedAddressesSection: React.FC = () => {
               {radius && radius.valid && (
                 <p
                   className={`inline-flex items-center gap-1.5 font-semibold px-2.5 py-1 rounded-full ${
-                    radius.withinRadius
+                    radius.beyondMaxRadius
+                      ? 'bg-[#C91852] text-white'
+                      : radius.withinRadius
                       ? 'bg-[#EEF2E6] text-[#3C4D20]'
                       : 'bg-[#FDF3F5] text-[#A51141]'
                   }`}
@@ -352,7 +354,9 @@ export const SavedAddressesSection: React.FC = () => {
             {radius && radius.valid && (
               <p
                 className={`text-xs font-semibold px-3 py-2 rounded-xl border ${
-                  radius.withinRadius
+                  radius.beyondMaxRadius
+                    ? 'bg-[#FFF1F4] border-[#C91852] text-[#8E103A]'
+                    : radius.withinRadius
                     ? 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
                     : 'bg-[#FDF3F5] border-[#EBC8D3] text-[#A51141]'
                 }`}
@@ -402,9 +406,9 @@ export const SavedAddressesSection: React.FC = () => {
         <p className="mt-1 text-sm text-[#625A5C]">
           Add your home or work address so Kate&apos;s team has it ready when
           your Monday order comes in and checkout automatically verifies your
-          15-mile delivery radius. Delivery is $10 (free on orders over $100
-          within 15 miles); deliveries over 15 miles include an additional $10
-          fee.
+          delivery radius. All orders are due Fridays by 11:59 PM ($50 minimum).
+          Delivery is $10 within 15 miles (free over $100), +$10 for 15–25
+          miles, with a 25-mile max delivery radius.
         </p>
       </div>
 

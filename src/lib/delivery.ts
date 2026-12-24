@@ -8,21 +8,25 @@ import type {
 
 export const SERVICE_AREA_LABEL = 'Serving Philadelphia and South Jersey';
 export const FULFILLMENT_DAY_LABEL = 'Mondays';
+export const ORDER_CUTOFF_DAY_LABEL = 'Fridays by 11:59 PM';
 export const MIN_ORDER_CENTS = 5000; // $50.00 minimum food subtotal
 export const FREE_DELIVERY_THRESHOLD_CENTS = 10000; // Free delivery over $100.00 within 15 miles
 export const BASE_DELIVERY_FEE_CENTS = 1000; // $10.00 local delivery fee
-export const EXTENDED_RADIUS_SURCHARGE_CENTS = 1000; // +$10.00 surcharge for all orders > 15 miles
+export const EXTENDED_RADIUS_SURCHARGE_CENTS = 1000; // +$10.00 surcharge for orders > 15 miles (up to 25 miles)
 export const DELIVERY_RADIUS_MILES = 15;
+export const MAX_DELIVERY_RADIUS_MILES = 25;
+export const INBOX_CONTACT_DRAFT_STORAGE_KEY = 'sk_inbox_contact_draft_v1';
 
-// Kitchen dispatch hub: Philadelphia / South Jersey Delaware River corridor
+// Internal dispatch zone center coordinates used strictly for delivery radius calculations.
+// Never display a private kitchen street address to customers.
 export const KITCHEN_ORIGIN = {
-  lat: 39.9526,
-  lng: -75.1652,
-  label: 'Philadelphia / South Jersey Kitchen Hub',
+  lat: 39.8313,
+  lng: -75.0977,
+  label: 'Philadelphia / South Jersey Delivery Zone',
 } as const;
 
 // Zero-cost local USPS ZCTA coordinate index covering Philadelphia, PA suburbs,
-// South Jersey, and nearby Delaware for instant offline 15-mile radius verification.
+// South Jersey, and nearby Delaware for instant offline delivery radius verification.
 const ZIP_COORDS: Record<string, readonly [number, number]> = {
   // Philadelphia PA (191xx)
   '19102': [39.9526, -75.1657],
@@ -74,219 +78,219 @@ const ZIP_COORDS: Record<string, readonly [number, number]> = {
   '19154': [40.0955, -74.9806],
 
   // PA Inner & Outer Suburbs (190xx, 193xx, 194xx, 189xx)
-  '19001': [40.1235, -75.1181], // Abington (~12.1 mi)
-  '19002': [40.1544, -75.2225], // Ambler (~14.3 mi)
-  '19003': [40.0073, -75.2912], // Ardmore (~7.7 mi)
-  '19004': [40.0087, -75.2335], // Bala Cynwyd (~5.3 mi)
-  '19006': [40.1292, -75.0691], // Huntingdon Valley (~13.2 mi)
-  '19007': [40.1008, -74.8518], // Bristol (~19.5 mi)
-  '19008': [39.9762, -75.3574], // Broomall (~10.3 mi)
-  '19010': [40.0241, -75.3179], // Bryn Mawr (~9.5 mi)
-  '19012': [40.0609, -75.1079], // Cheltenham (~8.1 mi)
-  '19013': [39.8496, -75.3557], // Chester (~12.4 mi)
-  '19014': [39.8655, -75.4241], // Aston (~15.0 mi)
-  '19015': [39.8749, -75.3887], // Brookhaven (~13.0 mi)
-  '19018': [39.9301, -75.2951], // Clifton Heights (~7.1 mi)
-  '19020': [40.1032, -74.9371], // Bensalem (~15.9 mi)
-  '19022': [39.8624, -75.3352], // Crum Lynne (~10.9 mi)
-  '19023': [39.9184, -75.2591], // Darby (~5.5 mi)
-  '19025': [40.1419, -75.1667], // Dresher (~13.1 mi)
-  '19026': [39.9469, -75.3029], // Drexel Hill (~7.3 mi)
-  '19027': [40.0771, -75.1268], // Elkins Park (~8.8 mi)
-  '19030': [40.1782, -74.8559], // Fairless Hills (~22.6 mi)
-  '19031': [40.1045, -75.2063], // Flourtown (~10.7 mi)
-  '19032': [39.8899, -75.2804], // Folcroft (~7.5 mi)
-  '19033': [39.8842, -75.3176], // Folsom (~9.3 mi)
-  '19034': [40.1401, -75.1972], // Fort Washington (~13.1 mi)
-  '19035': [40.0365, -75.2768], // Gladwyne (~8.3 mi)
-  '19036': [39.9001, -75.2932], // Glenolden (~7.7 mi)
-  '19038': [40.1041, -75.1544], // Glenside (~10.5 mi)
-  '19040': [40.1763, -75.1066], // Hatboro (~15.8 mi)
-  '19041': [40.0119, -75.3046], // Haverford (~8.4 mi)
-  '19044': [40.1788, -75.1476], // Horsham (~15.6 mi)
-  '19046': [40.0959, -75.1257], // Jenkintown (~10.1 mi)
-  '19047': [40.1744, -74.9225], // Langhorne (~20.0 mi)
-  '19050': [39.9412, -75.2712], // Lansdowne (~5.7 mi)
-  '19053': [40.1436, -74.9963], // Feasterville Trevose (~15.9 mi)
-  '19054': [40.1542, -74.8286], // Levittown (~22.6 mi)
-  '19055': [40.1422, -74.8559], // Levittown (~21.0 mi)
-  '19056': [40.1612, -74.8726], // Levittown (~21.1 mi)
-  '19057': [40.1731, -74.8705], // Levittown (~21.8 mi)
-  '19060': [39.8871, -75.4792], // Garnet Valley (~17.2 mi)
-  '19061': [39.8257, -75.4193], // Marcus Hook (~16.0 mi)
-  '19063': [39.9168, -75.3877], // Media (~12.0 mi)
-  '19064': [39.9277, -75.3347], // Springfield (~9.1 mi)
-  '19066': [39.9977, -75.2528], // Merion Station (~5.6 mi)
-  '19067': [40.2094, -74.7975], // Yardley / Morrisville (~26.3 mi)
-  '19070': [39.9082, -75.3247], // Morton (~9.0 mi)
-  '19072': [40.0087, -75.2607], // Narberth (~6.4 mi)
-  '19073': [39.9862, -75.4008], // Newtown Square (~12.7 mi)
-  '19074': [39.8891, -75.2974], // Norwood (~8.2 mi)
-  '19076': [39.8856, -75.3081], // Prospect Park (~8.9 mi)
-  '19078': [39.8806, -75.3241], // Ridley Park (~9.8 mi)
-  '19079': [39.9041, -75.2683], // Sharon Hill (~6.4 mi)
-  '19081': [39.9021, -75.3497], // Swarthmore (~10.4 mi)
-  '19082': [39.9598, -75.2605], // Upper Darby (~5.1 mi)
-  '19083': [39.9792, -75.3081], // Havertown (~7.8 mi)
-  '19085': [40.0369, -75.3422], // Villanova (~11.0 mi)
-  '19086': [39.8924, -75.3679], // Wallingford (~11.5 mi)
-  '19087': [40.0445, -75.3877], // Wayne (~13.4 mi)
-  '19090': [40.1436, -75.1157], // Willow Grove (~13.4 mi)
-  '19094': [39.8693, -75.3358], // Woodlyn (~10.7 mi)
-  '19095': [40.0882, -75.1497], // Wyncote (~9.4 mi)
-  '19096': [39.9977, -75.2724], // Wynnewood (~6.5 mi)
-  '19301': [40.0429, -75.4836], // Paoli (~18.0 mi)
-  '19312': [40.0457, -75.4419], // Berwyn (~16.0 mi)
-  '19333': [40.0459, -75.4241], // Devon (~15.1 mi)
-  '19341': [40.0289, -75.6209], // Exton (~24.7 mi)
-  '19355': [40.0362, -75.5138], // Malvern (~19.3 mi)
-  '19380': [39.9746, -75.5989], // West Chester (~23.0 mi)
-  '19382': [39.9369, -75.5959], // West Chester (~22.8 mi)
-  '19401': [40.1215, -75.3399], // Norristown (~14.9 mi)
-  '19403': [40.1322, -75.3891], // Trooper / Audubon (~17.1 mi)
-  '19406': [40.0892, -75.3831], // King of Prussia (~14.9 mi)
-  '19422': [40.1524, -75.2663], // Blue Bell (~14.8 mi)
-  '19428': [40.0793, -75.3016], // Conshohocken (~11.3 mi)
-  '19444': [40.0942, -75.2528], // Lafayette Hill (~10.8 mi)
-  '19446': [40.2415, -75.2838], // Lansdale (~20.9 mi)
-  '19460': [40.1304, -75.5149], // Phoenixville (~22.2 mi)
-  '19462': [40.1023, -75.2747], // Plymouth Meeting (~11.8 mi)
-  '19464': [40.2454, -75.6496], // Pottstown (~32.6 mi)
-  '18901': [40.3101, -75.1299], // Doylestown (~24.8 mi)
-  '18940': [40.2293, -74.9368], // Newtown (~22.6 mi)
-  '18966': [40.1754, -75.0229], // Southampton (~17.1 mi)
-  '18974': [40.2025, -75.0888], // Warminster (~17.7 mi)
-  '18976': [40.2459, -75.1346], // Warrington (~20.3 mi)
+  '19001': [40.1235, -75.1181],
+  '19002': [40.1544, -75.2225],
+  '19003': [40.0073, -75.2912],
+  '19004': [40.0087, -75.2335],
+  '19006': [40.1292, -75.0691],
+  '19007': [40.1008, -74.8518],
+  '19008': [39.9762, -75.3574],
+  '19010': [40.0241, -75.3179],
+  '19012': [40.0609, -75.1079],
+  '19013': [39.8496, -75.3557],
+  '19014': [39.8655, -75.4241],
+  '19015': [39.8749, -75.3887],
+  '19018': [39.9301, -75.2951],
+  '19020': [40.1032, -74.9371],
+  '19022': [39.8624, -75.3352],
+  '19023': [39.9184, -75.2591],
+  '19025': [40.1419, -75.1667],
+  '19026': [39.9469, -75.3029],
+  '19027': [40.0771, -75.1268],
+  '19030': [40.1782, -74.8559],
+  '19031': [40.1045, -75.2063],
+  '19032': [39.8899, -75.2804],
+  '19033': [39.8842, -75.3176],
+  '19034': [40.1401, -75.1972],
+  '19035': [40.0365, -75.2768],
+  '19036': [39.9001, -75.2932],
+  '19038': [40.1041, -75.1544],
+  '19040': [40.1763, -75.1066],
+  '19041': [40.0119, -75.3046],
+  '19044': [40.1788, -75.1476],
+  '19046': [40.0959, -75.1257],
+  '19047': [40.1744, -74.9225],
+  '19050': [39.9412, -75.2712],
+  '19053': [40.1436, -74.9963],
+  '19054': [40.1542, -74.8286],
+  '19055': [40.1422, -74.8559],
+  '19056': [40.1612, -74.8726],
+  '19057': [40.1731, -74.8705],
+  '19060': [39.8871, -75.4792],
+  '19061': [39.8257, -75.4193],
+  '19063': [39.9168, -75.3877],
+  '19064': [39.9277, -75.3347],
+  '19066': [39.9977, -75.2528],
+  '19067': [40.2094, -74.7975],
+  '19070': [39.9082, -75.3247],
+  '19072': [40.0087, -75.2607],
+  '19073': [39.9862, -75.4008],
+  '19074': [39.8891, -75.2974],
+  '19076': [39.8856, -75.3081],
+  '19078': [39.8806, -75.3241],
+  '19079': [39.9041, -75.2683],
+  '19081': [39.9021, -75.3497],
+  '19082': [39.9598, -75.2605],
+  '19083': [39.9792, -75.3081],
+  '19085': [40.0369, -75.3422],
+  '19086': [39.8924, -75.3679],
+  '19087': [40.0445, -75.3877],
+  '19090': [40.1436, -75.1157],
+  '19094': [39.8693, -75.3358],
+  '19095': [40.0882, -75.1497],
+  '19096': [39.9977, -75.2724],
+  '19301': [40.0429, -75.4836],
+  '19312': [40.0457, -75.4419],
+  '19333': [40.0459, -75.4241],
+  '19341': [40.0289, -75.6209],
+  '19355': [40.0362, -75.5138],
+  '19380': [39.9746, -75.5989],
+  '19382': [39.9369, -75.5959],
+  '19401': [40.1215, -75.3399],
+  '19403': [40.1322, -75.3891],
+  '19406': [40.0892, -75.3831],
+  '19422': [40.1524, -75.2663],
+  '19428': [40.0793, -75.3016],
+  '19444': [40.0942, -75.2528],
+  '19446': [40.2415, -75.2838],
+  '19460': [40.1304, -75.5149],
+  '19462': [40.1023, -75.2747],
+  '19464': [40.2454, -75.6496],
+  '18901': [40.3101, -75.1299],
+  '18940': [40.2293, -74.9368],
+  '18966': [40.1754, -75.0229],
+  '18974': [40.2025, -75.0888],
+  '18976': [40.2459, -75.1346],
 
   // South Jersey (080xx – 086xx)
-  '08002': [39.9316, -75.0268], // Cherry Hill West (~7.5 mi)
-  '08003': [39.8878, -74.9672], // Cherry Hill East (~11.4 mi)
-  '08004': [39.7698, -74.8851], // Atco (~19.5 mi)
-  '08005': [39.7523, -74.2226], // Barnegat (~51.9 mi)
-  '08007': [39.8559, -75.0168], // Barrington (~10.3 mi)
-  '08009': [39.7912, -74.9291], // Berlin (~16.8 mi)
-  '08010': [40.0643, -74.9182], // Beverly (~15.2 mi)
-  '08012': [39.8023, -75.0638], // Blackwood (~11.7 mi)
-  '08015': [39.9737, -74.5789], // Browns Mills (~31.1 mi)
-  '08016': [40.0712, -74.8649], // Burlington (~17.9 mi)
-  '08020': [39.7973, -75.2371], // Clarksboro (~11.4 mi)
-  '08021': [39.8112, -74.9838], // Clementon / Pine Hill (~13.7 mi)
-  '08022': [40.0721, -74.7229], // Columbus (~24.9 mi)
-  '08026': [39.8262, -74.9612], // Gibbsboro (~13.9 mi)
-  '08027': [39.8287, -75.2918], // Gibbstown (~10.9 mi)
-  '08028': [39.7029, -75.1118], // Glassboro (~17.5 mi)
-  '08029': [39.8398, -75.0691], // Glendora (~9.3 mi)
-  '08030': [39.8937, -75.1202], // Gloucester City (~4.7 mi)
-  '08031': [39.8682, -75.0954], // Bellmawr (~6.9 mi)
-  '08033': [39.8915, -75.0377], // Haddonfield (~8.0 mi)
-  '08034': [39.9034, -75.0049], // Cherry Hill (~9.2 mi)
-  '08035': [39.8798, -75.0643], // Haddon Heights (~7.3 mi)
-  '08036': [39.9854, -74.8199], // Hainesport (~18.4 mi)
-  '08037': [39.6365, -74.8024], // Hammonton (~29.2 mi)
-  '08043': [39.8459, -74.9529], // Voorhees (~13.5 mi)
-  '08045': [39.8654, -75.0252], // Lawnside (~9.5 mi)
-  '08046': [40.0279, -74.8691], // Willingboro (~16.5 mi)
-  '08048': [39.9612, -74.8088], // Lumberton (~18.9 mi)
-  '08049': [39.8543, -75.0393], // Magnolia (~9.5 mi)
-  '08051': [39.7946, -75.1716], // Mantua (~10.9 mi)
-  '08052': [39.9529, -74.9968], // Maple Shade (~8.9 mi)
-  '08053': [39.8912, -74.9218], // Marlton (~13.6 mi)
-  '08054': [39.9341, -74.8909], // Mount Laurel (~14.6 mi)
-  '08055': [39.8998, -74.8224], // Medford (~18.5 mi)
-  '08056': [39.7568, -75.2252], // Mickleton (~13.9 mi)
-  '08057': [39.9687, -74.9488], // Moorestown (~11.5 mi)
-  '08059': [39.8748, -75.0912], // Mount Ephraim (~6.7 mi)
-  '08060': [39.9929, -74.7879], // Mount Holly (~20.2 mi)
-  '08061': [39.8112, -75.2074], // Mount Royal (~10.0 mi)
-  '08062': [39.7393, -75.2241], // Mullica Hill (~15.1 mi)
-  '08063': [39.8654, -75.1802], // National Park (~6.1 mi)
-  '08065': [40.0087, -75.0285], // Palmyra (~8.2 mi)
-  '08066': [39.8304, -75.2405], // Paulsboro (~9.3 mi)
-  '08068': [39.9718, -74.6821], // Pemberton (~25.6 mi)
-  '08069': [39.7248, -75.4671], // Penns Grove (~22.5 mi)
-  '08070': [39.6562, -75.5138], // Pennsville (~27.6 mi)
-  '08071': [39.7326, -75.1316], // Pitman (~15.3 mi)
-  '08075': [40.0362, -74.9571], // Riverside / Delran (~12.4 mi)
-  '08076': [40.0068, -75.0149], // Riverton (~8.8 mi)
-  '08077': [40.0004, -74.9918], // Cinnaminson (~9.8 mi)
-  '08078': [39.8512, -75.0702], // Runnemede (~8.6 mi)
-  '08079': [39.5718, -75.4671], // Salem (~30.8 mi)
-  '08080': [39.7662, -75.1449], // Sewell (~12.9 mi)
-  '08081': [39.7176, -74.9693], // Sicklerville (~19.3 mi)
-  '08083': [39.8498, -75.0268], // Somerdale (~10.2 mi)
-  '08084': [39.8268, -75.0149], // Stratford (~11.8 mi)
-  '08085': [39.7476, -75.3105], // Swedesboro (~16.1 mi)
-  '08086': [39.8443, -75.1829], // Thorofare / West Deptford (~7.5 mi)
-  '08088': [39.8693, -74.6968], // Vincentown / Tabernacle (~25.5 mi)
-  '08089': [39.7235, -74.8552], // Waterford Works (~22.8 mi)
-  '08090': [39.8054, -75.1463], // Wenonah (~10.2 mi)
-  '08091': [39.8035, -74.9112], // West Berlin (~17.0 mi)
-  '08093': [39.8693, -75.1257], // Westville (~6.1 mi)
-  '08094': [39.6862, -74.9952], // Williamstown (~20.5 mi)
-  '08096': [39.8382, -75.1527], // Woodbury / Deptford (~7.9 mi)
-  '08097': [39.8182, -75.1482], // Woodbury Heights (~9.3 mi)
-  '08098': [39.6512, -75.3282], // Woodstown (~22.5 mi)
-  '08102': [39.9448, -75.1196], // Camden (~2.5 mi)
-  '08103': [39.9368, -75.1157], // Camden (~2.8 mi)
-  '08104': [39.9209, -75.1157], // Camden (~3.4 mi)
-  '08105': [39.9448, -75.0879], // Camden (~4.1 mi)
-  '08106': [39.8909, -75.0732], // Audubon (~6.5 mi)
-  '08107': [39.9082, -75.0846], // Oaklyn / Westmont (~5.3 mi)
-  '08108': [39.9182, -75.0716], // Collingswood (~5.5 mi)
-  '08109': [39.9518, -75.0524], // Merchantville / Pennsauken (~6.0 mi)
-  '08110': [39.9748, -75.0574], // Pennsauken (~5.9 mi)
-  '08201': [39.4285, -74.4957], // Absecon (~50.9 mi)
-  '08205': [39.4612, -74.4582], // Galloway (~50.7 mi)
-  '08210': [39.0826, -74.8238], // Cape May Court House (~62.9 mi)
-  '08225': [39.3698, -74.5518], // Northfield (~51.9 mi)
-  '08226': [39.2776, -74.5746], // Ocean City (~56.4 mi)
-  '08232': [39.3898, -74.5241], // Pleasantville (~52.0 mi)
-  '08234': [39.3912, -74.6149], // Egg Harbor Twp (~48.7 mi)
-  '08244': [39.3176, -74.5952], // Somers Point (~53.4 mi)
-  '08302': [39.4273, -75.2341], // Bridgeton (~36.5 mi)
-  '08330': [39.4523, -74.7277], // Mays Landing (~41.7 mi)
-  '08332': [39.4021, -75.0393], // Millville (~38.6 mi)
-  '08360': [39.4862, -75.0257], // Vineland (~33.1 mi)
-  '08361': [39.4712, -74.9718], // Vineland (~34.8 mi)
-  '08401': [39.3643, -74.4229], // Atlantic City (~56.7 mi)
-  '08402': [39.3276, -74.5038], // Margate City (~55.7 mi)
-  '08406': [39.3404, -74.4774], // Ventnor City (~56.0 mi)
-  '08505': [40.1462, -74.7118], // Bordentown (~27.4 mi)
-  '08520': [40.2696, -74.5232], // East Windsor (~40.5 mi)
-  '08540': [40.3573, -74.6672], // Princeton (~38.5 mi)
-  '08608': [40.2206, -74.7597], // Trenton (~28.3 mi)
-  '08610': [40.1932, -74.7199], // Hamilton (~28.9 mi)
-  '08618': [40.2421, -74.7971], // Trenton / Ewing (~27.9 mi)
-  '08619': [40.2412, -74.6968], // Mercerville (~31.7 mi)
-  '08648': [40.2973, -74.7293], // Lawrenceville (~33.2 mi)
+  '08002': [39.9316, -75.0268],
+  '08003': [39.8878, -74.9672],
+  '08004': [39.7698, -74.8851],
+  '08005': [39.7523, -74.2226],
+  '08007': [39.8559, -75.0168],
+  '08009': [39.7912, -74.9291],
+  '08010': [40.0643, -74.9182],
+  '08012': [39.8023, -75.0638],
+  '08015': [39.9737, -74.5789],
+  '08016': [40.0712, -74.8649],
+  '08020': [39.7973, -75.2371],
+  '08021': [39.8112, -74.9838],
+  '08022': [40.0721, -74.7229],
+  '08026': [39.8262, -74.9612],
+  '08027': [39.8287, -75.2918],
+  '08028': [39.7029, -75.1118],
+  '08029': [39.8398, -75.0691],
+  '08030': [39.8937, -75.1202],
+  '08031': [39.8682, -75.0954],
+  '08033': [39.8915, -75.0377],
+  '08034': [39.9034, -75.0049],
+  '08035': [39.8798, -75.0643],
+  '08036': [39.9854, -74.8199],
+  '08037': [39.6365, -74.8024],
+  '08043': [39.8459, -74.9529],
+  '08045': [39.8654, -75.0252],
+  '08046': [40.0279, -74.8691],
+  '08048': [39.9612, -74.8088],
+  '08049': [39.8543, -75.0393],
+  '08051': [39.7946, -75.1716],
+  '08052': [39.9529, -74.9968],
+  '08053': [39.8912, -74.9218],
+  '08054': [39.9341, -74.8909],
+  '08055': [39.8998, -74.8224],
+  '08056': [39.7568, -75.2252],
+  '08057': [39.9687, -74.9488],
+  '08059': [39.8748, -75.0912],
+  '08060': [39.9929, -74.7879],
+  '08061': [39.8112, -75.2074],
+  '08062': [39.7393, -75.2241],
+  '08063': [39.8654, -75.1802],
+  '08065': [40.0087, -75.0285],
+  '08066': [39.8304, -75.2405],
+  '08068': [39.9718, -74.6821],
+  '08069': [39.7248, -75.4671],
+  '08070': [39.6562, -75.5138],
+  '08071': [39.7326, -75.1316],
+  '08075': [40.0362, -74.9571],
+  '08076': [40.0068, -75.0149],
+  '08077': [40.0004, -74.9918],
+  '08078': [39.8512, -75.0702],
+  '08079': [39.5718, -75.4671],
+  '08080': [39.7662, -75.1449],
+  '08081': [39.7176, -74.9693],
+  '08083': [39.8498, -75.0268],
+  '08084': [39.8268, -75.0149],
+  '08085': [39.7476, -75.3105],
+  '08086': [39.8443, -75.1829],
+  '08088': [39.8693, -74.6968],
+  '08089': [39.7235, -74.8552],
+  '08090': [39.8054, -75.1463],
+  '08091': [39.8035, -74.9112],
+  '08093': [39.8693, -75.1257],
+  '08094': [39.6862, -74.9952],
+  '08096': [39.8382, -75.1527],
+  '08097': [39.8182, -75.1482],
+  '08098': [39.6512, -75.3282],
+  '08102': [39.9448, -75.1196],
+  '08103': [39.9368, -75.1157],
+  '08104': [39.9209, -75.1157],
+  '08105': [39.9448, -75.0879],
+  '08106': [39.8909, -75.0732],
+  '08107': [39.9082, -75.0846],
+  '08108': [39.9182, -75.0716],
+  '08109': [39.9518, -75.0524],
+  '08110': [39.9748, -75.0574],
+  '08201': [39.4285, -74.4957],
+  '08205': [39.4612, -74.4582],
+  '08210': [39.0826, -74.8238],
+  '08225': [39.3698, -74.5518],
+  '08226': [39.2776, -74.5746],
+  '08232': [39.3898, -74.5241],
+  '08234': [39.3912, -74.6149],
+  '08244': [39.3176, -74.5952],
+  '08302': [39.4273, -75.2341],
+  '08330': [39.4523, -74.7277],
+  '08332': [39.4021, -75.0393],
+  '08360': [39.4862, -75.0257],
+  '08361': [39.4712, -74.9718],
+  '08401': [39.3643, -74.4229],
+  '08402': [39.3276, -74.5038],
+  '08406': [39.3404, -74.4774],
+  '08505': [40.1462, -74.7118],
+  '08520': [40.2696, -74.5232],
+  '08540': [40.3573, -74.6672],
+  '08608': [40.2206, -74.7597],
+  '08610': [40.1932, -74.7199],
+  '08618': [40.2421, -74.7971],
+  '08619': [40.2412, -74.6968],
+  '08648': [40.2973, -74.7293],
 
   // Northern Delaware (197xx – 198xx)
-  '19702': [39.6318, -75.7068], // Newark (~36.4 mi)
-  '19711': [39.6837, -75.7497], // Newark (~36.2 mi)
-  '19720': [39.6621, -75.5663], // New Castle (~29.3 mi)
-  '19801': [39.7391, -75.5398], // Wilmington (~24.8 mi)
-  '19803': [39.8054, -75.5398], // North Wilmington (~22.3 mi)
-  '19808': [39.7296, -75.6602], // Wilmington (~30.5 mi)
-  '19809': [39.7768, -75.4979], // Bellefonte (~21.4 mi)
-  '19810': [39.8262, -75.5152], // Claymont (~20.5 mi)
+  '19702': [39.6318, -75.7068],
+  '19711': [39.6837, -75.7497],
+  '19720': [39.6621, -75.5663],
+  '19801': [39.7391, -75.5398],
+  '19803': [39.8054, -75.5398],
+  '19808': [39.7296, -75.6602],
+  '19809': [39.7768, -75.4979],
+  '19810': [39.8262, -75.5152],
 };
 
 // 3-digit prefix centroids for graceful fallback on uncommon ZIPs
 const PREFIX3_COORDS: Record<string, readonly [number, number]> = {
-  '191': [39.965, -75.165], // Philadelphia
-  '190': [39.97, -75.29], // Inner PA suburbs
-  '081': [39.93, -75.09], // Camden / Collingswood / Pennsauken
-  '080': [39.88, -75.04], // Inner South Jersey
-  '194': [40.13, -75.38], // Montgomery County PA
-  '193': [39.99, -75.58], // Chester County PA
-  '189': [40.24, -75.08], // Bucks County PA
-  '085': [40.26, -74.66], // Mercer / Burlington outer NJ
-  '086': [40.22, -74.74], // Trenton NJ
-  '083': [39.46, -75.03], // Cumberland / Vineland NJ
-  '082': [39.32, -74.61], // Shore / Cape May / Atlantic NJ
-  '084': [39.36, -74.45], // Atlantic City NJ
-  '198': [39.76, -75.55], // Wilmington DE
-  '197': [39.66, -75.66], // New Castle County DE
+  '191': [39.965, -75.165],
+  '190': [39.97, -75.29],
+  '081': [39.93, -75.09],
+  '080': [39.88, -75.04],
+  '194': [40.13, -75.38],
+  '193': [39.99, -75.58],
+  '189': [40.24, -75.08],
+  '085': [40.26, -74.66],
+  '086': [40.22, -74.74],
+  '083': [39.46, -75.03],
+  '082': [39.32, -74.61],
+  '084': [39.36, -74.45],
+  '198': [39.76, -75.55],
+  '197': [39.66, -75.66],
 };
 
 function toRadians(deg: number): number {
@@ -327,7 +331,19 @@ export interface RadiusCheckResult {
   miles: number | null;
   withinRadius: boolean;
   outsideRadius: boolean;
+  beyondMaxRadius: boolean;
   zoneLabel: string;
+}
+
+function buildZoneLabel(miles: number, isAreaEstimate: boolean): string {
+  const suffix = isAreaEstimate ? ' (area est.)' : '';
+  if (miles <= DELIVERY_RADIUS_MILES) {
+    return `~${miles.toFixed(1)} mi${suffix} · Within 15-mile local delivery radius`;
+  }
+  if (miles <= MAX_DELIVERY_RADIUS_MILES) {
+    return `~${miles.toFixed(1)} mi${suffix} · Extended zone (15–25 mi · +$10 delivery fee)`;
+  }
+  return `~${miles.toFixed(1)} mi${suffix} · Outside our 25-mile max delivery radius`;
 }
 
 export function estimateDistanceFromKitchenMiles(
@@ -342,6 +358,7 @@ export function estimateDistanceFromKitchenMiles(
       miles: null,
       withinRadius: false,
       outsideRadius: false,
+      beyondMaxRadius: false,
       zoneLabel: 'Enter a valid 5-digit ZIP code to verify delivery distance.',
     };
   }
@@ -355,6 +372,7 @@ export function estimateDistanceFromKitchenMiles(
       exact[1]
     );
     const withinRadius = miles <= DELIVERY_RADIUS_MILES;
+    const beyondMaxRadius = miles > MAX_DELIVERY_RADIUS_MILES;
     return {
       zip,
       valid: true,
@@ -362,9 +380,8 @@ export function estimateDistanceFromKitchenMiles(
       miles,
       withinRadius,
       outsideRadius: !withinRadius,
-      zoneLabel: withinRadius
-        ? `~${miles.toFixed(1)} mi · Within 15-mile local delivery radius`
-        : `~${miles.toFixed(1)} mi · Over 15 miles (+$10 extended delivery fee)`,
+      beyondMaxRadius,
+      zoneLabel: buildZoneLabel(miles, false),
     };
   }
 
@@ -378,6 +395,7 @@ export function estimateDistanceFromKitchenMiles(
       fallback[1]
     );
     const withinRadius = miles <= DELIVERY_RADIUS_MILES;
+    const beyondMaxRadius = miles > MAX_DELIVERY_RADIUS_MILES;
     return {
       zip,
       valid: true,
@@ -385,22 +403,22 @@ export function estimateDistanceFromKitchenMiles(
       miles,
       withinRadius,
       outsideRadius: !withinRadius,
-      zoneLabel: withinRadius
-        ? `~${miles.toFixed(1)} mi (area est.) · Within 15-mile local delivery radius`
-        : `~${miles.toFixed(1)} mi (area est.) · Over 15 miles (+$10 extended delivery fee)`,
+      beyondMaxRadius,
+      zoneLabel: buildZoneLabel(miles, true),
     };
   }
 
-  // Outside Philadelphia / South Jersey metro prefixes -> treated as extended (> 15 mi)
+  // Outside Philadelphia / South Jersey metro prefixes -> beyond 25-mile max delivery radius
   return {
     zip,
     valid: true,
     knownZip: false,
-    miles: 30,
+    miles: 35,
     withinRadius: false,
     outsideRadius: true,
+    beyondMaxRadius: true,
     zoneLabel:
-      'Outside core Philadelphia & South Jersey 15-mile radius (+$10 extended delivery fee)',
+      'Outside our 25-mile max delivery radius — contact the kitchen to discuss options.',
   };
 }
 
@@ -565,6 +583,7 @@ export interface OrderPricingBreakdown {
   totalCents: number;
   freeDeliveryShortfallCents: number;
   qualifiesForFreeLocalDelivery: boolean;
+  deliveryBlocked: boolean;
   radius: RadiusCheckResult | null;
 }
 
@@ -597,11 +616,13 @@ export function calculateOrderPricing(params: {
       totalCents: discountedFoodCents,
       freeDeliveryShortfallCents: 0,
       qualifiesForFreeLocalDelivery: false,
+      deliveryBlocked: false,
       radius: null,
     };
   }
 
   const radius = estimateDistanceFromKitchenMiles(params.deliveryZip);
+  const deliveryBlocked = Boolean(radius.valid && radius.beyondMaxRadius);
   const qualifiesForFreeLocalDelivery =
     foodSubtotalCents > FREE_DELIVERY_THRESHOLD_CENTS;
   const baseDeliveryCents = qualifiesForFreeLocalDelivery
@@ -627,8 +648,16 @@ export function calculateOrderPricing(params: {
     totalCents: discountedFoodCents + deliveryFeeCents,
     freeDeliveryShortfallCents,
     qualifiesForFreeLocalDelivery,
+    deliveryBlocked,
     radius,
   };
+}
+
+function toIsoDateUtc(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 function toIsoDateLocal(d: Date): string {
@@ -638,41 +667,156 @@ function toIsoDateLocal(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+function parseIsoDateUtc(isoDate: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function addUtcDays(d: Date, days: number): Date {
+  const next = new Date(d.getTime());
+  next.setUTCDate(next.getUTCDate() + days);
+  return next;
+}
+
+export function formatShortDateIso(isoDate: string): string {
+  const dt = parseIsoDateUtc(isoDate);
+  if (!dt) return isoDate;
+  return dt.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+// Resolve calendar date & weekday in Philadelphia / South Jersey local time (America/New_York)
+// so the Friday 11:59 PM weekly order cutoff is consistent across every customer device.
+function getEasternCalendarDate(fromDate: Date = new Date()): {
+  iso: string;
+  utcMidnight: Date;
+  dow: number; // 0=Sun .. 6=Sat
+} {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(fromDate);
+    const y = Number(parts.find((p) => p.type === 'year')?.value);
+    const m = Number(parts.find((p) => p.type === 'month')?.value);
+    const d = Number(parts.find((p) => p.type === 'day')?.value);
+    if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
+      const utcMidnight = new Date(Date.UTC(y, m - 1, d));
+      return {
+        iso: toIsoDateUtc(utcMidnight),
+        utcMidnight,
+        dow: utcMidnight.getUTCDay(),
+      };
+    }
+  } catch {
+    // Fallback to local clock if Intl timeZone is unavailable
+  }
+  const utcMidnight = new Date(
+    Date.UTC(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate())
+  );
+  return {
+    iso: toIsoDateUtc(utcMidnight),
+    utcMidnight,
+    dow: utcMidnight.getUTCDay(),
+  };
+}
+
+/**
+ * Every Monday's orders are due the preceding Friday by 11:59 PM Eastern Time.
+ */
+export function getCutoffFridayIsoForMonday(mondayIso: string): string | null {
+  const monday = parseIsoDateUtc(mondayIso);
+  if (!monday || monday.getUTCDay() !== 1) return null;
+  return toIsoDateUtc(addUtcDays(monday, -3));
+}
+
+export function isMondayOrderOpen(
+  mondayIso: string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!mondayIso) return false;
+  const cutoffFridayIso = getCutoffFridayIsoForMonday(mondayIso);
+  if (!cutoffFridayIso) return false;
+  const { iso: todayEtIso } = getEasternCalendarDate(now);
+  // Open all day through Friday 11:59:59 PM ET; closes at 12:00 AM Saturday ET.
+  return todayEtIso <= cutoffFridayIso;
+}
+
 export interface MondayOption {
   iso: string;
   label: string;
+  cutoffIso: string;
+  cutoffLabel: string;
   isNextUpcoming: boolean;
+}
+
+export interface WeeklyCutoffStatus {
+  cutoffPassedForComingMonday: boolean;
+  closedMondayIso: string | null;
+  closedMondayLabel: string | null;
+  nextOpenMondayIso: string;
+  nextOpenMondayLabel: string;
+  nextOpenCutoffLabel: string;
+}
+
+export function getWeeklyCutoffStatus(
+  fromDate: Date = new Date()
+): WeeklyCutoffStatus {
+  const { utcMidnight, dow } = getEasternCalendarDate(fromDate);
+  // Immediate upcoming Monday strictly after today (on Monday itself, +7 days)
+  const daysToImmediateMonday = dow === 1 ? 7 : (8 - dow) % 7;
+  const immediateMonday = addUtcDays(utcMidnight, daysToImmediateMonday);
+  const immediateIso = toIsoDateUtc(immediateMonday);
+
+  // On Saturday (6) or Sunday (0), the immediate coming Monday passed its Friday 11:59 PM cutoff.
+  const cutoffPassed = !isMondayOrderOpen(immediateIso, fromDate);
+  const openMonday = cutoffPassed
+    ? addUtcDays(immediateMonday, 7)
+    : immediateMonday;
+  const openIso = toIsoDateUtc(openMonday);
+  const openCutoffIso = getCutoffFridayIsoForMonday(openIso) || openIso;
+
+  return {
+    cutoffPassedForComingMonday: cutoffPassed,
+    closedMondayIso: cutoffPassed ? immediateIso : null,
+    closedMondayLabel: cutoffPassed ? formatShortDateIso(immediateIso) : null,
+    nextOpenMondayIso: openIso,
+    nextOpenMondayLabel: formatShortDateIso(openIso),
+    nextOpenCutoffLabel: `${formatShortDateIso(openCutoffIso)} by 11:59 PM`,
+  };
 }
 
 export function getUpcomingMondays(
   count = 6,
   fromDate: Date = new Date()
 ): MondayOption[] {
-  const start = new Date(
-    fromDate.getFullYear(),
-    fromDate.getMonth(),
-    fromDate.getDate()
-  );
-  const dow = start.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
-  // Always target the upcoming Monday (if today is Monday, advance 7 days so prep cutoff isn't missed;
-  // callers checking the current week's Monday can use getCurrentMondayIso).
-  const daysUntilMonday = dow === 1 ? 7 : (8 - dow) % 7;
-  const firstMonday = new Date(start);
-  firstMonday.setDate(start.getDate() + daysUntilMonday);
+  const status = getWeeklyCutoffStatus(fromDate);
+  const firstMonday = parseIsoDateUtc(status.nextOpenMondayIso)!;
 
   const options: MondayOption[] = [];
   for (let i = 0; i < count; i++) {
-    const d = new Date(firstMonday);
-    d.setDate(firstMonday.getDate() + i * 7);
-    const iso = toIsoDateLocal(d);
-    const label = d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
+    const d = addUtcDays(firstMonday, i * 7);
+    const iso = toIsoDateUtc(d);
+    const cutoffIso = getCutoffFridayIsoForMonday(iso) || iso;
+    const baseLabel = formatShortDateIso(iso);
+    const cutoffLabel = `Order due ${formatShortDateIso(cutoffIso)} by 11:59 PM`;
     options.push({
       iso,
-      label: i === 0 ? `${label} (Next Monday)` : label,
+      label:
+        i === 0
+          ? status.cutoffPassedForComingMonday
+            ? `${baseLabel} (Next Open Monday)`
+            : `${baseLabel} (Next Monday)`
+          : baseLabel,
+      cutoffIso,
+      cutoffLabel,
       isNextUpcoming: i === 0,
     });
   }
@@ -680,24 +824,91 @@ export function getUpcomingMondays(
 }
 
 export function isMondayDate(isoDate: string | null | undefined): boolean {
-  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return false;
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  return dt.getDay() === 1;
+  const dt = isoDate ? parseIsoDateUtc(isoDate) : null;
+  return Boolean(dt && dt.getUTCDay() === 1);
 }
 
 export function getActiveDeliveryMondayIso(fromDate: Date = new Date()): string {
-  const start = new Date(
-    fromDate.getFullYear(),
-    fromDate.getMonth(),
-    fromDate.getDate()
-  );
-  const dow = start.getDay();
-  // On Monday itself, today is the active Monday delivery day! Tue–Sun -> upcoming Monday.
+  const { utcMidnight, dow } = getEasternCalendarDate(fromDate);
+  // On Monday itself, today is the active Monday delivery day. Tue–Sun -> coming Monday being prepped.
   const daysAhead = dow === 1 ? 0 : (8 - dow) % 7;
-  const target = new Date(start);
-  target.setDate(start.getDate() + daysAhead);
-  return toIsoDateLocal(target);
+  return toIsoDateUtc(addUtcDays(utcMidnight, daysAhead));
+}
+
+export interface InboxContactDraft {
+  text: string;
+  reason: 'outside_delivery_radius';
+  zip?: string;
+  miles?: number | null;
+  createdAt: number;
+}
+
+export function buildOutsideRadiusContactMessage(params: {
+  zip?: string | null;
+  miles?: number | null;
+  addressLine?: string | null;
+  subtotalCents?: number | null;
+}): string {
+  const zip = normalizeZip(params.zip);
+  const locationPart = params.addressLine?.trim()
+    ? params.addressLine.trim()
+    : zip
+    ? `ZIP code ${zip}`
+    : 'my address';
+  const distancePart =
+    typeof params.miles === 'number' && Number.isFinite(params.miles)
+      ? ` (flagged ~${params.miles.toFixed(1)} miles away, outside the ${MAX_DELIVERY_RADIUS_MILES}-mile max delivery radius)`
+      : ` (outside the ${MAX_DELIVERY_RADIUS_MILES}-mile max delivery radius)`;
+  const totalPart =
+    typeof params.subtotalCents === 'number' && params.subtotalCents > 0
+      ? ` My cart is around $${(params.subtotalCents / 100).toFixed(2)}.`
+      : '';
+  return `Hi Kate & team! I tried placing a Monday delivery order to ${locationPart}${distancePart}.${totalPart} Is there another option, meetup, or pickup solution so I can still receive an order?`;
+}
+
+export function saveInboxContactDraft(draft: InboxContactDraft): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(
+        INBOX_CONTACT_DRAFT_STORAGE_KEY,
+        JSON.stringify(draft)
+      );
+    }
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
+
+export function readInboxContactDraft(): InboxContactDraft | null {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(INBOX_CONTACT_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<InboxContactDraft>;
+    if (!parsed || typeof parsed.text !== 'string' || !parsed.text.trim()) {
+      return null;
+    }
+    return {
+      text: parsed.text.slice(0, 1800),
+      reason: 'outside_delivery_radius',
+      zip: typeof parsed.zip === 'string' ? parsed.zip : undefined,
+      miles: typeof parsed.miles === 'number' ? parsed.miles : null,
+      createdAt:
+        typeof parsed.createdAt === 'number' ? parsed.createdAt : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearInboxContactDraft(): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem(INBOX_CONTACT_DRAFT_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore
+  }
 }
 
 export interface WeeklyDeliveryStats {

@@ -352,7 +352,9 @@ service cloud.firestore {
             d.get('deliveryAddressLabel', 'custom') in ['home', 'work', 'custom'] &&
             d.get('deliveryOutsideRadius', null) is bool &&
             d.get('deliveryRadiusVerifiedFromProfile', false) is bool &&
-            (!('deliveryDistanceMiles' in d) || d.deliveryDistanceMiles == null || (d.deliveryDistanceMiles is number && d.deliveryDistanceMiles >= 0 && d.deliveryDistanceMiles <= 500)) &&
+            'deliveryDistanceMiles' in d && d.deliveryDistanceMiles is number &&
+            d.deliveryDistanceMiles >= 0 && d.deliveryDistanceMiles <= 25 &&
+            (d.deliveryDistanceMiles > 15 ? d.deliveryOutsideRadius == true : d.deliveryOutsideRadius == false) &&
             d.get('deliveryFeeCents', -1) == expectedDeliveryFee(gross, d.deliveryOutsideRadius));
     }
     function matchesPromo(d, gross, fee) {

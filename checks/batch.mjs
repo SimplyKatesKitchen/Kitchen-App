@@ -169,14 +169,14 @@ try {
       subtotalCents: 4000,
     }),
   );
-  // Monday delivery pricing tiers (<=15 mi vs >15 mi, <=$100 vs >$100)
+  // Monday delivery pricing tiers (<=15 mi vs 15-25 mi, <=$100 vs >$100, and hard >25 mi block)
   await set(u, "orders/delivLocalBase", {
     ...order,
     fulfillmentMethod: "delivery",
     deliveryFeeCents: 1000,
     deliveryAddressLabel: "home",
     deliveryAddress: validPhillyAddr,
-    deliveryDistanceMiles: 1.2,
+    deliveryDistanceMiles: 9.2,
     deliveryOutsideRadius: false,
     deliveryRadiusVerifiedFromProfile: true,
     items: [item(0)],
@@ -188,7 +188,7 @@ try {
     deliveryFeeCents: 0,
     deliveryAddressLabel: "home",
     deliveryAddress: validPhillyAddr,
-    deliveryDistanceMiles: 1.2,
+    deliveryDistanceMiles: 9.2,
     deliveryOutsideRadius: false,
     deliveryRadiusVerifiedFromProfile: true,
     items: [item(0), item(1), item(2)],
@@ -200,7 +200,7 @@ try {
     deliveryFeeCents: 2000,
     deliveryAddressLabel: "custom",
     deliveryAddress: validExtendedAddr,
-    deliveryDistanceMiles: 56.7,
+    deliveryDistanceMiles: 20.6,
     deliveryOutsideRadius: true,
     deliveryRadiusVerifiedFromProfile: false,
     items: [item(0)],
@@ -212,12 +212,40 @@ try {
     deliveryFeeCents: 1000,
     deliveryAddressLabel: "work",
     deliveryAddress: validExtendedAddr,
-    deliveryDistanceMiles: 56.7,
+    deliveryDistanceMiles: 20.6,
     deliveryOutsideRadius: true,
     deliveryRadiusVerifiedFromProfile: true,
     items: [item(0), item(1), item(2)],
     subtotalCents: 16000,
   });
+  await assertFails(
+    set(u, "orders/delivOverMax25", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 2000,
+      deliveryAddressLabel: "custom",
+      deliveryAddress: validExtendedAddr,
+      deliveryDistanceMiles: 28.4,
+      deliveryOutsideRadius: true,
+      deliveryRadiusVerifiedFromProfile: false,
+      items: [item(0)],
+      subtotalCents: 7000,
+    }),
+  );
+  await assertFails(
+    set(u, "orders/delivDistanceMismatch", {
+      ...order,
+      fulfillmentMethod: "delivery",
+      deliveryFeeCents: 1000,
+      deliveryAddressLabel: "custom",
+      deliveryAddress: validExtendedAddr,
+      deliveryDistanceMiles: 20.6,
+      deliveryOutsideRadius: false,
+      deliveryRadiusVerifiedFromProfile: false,
+      items: [item(0)],
+      subtotalCents: 6000,
+    }),
+  );
   await assertFails(
     set(u, "orders/delivTamperedFee", {
       ...order,
@@ -225,6 +253,7 @@ try {
       deliveryFeeCents: 0,
       deliveryAddressLabel: "home",
       deliveryAddress: validPhillyAddr,
+      deliveryDistanceMiles: 9.2,
       deliveryOutsideRadius: false,
       items: [item(0)],
       subtotalCents: 5000,
@@ -237,6 +266,7 @@ try {
       deliveryFeeCents: 0,
       deliveryAddressLabel: "custom",
       deliveryAddress: validExtendedAddr,
+      deliveryDistanceMiles: 20.6,
       deliveryOutsideRadius: true,
       items: [item(0), item(1), item(2)],
       subtotalCents: 15000,
@@ -249,6 +279,7 @@ try {
       deliveryFeeCents: 1000,
       deliveryAddressLabel: "custom",
       deliveryAddress: null,
+      deliveryDistanceMiles: 9.2,
       deliveryOutsideRadius: false,
       items: [item(0)],
       subtotalCents: 6000,

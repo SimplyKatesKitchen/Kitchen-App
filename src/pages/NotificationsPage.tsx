@@ -25,6 +25,11 @@ import {
   subscribeUserNotifChanges,
   type UserNotificationCategory,
 } from '../lib/notificationsFeed';
+import {
+  clearInboxContactDraft,
+  readInboxContactDraft,
+  type InboxContactDraft,
+} from '../lib/delivery';
 import type { RoutePath } from '../types';
 
 interface NotificationsPageProps {
@@ -53,12 +58,29 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
     events,
   } = useAppData();
 
-  const [section, setSection] = useState<'updates' | 'messages'>('updates');
+  const [pendingContactDraft, setPendingContactDraft] =
+    useState<InboxContactDraft | null>(() => readInboxContactDraft());
+  const [section, setSection] = useState<'updates' | 'messages'>(() =>
+    readInboxContactDraft() ? 'messages' : 'updates'
+  );
   const [hasUnreadDm, setHasUnreadDm] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [readIds, setReadIds] = useState<Set<string>>(() =>
     loadReadUserNotifIds(user?.uid)
   );
+
+  // If user arrives again from Contact Kitchen while NotificationsPage is mounted, open Messages
+  useEffect(() => {
+    const syncDraft = () => {
+      const draft = readInboxContactDraft();
+      if (draft) {
+        setPendingContactDraft(draft);
+        setSection('messages');
+      }
+    };
+    window.addEventListener('sk-inbox-contact-draft', syncDraft);
+    return () => window.removeEventListener('sk-inbox-contact-draft', syncDraft);
+  }, []);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -268,7 +290,19 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({ navigate }
       </div>
 
       {section === 'messages' ? (
-        <CustomerMessagesPanel onUnreadChange={setHasUnreadDm} />
+        <CustomerMessagesPanel
+          onUnreadChange={setHasUnreadDm}
+          initialDraft={pendingContactDraft?.text ?? null}
+          draftBanner={
+            pendingContactDraft
+              ? 'Outside our 25-mile max delivery radius — review or edit your message below and tap Send so the kitchen team can help explore another option.'
+              : null
+          }
+          onInitialDraftConsumed={() => {
+            clearInboxContactDraft();
+          }}
+          onRequestSignIn={() => navigate('account')}
+        />
       ) : (
         <>
           {/* Filter Bar */}

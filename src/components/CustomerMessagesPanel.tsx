@@ -18,6 +18,10 @@ import type { DmMessage, DmReactionEmoji, DmThread } from '../types';
 
 interface CustomerMessagesPanelProps {
   onUnreadChange?: (hasUnread: boolean) => void;
+  initialDraft?: string | null;
+  draftBanner?: string | null;
+  onInitialDraftConsumed?: () => void;
+  onRequestSignIn?: () => void;
 }
 
 const CUSTOMER_QUICK_REPLIES = [
@@ -28,6 +32,10 @@ const CUSTOMER_QUICK_REPLIES = [
 
 export const CustomerMessagesPanel: React.FC<CustomerMessagesPanelProps> = ({
   onUnreadChange,
+  initialDraft = null,
+  draftBanner = null,
+  onInitialDraftConsumed,
+  onRequestSignIn,
 }) => {
   const { user, profile, isAdmin } = useAuth();
   const [thread, setThread] = useState<DmThread | null>(null);
@@ -163,14 +171,35 @@ export const CustomerMessagesPanel: React.FC<CustomerMessagesPanelProps> = ({
 
   if (!user) {
     return (
-      <div className="rounded-3xl bg-white border border-[#EBC8D3] p-8 text-center space-y-2.5">
+      <div className="rounded-3xl bg-white border border-[#EBC8D3] p-8 text-center space-y-3.5">
         <MessageCircle className="w-8 h-8 text-[#C91852] mx-auto" />
         <h2 className="font-display text-2xl font-semibold text-[#1B1718]">
           Sign in to message Simply Kate&apos;s
         </h2>
         <p className="text-sm text-[#625A5C] max-w-md mx-auto">
-          Sign in to start a private direct message thread with Kate &amp; the kitchen team.
+          {initialDraft
+            ? 'Sign in to send your delivery options inquiry directly to Kate & the kitchen team. Your message below is saved and ready once you sign in.'
+            : 'Sign in to start a private direct message thread with Kate & the kitchen team.'}
         </p>
+        {initialDraft && (
+          <div className="max-w-md mx-auto rounded-2xl bg-[#FDF3F5] border border-[#EBC8D3] p-3.5 text-left text-xs text-[#4E4649] leading-relaxed">
+            <p className="text-[11px] font-semibold text-[#A51141] mb-1">
+              Prepared Kitchen Inquiry
+            </p>
+            <p>{initialDraft}</p>
+          </div>
+        )}
+        {onRequestSignIn && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onRequestSignIn}
+              className="min-h-[44px] px-6 rounded-full bg-[#C91852] text-white text-xs font-semibold hover:bg-[#A51141] transition-colors"
+            >
+              Sign In to Send Message
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -212,8 +241,11 @@ export const CustomerMessagesPanel: React.FC<CustomerMessagesPanelProps> = ({
       onSend={handleSend}
       onToggleReaction={handleToggleReaction}
       emptyStateTitle="Message Kate & the Kitchen Team"
-      emptyStateBody="Have a question about an order, pickup window, meal prep, or catering? Send a private message right here."
+      emptyStateBody="Have a question about an order, pickup window, delivery options, meal prep, or catering? Send a private message right here."
       quickReplies={CUSTOMER_QUICK_REPLIES}
+      initialDraft={initialDraft}
+      draftBanner={draftBanner}
+      onInitialDraftConsumed={onInitialDraftConsumed}
     />
   );
 };

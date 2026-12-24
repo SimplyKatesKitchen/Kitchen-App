@@ -7,11 +7,14 @@ import { track } from '../lib/traffic';
 import { PaymentOptions } from '../components/PaymentOptions';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Briefcase,
   Calendar,
   CheckCircle2,
+  Clock,
   Home,
   MapPin,
+  MessageCircle,
   Minus,
   Plus,
   ShieldCheck,
@@ -31,15 +34,21 @@ import {
   validateOrderInput,
 } from '../lib/validation';
 import {
+  buildOutsideRadiusContactMessage,
   calculateOrderPricing,
   crossCheckProfileDeliveryAddress,
   formatAddressSingleLine,
   getDeliveryLabelText,
   getUpcomingMondays,
+  getWeeklyCutoffStatus,
   isCompleteSavedAddress,
+  isMondayOrderOpen,
+  MAX_DELIVERY_RADIUS_MILES,
   MIN_ORDER_CENTS,
   normalizeSavedAddress,
+  ORDER_CUTOFF_DAY_LABEL,
   resolveServiceArea,
+  saveInboxContactDraft,
   validateSavedAddress,
 } from '../lib/delivery';
 import type {
@@ -83,7 +92,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
   const { siteConfig, events, promoCodes, submitOrder } = useAppData();
   const { user, profile, saveUserAddresses } = useAuth();
 
-  const mondayOptions = useMemo(() => getUpcomingMondays(6), []);
+  const cutoffStatus = useMemo(() => getWeeklyCutoffStatus(), [isOpen]);
+  const mondayOptions = useMemo(() => getUpcomingMondays(6), [isOpen]);
   const defaultMondayIso = mondayOptions[0]?.iso ?? '';
 
   const sending = React.useRef(false);
@@ -152,7 +162,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       );
       setEmail((prev) => prev || user?.email || '');
       setPhone((prev) => prev || profile?.phone || '');
-      if (!preferredDate && defaultMondayIso) {
+      if (
+        (!preferredDate || !isMondayOrderOpen(preferredDate)) &&
+        defaultMondayIso
+      ) {
         setPreferredDate(defaultMondayIso);
       }
     }
@@ -371,6 +384,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         );
         return;
       }
+      if (pricing.deliveryBlocked) {
+        setError(
+          `This address is outside our ${MAX_DELIVERY_RADIUS_MILES}-mile max delivery radius. Tap Contact Kitchen below to message us in your Inbox about other options, or switch to Monday Pickup.`
+        );
+        return;
+      }
+    }
+
+    if (
+      orderType !== 'popup_preorder' &&
+      !isMondayOrderOpen(preferredDate || defaultMondayIso)
+    ) {
+      setError(
+        `Orders for that Monday closed Friday at 11:59 PM. Please select ${cutoffStatus.nextOpenMondayLabel} or a later Monday.`
+      );
+      if (defaultMondayIso) setPreferredDate(defaultMondayIso);
+      return;
     }
 
     let orderNotes = notes;
@@ -540,7 +570,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </h2>
             </div>
             <p className="text-[11px] text-[#625A5C] mt-0.5">
-              Pick-up &amp; Delivery are Mondays · {serviceAreaDisplay}
+              Pick-up &amp; Delivery: Mondays · Orders due {ORDER_CUTOFF_DAY_LABEL} · {serviceAreaDisplay}
             </p>
           </div>
           <button
@@ -673,8 +703,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </h3>
               <p className="text-sm text-[#5C5255] max-w-xs mx-auto leading-relaxed">
                 Pick-up and delivery are Mondays ({serviceAreaDisplay}). All
-                orders have a $50 minimum. Delivery is $10 (free over $100
-                within 15 miles; +$10 over 15 miles).
+                orders are due Fridays by 11:59 PM with a $50 minimum. Delivery
+                is $10 within 15 miles (free over $100), +$10 for 15–25 miles
+                (25-mile max radius).
               </p>
               <button
                 type="button"
@@ -719,10 +750,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 </div>
                 {effectiveFulfillment === 'delivery' && pricing.meetsMinimum && (
                   <p className="text-[11px] font-medium">
-                    {pricing.radius?.valid && pricing.radius.outsideRadius
+                    {pricing.deliveryBlocked
+                      ? `This address is outside our ${MAX_DELIVERY_RADIUS_MILES}-mile max delivery radius. Switch to Monday Pickup or tap Contact Kitchen below to ask about another option.`
+                      : pricing.radius?.valid && pricing.radius.outsideRadius
                       ? pricing.qualifiesForFreeLocalDelivery
-                        ? 'Over $100 unlocked free local delivery — only the +$10 extended-distance fee (>15 mi) applies.'
-                        : 'Extended radius (>15 mi): $10 base + $10 distance fee ($20). Spend over $100 to waive the $10 base fee.'
+                        ? 'Over $100 unlocked free local delivery — only the +$10 extended-distance fee (15–25 mi) applies.'
+                        : 'Extended radius (15–25 mi): $10 base + $10 distance fee ($20). Spend over $100 to waive the $10 base fee.'
                       : pricing.qualifiesForFreeLocalDelivery
                       ? 'FREE local delivery unlocked (order over $100 within 15 miles)!'
                       : `Add ${formatCurrencyCents(
@@ -860,26 +893,33 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   </div>
                 )}
                 {effectiveFulfillment === 'delivery' ? (
-                  <>
-                    <div className="flex items-center justify-between text-xs text-[#5C5255]">
-                      <span>Local Delivery (within 15 mi)</span>
-                      <span className="tabular-nums font-medium">
-                        {pricing.baseDeliveryCents === 0
-                          ? 'FREE (over $100)'
-                          : formatCurrencyCents(pricing.baseDeliveryCents)}
-                      </span>
+                  pricing.deliveryBlocked ? (
+                    <div className="flex items-center justify-between text-xs text-[#9E1442] font-semibold">
+                      <span>Delivery Status</span>
+                      <span>Outside {MAX_DELIVERY_RADIUS_MILES}-mi max radius</span>
                     </div>
-                    {pricing.extendedRadiusSurchargeCents > 0 && (
-                      <div className="flex items-center justify-between text-xs text-[#A51141] font-medium">
-                        <span>Extended Radius Fee (&gt;15 mi)</span>
-                        <span className="tabular-nums">
-                          +{formatCurrencyCents(
-                            pricing.extendedRadiusSurchargeCents
-                          )}
+                  ) : (
+                    <>
+                      <div className="flex items-center justify-between text-xs text-[#5C5255]">
+                        <span>Local Delivery (within 15 mi)</span>
+                        <span className="tabular-nums font-medium">
+                          {pricing.baseDeliveryCents === 0
+                            ? 'FREE (over $100)'
+                            : formatCurrencyCents(pricing.baseDeliveryCents)}
                         </span>
                       </div>
-                    )}
-                  </>
+                      {pricing.extendedRadiusSurchargeCents > 0 && (
+                        <div className="flex items-center justify-between text-xs text-[#A51141] font-medium">
+                          <span>Extended Radius Fee (15–25 mi)</span>
+                          <span className="tabular-nums">
+                            +{formatCurrencyCents(
+                              pricing.extendedRadiusSurchargeCents
+                            )}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )
                 ) : (
                   <div className="flex items-center justify-between text-xs text-[#5C5255]">
                     <span>Monday Pickup</span>
@@ -889,7 +929,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 <div className="flex items-center justify-between font-semibold text-[#1B1718] pt-1.5 border-t border-[#EBC8D3]/70">
                   <span>Estimated Total</span>
                   <span className="tabular-nums">
-                    {hasUnpricedItems && pricing.totalCents === 0
+                    {pricing.deliveryBlocked
+                      ? 'Contact Kitchen'
+                      : hasUnpricedItems && pricing.totalCents === 0
                       ? 'TBD'
                       : `${formatCurrencyCents(pricing.totalCents)}${
                           hasUnpricedItems ? ' + TBD' : ''
@@ -898,7 +940,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 </div>
                 <p className="text-[11px] text-[#5C5255] leading-snug">
                   {cycle.instructions} Payment is due at checkout via Square or
-                  Venmo. Pick-up and delivery are Mondays.
+                  Venmo. All orders are due Fridays by 11:59 PM for coming
+                  Monday pick-up &amp; delivery.
                 </p>
               </div>
 
@@ -1174,25 +1217,54 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                       </div>
                     </div>
 
-                    {/* Live 15-Mile Radius + Profile Cross-Check Banner */}
+                    {/* Live 15-Mile / 25-Mile Max Radius + Profile Cross-Check Banner */}
                     {pricing.radius && (
                       <div
-                        className={`rounded-xl border px-3 py-2 text-[11px] space-y-1 ${
+                        className={`rounded-xl border px-3 py-2.5 text-[11px] space-y-1.5 ${
                           !pricing.radius.valid
                             ? 'bg-[#FCF9F7] border-[#E8DFE0] text-[#5C5255]'
+                            : pricing.radius.beyondMaxRadius
+                            ? 'bg-[#FFF1F4] border-[#C91852] text-[#8E103A]'
                             : pricing.radius.withinRadius
                             ? 'bg-[#EEF2E6] border-[#CBD6B6] text-[#3C4D20]'
                             : 'bg-[#FDF3F5] border-[#EBC8D3] text-[#A51141]'
                         }`}
                       >
                         <p className="font-semibold flex items-center gap-1.5">
-                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          {pricing.radius.beyondMaxRadius ? (
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#C91852]" />
+                          ) : (
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                          )}
                           <span>{pricing.radius.zoneLabel}</span>
                         </p>
-                        {user && (
-                          <p className="opacity-90">
-                            {profileCrossCheck.summary}
-                          </p>
+                        {pricing.radius.beyondMaxRadius ? (
+                          <div className="space-y-2 pt-0.5">
+                            <p className="leading-relaxed">
+                              Online delivery is limited to a{' '}
+                              <strong>
+                                {MAX_DELIVERY_RADIUS_MILES}-mile max radius
+                              </strong>
+                              , so this order cannot be placed for delivery
+                              online. Tap <strong>Contact Kitchen</strong> below
+                              to message our team directly in your Inbox to see
+                              if there&apos;s another option or solution — or
+                              switch to Monday Pickup.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => setFulfillmentMethod('pickup')}
+                              className="min-h-[32px] px-3 rounded-full bg-white border border-[#EBC8D3] text-[#1B1718] font-semibold hover:bg-[#FDF3F5] transition-colors"
+                            >
+                              Switch to Monday Pickup (Free)
+                            </button>
+                          </div>
+                        ) : (
+                          user && (
+                            <p className="opacity-90">
+                              {profileCrossCheck.summary}
+                            </p>
+                          )
                         )}
                       </div>
                     )}
@@ -1351,10 +1423,32 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           </option>
                         ))}
                       </select>
-                      <p className="mt-1 text-[11px] text-[#625A5C]">
-                        All weekly order pick-ups and deliveries take place on
-                        Mondays.
-                      </p>
+                      <div className="mt-1.5 rounded-xl bg-[#FDF3F5] border border-[#EBC8D3]/80 px-3 py-2 text-[11px] text-[#5C5255] space-y-1">
+                        <p className="font-semibold text-[#1B1718] flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-[#C91852] shrink-0" />
+                          <span>
+                            {mondayOptions.find(
+                              (opt) =>
+                                opt.iso === (preferredDate || defaultMondayIso)
+                            )?.cutoffLabel ||
+                              `All orders due ${ORDER_CUTOFF_DAY_LABEL}`}
+                          </span>
+                        </p>
+                        {cutoffStatus.cutoffPassedForComingMonday &&
+                        cutoffStatus.closedMondayLabel ? (
+                          <p className="text-[#A51141] leading-snug">
+                            Orders for {cutoffStatus.closedMondayLabel} closed
+                            Friday at 11:59 PM. Next open date is{' '}
+                            <strong>{cutoffStatus.nextOpenMondayLabel}</strong>.
+                          </p>
+                        ) : (
+                          <p className="leading-snug">
+                            All weekly orders are due every Friday by 11:59 PM
+                            for that coming Monday&apos;s pick-up &amp;
+                            delivery.
+                          </p>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -1464,24 +1558,59 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
 
         {!confirmation && siteConfig.orderingEnabled && items.length > 0 && (
           <div className="px-6 py-4 border-t border-[#E8D5DA] bg-white/95 space-y-2 pb-safe">
-            <button
-              type="submit"
-              form="sk-checkout-form"
-              disabled={submitting || !pricing.meetsMinimum}
-              className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-55"
-            >
-              {submitting
-                ? 'Submitting Order…'
-                : !pricing.meetsMinimum
-                ? `Add ${formatCurrencyCents(
-                    pricing.minimumShortfallCents
-                  )} more ($50.00 min)`
-                : pricing.totalCents > 0
-                ? `Continue to payment · ${formatCurrencyCents(
-                    pricing.totalCents
-                  )}`
-                : 'Submit request'}
-            </button>
+            {pricing.deliveryBlocked ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveInboxContactDraft({
+                      text: buildOutsideRadiusContactMessage({
+                        zip: deliveryAddress.zip,
+                        miles: pricing.radius?.miles ?? null,
+                        addressLine: formatAddressSingleLine(
+                          normalizedDraftAddress
+                        ),
+                        subtotalCents,
+                      }),
+                      reason: 'outside_delivery_radius',
+                      zip: deliveryAddress.zip,
+                      miles: pricing.radius?.miles ?? null,
+                      createdAt: Date.now(),
+                    });
+                    window.dispatchEvent(new Event('sk-inbox-contact-draft'));
+                    closeCart();
+                    navigate('notifications');
+                  }}
+                  className="w-full min-h-[48px] rounded-full bg-[#1B1718] text-white text-sm font-semibold hover:bg-[#C91852] transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Contact Kitchen</span>
+                </button>
+                <p className="text-[11px] text-center text-[#A51141]">
+                  Address is outside our {MAX_DELIVERY_RADIUS_MILES}-mile max
+                  delivery radius · Message our team in your Inbox for options.
+                </p>
+              </>
+            ) : (
+              <button
+                type="submit"
+                form="sk-checkout-form"
+                disabled={submitting || !pricing.meetsMinimum}
+                className="w-full min-h-[48px] rounded-full bg-[#C91852] text-white text-sm font-semibold hover:bg-[#A51141] transition-colors disabled:opacity-55"
+              >
+                {submitting
+                  ? 'Submitting Order…'
+                  : !pricing.meetsMinimum
+                  ? `Add ${formatCurrencyCents(
+                      pricing.minimumShortfallCents
+                    )} more ($50.00 min)`
+                  : pricing.totalCents > 0
+                  ? `Continue to payment · ${formatCurrencyCents(
+                      pricing.totalCents
+                    )}`
+                  : 'Submit request'}
+              </button>
+            )}
           </div>
         )}
       </aside>

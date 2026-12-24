@@ -127,7 +127,7 @@ export const HomePage: React.FC<HomePageProps> = ({ navigate }) => {
                 {siteConfig.aboutStory}
               </p>
               <p className="mt-3 text-xs font-medium text-[#4E632B]">
-                Order Pick-up &amp; Delivery: Mondays · $50 minimum · $10 local delivery (free over $100 within 15 mi)
+                Order Pick-up &amp; Delivery: Mondays (due Fridays by 11:59 PM) · $50 min · $10 delivery within 15 mi (free $100+, 25-mi max)
               </p>
 
               <div className="mt-8 flex flex-wrap items-center gap-3.5">

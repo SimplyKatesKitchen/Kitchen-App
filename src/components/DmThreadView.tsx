@@ -40,6 +40,9 @@ interface DmThreadViewProps {
   emptyStateTitle?: string;
   emptyStateBody?: string;
   quickReplies?: string[];
+  initialDraft?: string | null;
+  draftBanner?: string | null;
+  onInitialDraftConsumed?: () => void;
 }
 
 export const DmThreadView: React.FC<DmThreadViewProps> = ({
@@ -61,8 +64,11 @@ export const DmThreadView: React.FC<DmThreadViewProps> = ({
   emptyStateTitle = 'Start the conversation',
   emptyStateBody = 'Send a private message below. Replies appear in real time with emojis and reactions.',
   quickReplies = [],
+  initialDraft = null,
+  draftBanner = null,
+  onInitialDraftConsumed,
 }) => {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => initialDraft || '');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [emojiTrayOpen, setEmojiTrayOpen] = useState(false);
@@ -89,6 +95,17 @@ export const DmThreadView: React.FC<DmThreadViewProps> = ({
     setSendError(null);
     prevCountRef.current = 0;
   }, [thread?.id]);
+
+  // Hydrate composer when a pre-filled draft is passed in (e.g., from Contact Kitchen)
+  useEffect(() => {
+    if (!initialDraft) return;
+    setDraft((prev) => (prev.trim() ? prev : initialDraft));
+    onInitialDraftConsumed?.();
+    const timer = window.setTimeout(() => {
+      inputRef.current?.focus();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [initialDraft, onInitialDraftConsumed]);
 
   const handleSendText = async (rawText: string) => {
     const clean = rawText.trim();
@@ -484,6 +501,11 @@ export const DmThreadView: React.FC<DmThreadViewProps> = ({
         onSubmit={handleSubmit}
         className="relative px-3 sm:px-4 py-3 bg-white border-t border-[#F1DBE2] shrink-0 space-y-2"
       >
+        {draftBanner && draft.trim() && (
+          <div className="rounded-xl bg-[#FDF3F5] border border-[#EBC8D3] px-3 py-2 text-[11px] font-medium text-[#A51141]">
+            {draftBanner}
+          </div>
+        )}
         {sendError && (
           <p className="text-xs text-[#A51141] px-1">{sendError}</p>
         )}

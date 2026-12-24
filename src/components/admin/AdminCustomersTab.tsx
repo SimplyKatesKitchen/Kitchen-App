@@ -182,13 +182,19 @@ export const AdminCustomersTab: React.FC = () => {
                                 {r.valid && (
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                      r.withinRadius
+                                      r.beyondMaxRadius
+                                        ? 'bg-[#C91852] text-white'
+                                        : r.withinRadius
                                         ? 'bg-[#EEF2E6] text-[#3C4D20]'
                                         : 'bg-[#FDF3F5] text-[#A51141]'
                                     }`}
                                   >
                                     {r.miles !== null ? `~${r.miles} mi · ` : ''}
-                                    {r.withinRadius ? '≤15 mi' : '>15 mi (+$10)'}
+                                    {r.beyondMaxRadius
+                                      ? '>25 mi (Over Max)'
+                                      : r.withinRadius
+                                      ? '≤15 mi'
+                                      : '15–25 mi (+$10)'}
                                   </span>
                                 )}
                               </p>
@@ -208,13 +214,19 @@ export const AdminCustomersTab: React.FC = () => {
                                 {r.valid && (
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                      r.withinRadius
+                                      r.beyondMaxRadius
+                                        ? 'bg-[#C91852] text-white'
+                                        : r.withinRadius
                                         ? 'bg-[#EEF2E6] text-[#3C4D20]'
                                         : 'bg-[#FDF3F5] text-[#A51141]'
                                     }`}
                                   >
                                     {r.miles !== null ? `~${r.miles} mi · ` : ''}
-                                    {r.withinRadius ? '≤15 mi' : '>15 mi (+$10)'}
+                                    {r.beyondMaxRadius
+                                      ? '>25 mi (Over Max)'
+                                      : r.withinRadius
+                                      ? '≤15 mi'
+                                      : '15–25 mi (+$10)'}
                                   </span>
                                 )}
                               </p>

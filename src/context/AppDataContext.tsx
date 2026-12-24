@@ -48,6 +48,9 @@ import { clampText, generateOrderNumber, LIMITS, sanitizeId } from '../lib/valid
 import {
   calculateOrderPricing,
   isCompleteSavedAddress,
+  isMondayDate,
+  isMondayOrderOpen,
+  MAX_DELIVERY_RADIUS_MILES,
   MIN_ORDER_CENTS,
   normalizeSavedAddress,
   validateSavedAddress,
@@ -2437,6 +2440,23 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         fulfillmentMethod,
         deliveryZip: normalizedDeliveryAddress?.zip ?? null,
       });
+
+      if (fulfillmentMethod === 'delivery' && pricing.deliveryBlocked) {
+        throw new Error(
+          `This address is outside our ${MAX_DELIVERY_RADIUS_MILES}-mile max delivery radius. Please contact the kitchen in your Inbox to explore options.`
+        );
+      }
+
+      if (
+        draft.orderType !== 'popup_preorder' &&
+        draft.preferredDate &&
+        isMondayDate(draft.preferredDate) &&
+        !isMondayOrderOpen(draft.preferredDate)
+      ) {
+        throw new Error(
+          'Orders for that Monday closed Friday at 11:59 PM. Please select an upcoming open Monday.'
+        );
+      }
 
       const estimatedNetSubtotal = pricing.totalCents;
 
