@@ -44,9 +44,11 @@ writeFileSync(
 )
 if(!process.argv.includes('--offline-test'))run('checks/discovery.mjs')
 writeFileSync('dist/404.html',readFileSync('dist/index.html','utf8'))
-// Only switch public storefront navigation after the .com production build is enabled.
+// Only switch public browser tab navigation after the .com production build is enabled.
+// Never cross-origin redirect an installed standalone PWA — doing so forces iOS, Android,
+// Windows, and macOS to drop out of standalone mode and display an out-of-scope URL bar.
 if(base==='https://simplykateskitchen.com/'){
-  const redirect = '<script>if(["simply-kates-kitchen.pages.dev","www.simplykateskitchen.com"].includes(location.hostname)) location.replace("https://simplykateskitchen.com"+location.pathname+location.search+location.hash)</script>'
+  const redirect = '<script>(function(){var s=window.navigator.standalone===true||(window.matchMedia&&(window.matchMedia("(display-mode: standalone)").matches||window.matchMedia("(display-mode: fullscreen)").matches||window.matchMedia("(display-mode: minimal-ui)").matches||window.matchMedia("(display-mode: window-controls-overlay)").matches));if(!s&&["simply-kates-kitchen.pages.dev","www.simplykateskitchen.com"].includes(location.hostname))location.replace("https://simplykateskitchen.com"+location.pathname+location.search+location.hash)})()</script>'
   for(const path of readdirSync('dist',{recursive:true})){
     if(path==='index.html'||path==='404.html'||(path.startsWith('discover/')&&path.endsWith('.html'))){
       const file='dist/'+path

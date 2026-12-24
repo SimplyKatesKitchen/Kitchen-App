@@ -16,10 +16,13 @@ const appVersion = process.env.npm_package_version || '1.0.0';
 const buildTimestamp = new Date().toISOString();
 
 export default defineConfig(({ command }) => {
-  // Default to root '/' for our primary production domain (https://simplykateskitchen.com).
-  // GitHub Pages workflow explicitly overrides with VITE_BASE_PATH="/Kitchen-App/".
-  const defaultBase = '/';
-  const basePath = normalizeBasePath(process.env.VITE_BASE_PATH || defaultBase);
+  // Always default to root '/' for https://simplykateskitchen.com and previews.
+  // Only honor '/Kitchen-App/' when explicitly passed by the legacy GitHub Pages job
+  // (prevents stale env vars like '/Simply-Kates-Kitchen/' from breaking PWA scope/start_url).
+  const requestedBase = process.env.VITE_BASE_PATH
+    ? normalizeBasePath(process.env.VITE_BASE_PATH)
+    : '/';
+  const basePath = requestedBase === '/Kitchen-App/' ? '/Kitchen-App/' : '/';
   const joinBase = (asset: string) =>
     `${basePath}${asset.replace(/^\/+/, '')}`.replace(/\/+/g, '/');
 
@@ -59,7 +62,6 @@ export default defineConfig(({ command }) => {
           theme_color: '#FDF4F6',
           background_color: '#000000',
           display: 'standalone',
-          display_override: ['standalone'],
           orientation: 'any',
           start_url: basePath,
           scope: basePath,

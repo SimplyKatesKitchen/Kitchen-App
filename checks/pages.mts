@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { edge, host, legacy, pages, primary } from "./hosts.mjs";
 import worker from "../cloudflare/ask-kate/worker.mjs";
 import {
@@ -480,4 +481,40 @@ assert.equal(workerWasCalledForPush, false);
 assert.equal(pagesPushKeyRes.status, 200);
 assert.equal((await pagesPushKeyRes.json()).publicKey, vapidKeys.publicKey);
 
-console.log("Cloudflare Pages routing, multi-origin allowlist, avatar validation, menu/passport, quiz, DM, and Web Push crypto/security checks passed");
+// 10. Standalone PWA zero-URL-bar guard check in checks/edge.mjs
+const edgeSource = readFileSync("checks/edge.mjs", "utf8");
+const redirectMatch = edgeSource.match(/const redirect = '<script>(.*?)<\/script>'/);
+assert.ok(redirectMatch, "edge.mjs canonical redirect script must exist");
+const runRedirect = (hostname: string, standalone: boolean, iosStandalone = false) => {
+  let redirectedTo: string | null = null;
+  const fakeWindow = {
+    navigator: { standalone: iosStandalone },
+    matchMedia: (q: string) => ({ matches: standalone && q.includes("standalone") }),
+  };
+  const fakeLocation = {
+    hostname,
+    pathname: "/",
+    search: "",
+    hash: "#/menu",
+    replace: (u: string) => {
+      redirectedTo = u;
+    },
+  };
+  Function("window", "location", redirectMatch[1])(fakeWindow, fakeLocation);
+  return redirectedTo;
+};
+// Installed PWA on pages.dev must NEVER redirect cross-origin (prevents OS URL bar on iOS/Android/Desktop)
+assert.equal(runRedirect("simply-kates-kitchen.pages.dev", true, false), null);
+assert.equal(runRedirect("simply-kates-kitchen.pages.dev", false, true), null);
+assert.equal(runRedirect("simplykateskitchen.com", false, false), null);
+// Regular browser tab on pages.dev or www still redirects cleanly to primary .com
+assert.equal(
+  runRedirect("simply-kates-kitchen.pages.dev", false, false),
+  "https://simplykateskitchen.com/#/menu"
+);
+assert.equal(
+  runRedirect("www.simplykateskitchen.com", false, false),
+  "https://simplykateskitchen.com/#/menu"
+);
+
+console.log("Cloudflare Pages routing, multi-origin allowlist, standalone PWA guard, avatar validation, menu/passport, quiz, DM, and Web Push crypto/security checks passed");

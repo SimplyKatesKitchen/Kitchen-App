@@ -355,8 +355,23 @@ export const OfflineIndicator: React.FC = () => {
 };
 
 export function getDirectAppDownloadUrl(): string {
+  const canonical =
+    (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.com/').replace(
+      /\/+$/,
+      ''
+    ) + '/';
   if (typeof window === 'undefined') {
-    return (import.meta.env?.VITE_KITCHEN_URL || 'https://simplykateskitchen.com/') + '?install=1';
+    return `${canonical}?install=1`;
+  }
+  const host = window.location.hostname.toLowerCase();
+  if (
+    host === 'simplykateskitchen.com' ||
+    host === 'www.simplykateskitchen.com' ||
+    host === 'simply-kates-kitchen.pages.dev' ||
+    host === 'simplykateskitchen.shop' ||
+    host === 'www.simplykateskitchen.shop'
+  ) {
+    return `${canonical}?install=1`;
   }
   const base = import.meta.env.BASE_URL || '/';
   const normalizedBase = base.endsWith('/') ? base : `${base}/`;
