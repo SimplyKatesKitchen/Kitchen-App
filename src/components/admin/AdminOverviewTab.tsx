@@ -28,6 +28,7 @@ export type AdminTabKey =
   | 'alerts'
   | 'marketing'
   | 'promos'
+  | 'affiliates'
   | 'insights'
   | 'visitors'
   | 'operations'
@@ -63,6 +64,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
     announcements,
     promoCodes,
     reviews,
+    gymMemberships,
     adminHealth,
     legacyAdminNotesCount,
     migrateLegacyAdminNotes,
@@ -171,6 +173,12 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   ).length;
   const activePromoCount = promoCodes.filter((p) => p.active).length;
   const pendingReviewCount = reviews.filter((r) => r.status === 'pending').length;
+  const pendingGymApprovalsCount = gymMemberships.filter(
+    (m) => m.status === 'pending'
+  ).length;
+  const approvedGymMembersCount = gymMemberships.filter(
+    (m) => m.status === 'approved'
+  ).length;
   const activeSubCount = subscriptions.filter(
     (s) => s.status === 'active' || s.status === 'requested'
   ).length;
@@ -263,6 +271,13 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
       detail: `${pendingReviewCount} reviews awaiting approval`,
       tab: 'promos',
       accent: 'text-[#C91852]',
+    },
+    {
+      label: 'Gym Partner Members',
+      value: approvedGymMembersCount,
+      detail: `${pendingGymApprovalsCount} pending approval`,
+      tab: 'affiliates',
+      accent: 'text-[#4E632B]',
     },
     {
       label: 'Active / Requested Plans',
@@ -892,6 +907,13 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
                 category: 'Marketing',
                 description:
                   'Create percent or dollar-off promo codes and approve, feature on Home, or reply to customer reviews.',
+              },
+              {
+                title: 'Private Gym Partner Codes & Member Approvals',
+                tab: 'affiliates' as AdminTabKey,
+                category: 'Partners',
+                description:
+                  'Configure private codes for Club Sweat, GFiT Cherry Hill, Laughing Buddha, and The Firm and approve or deny member verification requests.',
               },
               {
                 title: 'Meal Prep Plans & Subscription Requests',

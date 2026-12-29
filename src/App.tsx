@@ -13,6 +13,7 @@ import { HomePage } from './pages/HomePage';
 const WeeklyMenuPage = lazy(() => import('./pages/WeeklyMenuPage').then(m => ({ default: m.WeeklyMenuPage })));
 const MealPrepPage = lazy(() => import('./pages/MealPrepPage').then(m => ({ default: m.MealPrepPage })));
 const EventsPage = lazy(() => import('./pages/EventsPage').then(m => ({ default: m.EventsPage })));
+const AffiliatesPage = lazy(() => import('./pages/AffiliatesPage').then(m => ({ default: m.AffiliatesPage })));
 const CateringPage = lazy(() => import('./pages/CateringPage').then(m => ({ default: m.CateringPage })));
 const GalleryPage = lazy(() => import('./pages/GalleryPage').then(m => ({ default: m.GalleryPage })));
 const GiftCardsPage = lazy(() => import('./pages/GiftCardsPage').then(m => ({ default: m.GiftCardsPage })));
@@ -45,6 +46,10 @@ function parseRouteFromHash(): RoutePath {
     case 'pop-up-events':
     case 'popups':
       return 'events';
+    case 'affiliates':
+    case 'partners':
+    case 'gyms':
+      return 'affiliates';
     case 'catering':
       return 'catering';
     case 'gallery':
@@ -146,6 +151,8 @@ function RouterShell() {
         return <MealPrepPage navigate={navigate} />;
       case 'events':
         return <EventsPage />;
+      case 'affiliates':
+        return <AffiliatesPage navigate={navigate} />;
       case 'catering':
         return <CateringPage />;
       case 'gallery':

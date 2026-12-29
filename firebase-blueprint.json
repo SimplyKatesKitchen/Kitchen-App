@@ -263,6 +263,8 @@
         "notes": { "type": "string", "maxLength": 1000 },
         "items": { "type": "array" },
         "subtotalCents": { "type": "number" },
+        "promoId": { "type": "string", "maxLength": 128 },
+        "gymMembershipId": { "type": "string", "maxLength": 160 },
         "promoCode": { "type": "string", "maxLength": 40 },
         "discountCents": { "type": "number" },
         "hasUnpricedItems": { "type": "boolean" },
@@ -665,6 +667,80 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "AffiliateGymConfig": {
+      "title": "AffiliateGymConfig",
+      "description": "Private admin-only gym partner discount code and member perk configuration (never publicly readable).",
+      "type": "object",
+      "properties": {
+        "gymId": {
+          "type": "string",
+          "enum": ["club-sweat", "gfit-cherry-hill", "laughing-buddha", "the-firm"]
+        },
+        "gymName": { "type": "string", "maxLength": 120 },
+        "code": { "type": "string", "pattern": "^[A-Z0-9_-]{2,32}$", "maxLength": 32 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minSubtotalCents": { "type": "number" },
+        "active": { "type": "boolean" },
+        "appliesToOnline": { "type": "boolean" },
+        "appliesToPopups": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "gymId",
+        "gymName",
+        "code",
+        "discountType",
+        "discountValue",
+        "active",
+        "appliesToOnline",
+        "appliesToPopups",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GymMembership": {
+      "title": "GymMembership",
+      "description": "Account-attached gym membership discount request submitted by a customer and approved or denied by an admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "gymId": {
+          "type": "string",
+          "enum": ["club-sweat", "gfit-cherry-hill", "laughing-buddha", "the-firm"]
+        },
+        "gymName": { "type": "string", "maxLength": 120 },
+        "submittedCode": { "type": "string", "pattern": "^[A-Z0-9_-]{2,32}$", "maxLength": 32 },
+        "memberNote": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "denied"] },
+        "approvedCode": { "type": "string", "pattern": "^[A-Z0-9_-]{2,32}$", "maxLength": 32 },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "discountValue": { "type": "number" },
+        "minSubtotalCents": { "type": "number" },
+        "adminNotes": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "customerEmail",
+        "gymId",
+        "gymName",
+        "submittedCode",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -751,6 +827,14 @@
     "/pushSubscriptions/{subId}": {
       "schema": { "$ref": "#/entities/PushSubscription" },
       "description": "Private Web Push notification subscriptions isolated strictly to the owning user or authorized admins."
+    },
+    "/affiliateGyms/{gymId}": {
+      "schema": { "$ref": "#/entities/AffiliateGymConfig" },
+      "description": "Strictly admin-only private gym affiliate discount code settings (never readable by non-admins)."
+    },
+    "/gymMemberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/GymMembership" },
+      "description": "Account-attached gym membership discount requests isolated to the owning customer and authorized admins."
     }
   }
 }

@@ -5,6 +5,7 @@ export type RoutePath =
   | 'menu'
   | 'meal-prep'
   | 'events'
+  | 'affiliates'
   | 'catering'
   | 'gallery'
   | 'gift-cards'
@@ -270,6 +271,7 @@ export interface CustomerOrder {
   items: OrderLineItem[];
   subtotalCents: number;
   promoId?: string | null;
+  gymMembershipId?: string | null;
   promoCode?: string | null;
   discountCents?: number | null;
   hasUnpricedItems: boolean;
@@ -474,7 +476,9 @@ export type AdminCollectionKey =
   | 'giftCards'
   | 'eventRsvps'
   | 'staffNotes'
-  | 'rewardAwards';
+  | 'rewardAwards'
+  | 'affiliateGyms'
+  | 'gymMemberships';
 
 export interface AdminCollectionHealth {
   loaded: number;
@@ -538,6 +542,52 @@ export interface PushSubscriptionRecord {
   auth: string;
   topics: PushTopics;
   deviceLabel?: string | null;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type GymAffiliateId =
+  | 'club-sweat'
+  | 'gfit-cherry-hill'
+  | 'laughing-buddha'
+  | 'the-firm';
+
+export type GymMembershipStatus = 'pending' | 'approved' | 'denied';
+
+export interface AffiliateGymConfig {
+  id: GymAffiliateId;
+  gymId: GymAffiliateId;
+  gymName: string;
+  code: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minSubtotalCents?: number | null;
+  active: boolean;
+  appliesToOnline: boolean;
+  appliesToPopups: boolean;
+  notes?: string | null;
+  updatedBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface GymMembership {
+  id: string;
+  userId: string;
+  customerName: string;
+  customerEmail: string;
+  gymId: GymAffiliateId;
+  gymName: string;
+  submittedCode: string;
+  memberNote?: string | null;
+  status: GymMembershipStatus;
+  approvedCode?: string | null;
+  discountType?: PromoDiscountType | null;
+  discountValue?: number | null;
+  minSubtotalCents?: number | null;
+  adminNotes?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: Timestamp | null;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }

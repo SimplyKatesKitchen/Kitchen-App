@@ -620,6 +620,8 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
     customers,
     mediaAssets,
     eventRsvps,
+    affiliateGyms,
+    gymMemberships,
     legacyAdminNotesCount,
     adminHealth,
   } = useAppData();
@@ -698,6 +700,9 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
   const approvedReviews = reviews.filter((r) => r.status === 'approved');
   const pendingReviews = reviews.filter((r) => r.status === 'pending');
   const activePromos = promoCodes.filter((p) => p.active);
+  const approvedGymMembers = gymMemberships.filter((m) => m.status === 'approved');
+  const pendingGymMembers = gymMemberships.filter((m) => m.status === 'pending');
+  const activeGymsConfigured = affiliateGyms.filter((g) => g.active).length;
   const liveAlerts = announcements.filter((a) => a.status === 'published');
   const smsOptIn = customers.filter((c) => c.preferredContact === 'sms' || c.phone);
   const menuOptIn = customers.filter((c) => c.notifications?.weeklyMenu);
@@ -758,6 +763,27 @@ export const AdminTabTelemetryStrip: React.FC<AdminTabTelemetryStripProps> = ({
         value: healthyCollections,
         max: Math.max(healthEntries.length, 1),
         valueLabel: `${healthyCollections}/${healthEntries.length} synced`,
+        tone: 'sage',
+      },
+    },
+    affiliates: {
+      gauge: {
+        value: activeGymsConfigured,
+        max: 4,
+        label: 'Partner Gyms Ready',
+        sublabel: `${activeGymsConfigured} of 4 private codes active`,
+        tone: activeGymsConfigured === 4 ? 'sage' : 'berry',
+      },
+      readouts: [
+        { label: 'Pending Approvals', value: pendingGymMembers.length, detail: 'Awaiting membership check', tone: 'berry' },
+        { label: 'Approved Members', value: approvedGymMembers.length, detail: 'Active online & pop-up perks', tone: 'sage' },
+        { label: 'Total Requests', value: gymMemberships.length, detail: 'Across 4 partner gyms', tone: 'rose' },
+      ],
+      meter: {
+        label: 'Verified Member Approval Progress',
+        value: approvedGymMembers.length,
+        max: Math.max(gymMemberships.length, 1),
+        valueLabel: `${approvedGymMembers.length}/${gymMemberships.length} approved`,
         tone: 'sage',
       },
     },

@@ -46,6 +46,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { KitchenPassport } from '../components/KitchenPassport';
 import { DeviceAlerts } from '../components/DeviceAlerts';
 import { SavedAddressesSection } from '../components/SavedAddressesSection';
+import { AccountMembershipsSection } from '../components/AccountMembershipsSection';
 import {
   formatAddressSingleLine,
   getDeliveryLabelText,
@@ -1129,6 +1130,9 @@ export const AccountPage: React.FC<AccountPageProps> = ({ navigate }) => {
 
       {/* Saved Home & Work Delivery Addresses */}
       <SavedAddressesSection />
+
+      {/* Partner Gym Memberships (Private Account-Attached Discounts) */}
+      <AccountMembershipsSection navigate={navigate} />
 
       {/* App Install & Updates */}
       <div className="bg-[#FDF3F5] border border-[#EBC8D3] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

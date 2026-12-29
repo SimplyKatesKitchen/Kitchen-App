@@ -7,6 +7,7 @@ import type {
   CustomerOrder,
   CustomerReview,
   GiftCard,
+  GymMembership,
   MealPrepPlan,
   MealPrepSubscription,
   MediaAsset,
@@ -46,6 +47,8 @@ export interface AdminOperationalSnapshot {
   openCateringInquiriesCount: number;
   pendingReviewsCount: number;
   activePromosCount: number;
+  pendingGymMembershipsCount: number;
+  approvedGymMembershipsCount: number;
   liveAlertsCount: number;
   requestedGiftCardsCount: number;
   activeGiftCardsCount: number;
@@ -89,6 +92,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   alerts: 'Alerts & SMS',
   marketing: 'Marketing Center',
   promos: 'Promos & Reviews',
+  affiliates: 'Gym Partners',
   visitors: 'Visitors',
   operations: 'Operations',
   insights: 'Insights',
@@ -362,6 +366,47 @@ export const ADMIN_TAB_GUIDES: Record<AdminTabKey, AdminTabGuide> = {
       'How do I approve and feature customer reviews?',
       'How do I turn off an expired promo code?',
     ],
+  },
+  affiliates: {
+    tab: 'affiliates',
+    label: 'Gym Partners',
+    summary:
+      'Manage private, non-public discount codes for our 4 official South Jersey partner gyms — Club Sweat (West Deptford), GFiT Cherry Hill (women-owned HIIT gym, Est. 2018), Laughing Buddha (hot yoga & fitness oasis across Mount Laurel, West Deptford, and Washington Township), and The Firm (private gym & training at 230 N Maple Ave Suite G5, Marlton, NJ 08053) — and approve or deny member verification requests submitted under Account → Memberships.',
+    keywords: [
+      'affiliate',
+      'affiliates',
+      'gym',
+      'gyms',
+      'partner',
+      'partners',
+      'club sweat',
+      'gfit',
+      'laughing buddha',
+      'the firm',
+      'membership',
+      'memberships',
+      'post-workout',
+      'pairing',
+      'approve',
+      'deny',
+    ],
+    steps: [
+      'Configure each of the 4 gyms’ private discount codes, % or $ amount, and Online/Pop-Up settings in the Private Partner Codes section.',
+      'Share each gym’s private code directly with that studio — private gym codes are never exposed publicly on the website.',
+      'When members enter their gym code under Account → Memberships, confirm their active gym membership and click Approve Membership (or Deny) in the Member Verification Queue.',
+      'Once approved, the discount automatically activates on their account for both online checkout and pop-ups, and they receive a Verified Gym Member Pass in their Account.',
+    ],
+    tips: [
+      'Kate’s Post-Workout Pairings on the Partners page: Club Sweat (Post-sculpt high-protein bowls · Fresh seasonal fruit cups · Monday meal prep boxes), GFiT Cherry Hill (High-protein post-HIIT meals · Loaded protein waffle bowls · Weekly macro-friendly prep), Laughing Buddha (Hydrating fresh fruit cups · Clean greens & lean protein wraps · Refuel bowls after heated flow), and The Firm (High-protein strength meals · Weekly meal prep bundles · Pop-up recovery fuel).',
+      'Approved gym codes are tied strictly to the approved member’s account and verified by Firestore rules at checkout.',
+    ],
+    quickPrompts: [
+      'How do I set up private codes for our 4 partner gyms?',
+      'How do I approve or deny a gym membership request?',
+      'What are the post-workout pairings for each partner gym?',
+      'Are gym discount codes visible to the public?',
+    ],
+    publicPreviewRoute: { label: 'Preview Gym Partners Page', route: 'affiliates' },
   },
   visitors: {
     tab: 'visitors',
@@ -1104,6 +1149,38 @@ export const ADMIN_PLAYBOOKS: AdminTopicPlaybook[] = [
     ],
     publicPreviewRoute: { label: 'Preview Customer Notifications', route: 'notifications' },
   },
+  {
+    id: 'gym-partner-codes-approvals',
+    title: 'Private Gym Partner Codes, Pairings & Member Verification Queue',
+    tab: 'affiliates',
+    keywords: [
+      'gym partner',
+      'gym partners',
+      'gym code',
+      'gym discount',
+      'club sweat',
+      'gfit',
+      'laughing buddha',
+      'the firm',
+      'post-workout pairing',
+      'membership approval',
+      'verify membership',
+      'affiliate',
+    ],
+    steps: [
+      'Open the Gym Partners tab to set the private, non-public discount code, % or $ off value, minimum order, and Online / Pop-Up toggles for Club Sweat, GFiT Cherry Hill, Laughing Buddha, and The Firm.',
+      'Give each studio their private code directly — codes are stored in admin-only /affiliateGyms and are never shown on the public website or Partners page.',
+      'When a gym member submits their code under Account → Memberships, it appears in your Member Verification Queue with an instant match indicator against your configured code.',
+      'Confirm their active membership with the gym, then click Approve Membership (or Deny / Revoke anytime). Approved perks immediately work at online checkout and pop-up preorders and display a Verified Gym Member Pass in their Account.',
+    ],
+    notes: [
+      'Club Sweat (West Deptford, NJ) — Kate’s Post-Workout Pairing: Post-sculpt high-protein bowls · Fresh seasonal fruit cups · Monday meal prep boxes.',
+      'GFiT Cherry Hill (Cherry Hill, NJ · Women-Owned HIIT · Est. 2018) — Kate’s Post-Workout Pairing: High-protein post-HIIT meals · Loaded protein waffle bowls · Weekly macro-friendly prep.',
+      'Laughing Buddha (Mount Laurel, West Deptford & Washington Township, NJ) — Kate’s Post-Workout Pairing: Hydrating fresh fruit cups · Clean greens & lean protein wraps · Refuel bowls after heated flow.',
+      'The Firm (230 N Maple Ave, Suite G5, Marlton, NJ 08053 · Est. 1995) — Kate’s Post-Workout Pairing: High-protein strength meals · Weekly meal prep bundles · Pop-up recovery fuel.',
+    ],
+    publicPreviewRoute: { label: 'Preview Gym Partners Page', route: 'affiliates' },
+  },
 ];
 
 export interface BuildOperationalSnapshotInput {
@@ -1121,6 +1198,7 @@ export interface BuildOperationalSnapshotInput {
   reviews: CustomerReview[];
   customers: UserProfile[];
   mediaAssets: MediaAsset[];
+  gymMemberships?: GymMembership[];
   legacyAdminNotesCount: number;
   adminHealth: Record<AdminCollectionKey, AdminCollectionHealth>;
 }
@@ -1143,6 +1221,7 @@ export function buildAdminOperationalSnapshot(
     reviews,
     customers,
     mediaAssets,
+    gymMemberships = [],
     legacyAdminNotesCount,
     adminHealth,
   } = input;
@@ -1189,6 +1268,8 @@ export function buildAdminOperationalSnapshot(
   ).length;
   const pendingReviewsCount = reviews.filter((r) => r.status === 'pending').length;
   const activePromosCount = promoCodes.filter((p) => p.active).length;
+  const pendingGymMembershipsCount = gymMemberships.filter((m) => m.status === 'pending').length;
+  const approvedGymMembershipsCount = gymMemberships.filter((m) => m.status === 'approved').length;
   const liveAlertsCount = announcements.filter((a) => a.status === 'published').length;
   const requestedGiftCardsCount = giftCards.filter(
     (g) => g.status === 'requested'
@@ -1243,6 +1324,8 @@ export function buildAdminOperationalSnapshot(
     openCateringInquiriesCount,
     pendingReviewsCount,
     activePromosCount,
+    pendingGymMembershipsCount,
+    approvedGymMembershipsCount,
     liveAlertsCount,
     requestedGiftCardsCount,
     activeGiftCardsCount,
@@ -1349,6 +1432,13 @@ function buildLiveStatusAnswer(snapshot: AdminOperationalSnapshot): {
       `${actionItems.length + 1}. Pending Reviews: ${snapshot.pendingReviewsCount} customer review(s) awaiting approval in Promos & Reviews.`
     );
     if (priorityTab === 'overview') priorityTab = 'promos';
+  }
+
+  if (snapshot.pendingGymMembershipsCount > 0) {
+    actionItems.push(
+      `${actionItems.length + 1}. Gym Member Approvals: ${snapshot.pendingGymMembershipsCount} pending gym membership request(s) waiting for confirmation in Gym Partners (${snapshot.approvedGymMembershipsCount} approved).`
+    );
+    if (priorityTab === 'overview') priorityTab = 'affiliates';
   }
 
   if (snapshot.legacyStaffNotesCount > 0) {

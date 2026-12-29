@@ -369,6 +369,23 @@ service cloud.firestore {
         d.discountCents == (discount > gross ? gross : discount) &&
         d.subtotalCents == (gross - d.discountCents) + fee;
     }
+    function matchesGymMembership(d, gross, fee) {
+      let mem = get(/databases/$(database)/documents/gymMemberships/$(d.gymMembershipId)).data;
+      let min = mem.get('minSubtotalCents', null);
+      let discount = mem.discountType == 'percent'
+        ? math.round(gross * mem.discountValue / 100.0) : mem.discountValue;
+      return isSignedIn() && d.userId == request.auth.uid &&
+        d.gymMembershipId.matches('^[a-zA-Z0-9_-]{1,128}$') &&
+        mem.userId == request.auth.uid &&
+        mem.status == 'approved' &&
+        mem.approvedCode is string &&
+        d.promoCode == mem.approvedCode &&
+        mem.discountType in ['percent', 'fixed'] &&
+        mem.discountValue is number && mem.discountValue > 0 &&
+        (min == null || gross >= min) && discount > 0 &&
+        d.discountCents == (discount > gross ? gross : discount) &&
+        d.subtotalCents == (gross - d.discountCents) + fee;
+    }
     // One shared inventory document per current selling cycle. No buyer data.
     function reserved(id) {
       return !exists(/databases/$(database)/documents/operations/live) ||
@@ -458,13 +475,15 @@ service cloud.firestore {
           get(/databases/$(database)/documents/siteConfig/business).data.orderingEnabled) &&
         (d.orderType == 'popup_preorder' ? validEventOrder(d) : d.get('eventId','') == '') &&
         validFulfillment(d, gross) &&
-        (d.get('promoId',null) == null
-          ? d.get('promoCode',null) == null && d.get('discountCents',null) == null && d.subtotalCents == gross + fee
-          : matchesPromo(d, gross, fee));
+        (d.get('promoId', null) != null
+          ? d.get('gymMembershipId', null) == null && matchesPromo(d, gross, fee)
+          : (d.get('gymMembershipId', null) != null
+              ? matchesGymMembership(d, gross, fee)
+              : d.get('promoCode', null) == null && d.get('discountCents', null) == null && d.subtotalCents == gross + fee));
     }
     function verifiedOrder(d) {
       return d.paymentStatus in ['paid_square','paid_venmo'] ||
-        (d.paymentStatus == 'unpaid' && d.subtotalCents == 0 && !d.hasUnpricedItems && d.get('promoId',null) != null);
+        (d.paymentStatus == 'unpaid' && d.subtotalCents == 0 && !d.hasUnpricedItems && (d.get('promoId', null) != null || d.get('gymMembershipId', null) != null));
     }
     function validStatusChange(d) {
       return (d.paymentStatus == existing().paymentStatus || d.paymentStatus in ['paid_square','paid_venmo','unpaid','refunded']) &&
@@ -483,7 +502,7 @@ service cloud.firestore {
           'deliveryOutsideRadius', 'deliveryRadiusVerifiedFromProfile',
           'eventId', 'eventTitle', 'customerName',
           'email', 'phone', 'preferredDate', 'pickupWindow', 'notes', 'items',
-          'subtotalCents', 'promoId', 'promoCode', 'discountCents', 'hasUnpricedItems',
+          'subtotalCents', 'promoId', 'gymMembershipId', 'promoCode', 'discountCents', 'hasUnpricedItems',
           'status', 'paymentStatus', 'userId', 'adminNotes', 'pointsAwarded',
           'createdAt', 'updatedAt'
         ]) &&
@@ -506,6 +525,8 @@ service cloud.firestore {
         isOptionalString(data, 'notes', 1000) &&
         data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
         data.subtotalCents is number && data.subtotalCents >= 0 && data.subtotalCents <= 5000000 &&
+        isOptionalString(data, 'promoId', 128) &&
+        isOptionalString(data, 'gymMembershipId', 128) &&
         isOptionalString(data, 'promoCode', 40) &&
         (!('discountCents' in data) || data.discountCents == null || (data.discountCents is number && data.discountCents >= 0 && data.discountCents <= 5000000)) &&
         data.hasUnpricedItems is bool &&
@@ -871,7 +892,7 @@ service cloud.firestore {
       );
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       function validNew(d) {
-        return d.keys().hasOnly(['orderNumber','orderType','fulfillmentMethod','deliveryFeeCents','deliveryAddressLabel','deliveryAddress','deliveryDistanceMiles','deliveryOutsideRadius','deliveryRadiusVerifiedFromProfile','eventId','eventTitle','customerName','email','phone','preferredDate','pickupWindow','notes','items','subtotalCents','promoId','promoCode','discountCents','hasUnpricedItems','status','paymentStatus','userId','createdAt','updatedAt']) &&
+        return d.keys().hasOnly(['orderNumber','orderType','fulfillmentMethod','deliveryFeeCents','deliveryAddressLabel','deliveryAddress','deliveryDistanceMiles','deliveryOutsideRadius','deliveryRadiusVerifiedFromProfile','eventId','eventTitle','customerName','email','phone','preferredDate','pickupWindow','notes','items','subtotalCents','promoId','gymMembershipId','promoCode','discountCents','hasUnpricedItems','status','paymentStatus','userId','createdAt','updatedAt']) &&
           d.status == 'pending' && d.paymentStatus == 'unpaid' &&
           (d.userId == null || d.userId == request.auth.uid) &&
           d.createdAt == request.time && d.updatedAt == request.time &&
@@ -1329,6 +1350,160 @@ service cloud.firestore {
           'endpoint', 'p256dh', 'auth', 'topics', 'deviceLabel', 'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(subId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+    }
+
+    // ------------------------------------------------------------------
+    // Private Gym Partner Discount Configs (strictly admin-only, NEVER public)
+    // ------------------------------------------------------------------
+    function isValidGymAffiliateId(gymId) {
+      return gymId in ['club-sweat', 'gfit-cherry-hill', 'laughing-buddha', 'the-firm'];
+    }
+
+    function isValidAffiliateGymConfig(data, gymId) {
+      return data.keys().hasAll([
+          'gymId', 'gymName', 'code', 'discountType', 'discountValue',
+          'active', 'appliesToOnline', 'appliesToPopups', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'gymId', 'gymName', 'code', 'discountType', 'discountValue', 'minSubtotalCents',
+          'active', 'appliesToOnline', 'appliesToPopups', 'notes', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidGymAffiliateId(gymId) &&
+        data.gymId == gymId &&
+        data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 120 &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9_\\-]+$') &&
+        data.discountType in ['percent', 'fixed'] &&
+        data.discountValue is number && (
+          (data.discountType == 'percent' && data.discountValue >= 1 && data.discountValue <= 100) ||
+          (data.discountType == 'fixed' && data.discountValue >= 100 && data.discountValue <= 500000)
+        ) &&
+        (!('minSubtotalCents' in data) || data.minSubtotalCents == null || (data.minSubtotalCents is number && data.minSubtotalCents >= 0 && data.minSubtotalCents <= 5000000)) &&
+        data.active is bool &&
+        data.appliesToOnline is bool &&
+        data.appliesToPopups is bool &&
+        isOptionalString(data, 'notes', 500) &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /affiliateGyms/{gymId} {
+      allow get: if isAdmin() && isValidGymAffiliateId(gymId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidGymAffiliateId(gymId) &&
+        isValidAffiliateGymConfig(incoming(), gymId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidGymAffiliateId(gymId) &&
+        isValidAffiliateGymConfig(incoming(), gymId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'gymName', 'code', 'discountType', 'discountValue', 'minSubtotalCents',
+          'active', 'appliesToOnline', 'appliesToPopups', 'notes', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidGymAffiliateId(gymId);
+    }
+
+    // ------------------------------------------------------------------
+    // Account-Attached Gym Memberships (strictly owner or admin; admin approves)
+    // ------------------------------------------------------------------
+    function isValidGymMembership(data, membershipId) {
+      return data.keys().hasAll([
+          'userId', 'customerName', 'customerEmail', 'gymId', 'gymName',
+          'submittedCode', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'customerName', 'customerEmail', 'gymId', 'gymName',
+          'submittedCode', 'memberNote', 'status', 'approvedCode', 'discountType',
+          'discountValue', 'minSubtotalCents', 'adminNotes', 'reviewedBy', 'reviewedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidGymAffiliateId(data.gymId) &&
+        membershipId == data.userId + '__' + data.gymId &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160 && data.customerEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 120 &&
+        data.submittedCode is string && data.submittedCode.size() >= 2 && data.submittedCode.size() <= 32 && data.submittedCode.matches('^[A-Z0-9_\\-]+$') &&
+        isOptionalString(data, 'memberNote', 300) &&
+        data.status in ['pending', 'approved', 'denied'] &&
+        (!('approvedCode' in data) || data.approvedCode == null || (data.approvedCode is string && data.approvedCode.size() >= 2 && data.approvedCode.size() <= 32 && data.approvedCode.matches('^[A-Z0-9_\\-]+$'))) &&
+        (!('discountType' in data) || data.discountType == null || data.discountType in ['percent', 'fixed']) &&
+        (!('discountValue' in data) || data.discountValue == null || (data.discountValue is number && (
+          (data.discountType == 'percent' && data.discountValue >= 1 && data.discountValue <= 100) ||
+          (data.discountType == 'fixed' && data.discountValue >= 100 && data.discountValue <= 500000)
+        ))) &&
+        (!('minSubtotalCents' in data) || data.minSubtotalCents == null || (data.minSubtotalCents is number && data.minSubtotalCents >= 0 && data.minSubtotalCents <= 5000000)) &&
+        isOptionalString(data, 'adminNotes', 500) &&
+        isOptionalString(data, 'reviewedBy', 128) &&
+        (!('reviewedAt' in data) || data.reviewedAt == null || data.reviewedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /gymMemberships/{membershipId} {
+      allow get: if isSignedIn() && isValidId(membershipId) && (
+        isAdmin() || existing().userId == request.auth.uid
+      );
+      allow list: if isAdmin() || (
+        isSignedIn() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isValidId(membershipId) &&
+        isValidGymMembership(incoming(), membershipId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().get('approvedCode', null) == null &&
+        incoming().get('discountType', null) == null &&
+        incoming().get('discountValue', null) == null &&
+        incoming().get('minSubtotalCents', null) == null &&
+        incoming().get('adminNotes', null) == null &&
+        incoming().get('reviewedBy', null) == null &&
+        incoming().get('reviewedAt', null) == null &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(membershipId) &&
+        isValidGymMembership(incoming(), membershipId) &&
+        incoming().userId == existing().userId &&
+        incoming().gymId == existing().gymId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+            incoming().reviewedBy == request.auth.uid &&
+            incoming().reviewedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'approvedCode', 'discountType', 'discountValue',
+              'minSubtotalCents', 'adminNotes', 'reviewedBy', 'reviewedAt', 'updatedAt'
+            ]) && (
+              (incoming().status == 'approved' &&
+                incoming().approvedCode is string &&
+                incoming().discountType in ['percent', 'fixed'] &&
+                incoming().discountValue is number &&
+                incoming().discountValue > 0) ||
+              (incoming().status != 'approved' &&
+                incoming().get('approvedCode', null) == null &&
+                incoming().get('discountType', null) == null &&
+                incoming().get('discountValue', null) == null &&
+                incoming().get('minSubtotalCents', null) == null)
+            )
+          ) ||
+          (existing().userId == request.auth.uid &&
+            existing().status in ['pending', 'denied'] &&
+            incoming().status == 'pending' &&
+            incoming().get('approvedCode', null) == null &&
+            incoming().get('discountType', null) == null &&
+            incoming().get('discountValue', null) == null &&
+            incoming().get('minSubtotalCents', null) == null &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'submittedCode', 'memberNote', 'customerName', 'customerEmail', 'status', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(membershipId) && (
         isAdmin() || existing().userId == request.auth.uid
       );
     }

@@ -76,6 +76,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
     reviews,
     customers,
     mediaAssets,
+    gymMemberships,
     legacyAdminNotesCount,
     adminHealth,
   } = useAppData();
@@ -112,6 +113,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
         reviews,
         customers,
         mediaAssets,
+        gymMemberships,
         legacyAdminNotesCount,
         adminHealth,
       }),
@@ -130,6 +132,7 @@ export const AdminGuideAIDrawer: React.FC<AdminGuideAIDrawerProps> = ({
       reviews,
       customers,
       mediaAssets,
+      gymMemberships,
       legacyAdminNotesCount,
       adminHealth,
     ]

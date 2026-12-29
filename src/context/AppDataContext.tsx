@@ -55,9 +55,17 @@ import {
   normalizeSavedAddress,
   validateSavedAddress,
 } from '../lib/delivery';
+import {
+  calculateGymDiscountCents,
+  getGymAffiliateById,
+  getGymMembershipDocId,
+  isValidGymAffiliateId,
+  normalizeGymCode,
+} from '../lib/affiliates';
 import type {
   AdminCollectionHealth,
   AdminCollectionKey,
+  AffiliateGymConfig,
   Announcement,
   AnnouncementActionRoute,
   AnnouncementCategory,
@@ -73,6 +81,8 @@ import type {
   GiftCard,
   GiftCardPaymentStatus,
   GiftCardStatus,
+  GymAffiliateId,
+  GymMembership,
   InquiryStatus,
   MealPrepPlan,
   MealPrepSubscription,
@@ -114,6 +124,8 @@ const ADMIN_LIMITS: Record<AdminCollectionKey, number> = {
   eventRsvps: 200,
   staffNotes: 500,
   rewardAwards: 200,
+  affiliateGyms: 20,
+  gymMemberships: 200,
 };
 
 function createInitialAdminHealth(): Record<
@@ -130,6 +142,8 @@ function createInitialAdminHealth(): Record<
     eventRsvps: { loaded: 0, limit: ADMIN_LIMITS.eventRsvps, truncated: false, error: null },
     staffNotes: { loaded: 0, limit: ADMIN_LIMITS.staffNotes, truncated: false, error: null },
     rewardAwards: { loaded: 0, limit: ADMIN_LIMITS.rewardAwards, truncated: false, error: null },
+    affiliateGyms: { loaded: 0, limit: ADMIN_LIMITS.affiliateGyms, truncated: false, error: null },
+    gymMemberships: { loaded: 0, limit: ADMIN_LIMITS.gymMemberships, truncated: false, error: null },
   };
 }
 
@@ -217,6 +231,7 @@ export interface OrderDraft {
   items: OrderLineItem[];
   subtotalCents: number;
   promoCode?: string;
+  gymMembershipId?: string;
   discountCents?: number;
   hasUnpricedItems: boolean;
 }
@@ -289,6 +304,33 @@ export interface EventRsvpDraft {
   partySize: number;
 }
 
+export interface GymMembershipSubmitDraft {
+  gymId: GymAffiliateId;
+  submittedCode: string;
+  memberNote?: string;
+}
+
+export interface AffiliateGymConfigDraft {
+  gymId: GymAffiliateId;
+  code: string;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  minSubtotalCents?: number | null;
+  active: boolean;
+  appliesToOnline: boolean;
+  appliesToPopups: boolean;
+  notes?: string;
+}
+
+export interface GymMembershipReviewDraft {
+  decision: 'approved' | 'denied';
+  approvedCode?: string;
+  discountType?: PromoDiscountType;
+  discountValue?: number;
+  minSubtotalCents?: number | null;
+  adminNotes?: string;
+}
+
 interface AppDataContextValue {
   siteConfig: SiteConfig;
   menuItems: MenuItem[];
@@ -305,6 +347,7 @@ interface AppDataContextValue {
   myReviews: CustomerReview[];
   myInquiries: CateringInquiry[];
   myEventRsvps: EventRsvp[];
+  myGymMemberships: GymMembership[];
   inquiries: CateringInquiry[];
   customers: UserProfile[];
   orders: CustomerOrder[];
@@ -314,6 +357,8 @@ interface AppDataContextValue {
   eventRsvps: EventRsvp[];
   staffNotesMap: Record<string, string>;
   rewardAwards: RewardAward[];
+  affiliateGyms: AffiliateGymConfig[];
+  gymMemberships: GymMembership[];
   adminHealth: Record<AdminCollectionKey, AdminCollectionHealth>;
   legacyAdminNotesCount: number;
   loadingPublic: boolean;
@@ -443,6 +488,14 @@ interface AppDataContextValue {
   deleteReview: (id: string) => Promise<void>;
   submitEventRsvp: (draft: EventRsvpDraft) => Promise<string>;
   deleteEventRsvp: (id: string) => Promise<void>;
+  submitGymMembership: (draft: GymMembershipSubmitDraft) => Promise<void>;
+  removeMyGymMembership: (membershipId: string) => Promise<void>;
+  saveAffiliateGymConfig: (draft: AffiliateGymConfigDraft) => Promise<void>;
+  reviewGymMembershipAdmin: (
+    membershipId: string,
+    draft: GymMembershipReviewDraft
+  ) => Promise<void>;
+  deleteGymMembershipAdmin: (membershipId: string) => Promise<void>;
 }
 
 const SITE_CONFIG_CACHE_KEY = 'sk_site_config_cache_v1';
@@ -509,6 +562,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [myReviews, setMyReviews] = useState<CustomerReview[]>([]);
   const [myInquiries, setMyInquiries] = useState<CateringInquiry[]>([]);
   const [myEventRsvps, setMyEventRsvps] = useState<EventRsvp[]>([]);
+  const [myGymMemberships, setMyGymMemberships] = useState<GymMembership[]>([]);
   const [inquiries, setInquiries] = useState<CateringInquiry[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
@@ -518,6 +572,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
   const [eventRsvps, setEventRsvps] = useState<EventRsvp[]>([]);
   const [staffNotesMap, setStaffNotesMap] = useState<Record<string, string>>({});
   const [rewardAwards, setRewardAwards] = useState<RewardAward[]>([]);
+  const [affiliateGyms, setAffiliateGyms] = useState<AffiliateGymConfig[]>([]);
+  const [gymMemberships, setGymMemberships] = useState<GymMembership[]>([]);
   const [adminHealth, setAdminHealth] = useState<
     Record<AdminCollectionKey, AdminCollectionHealth>
   >(() => createInitialAdminHealth());
@@ -789,11 +845,12 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setMyReviews([]);
       setMyInquiries([]);
       setMyEventRsvps([]);
+      setMyGymMemberships([]);
       return;
     }
 
     try {
-      const [ordSnap, subSnap, gcSnap, revSnap, inqSnap, rsvpSnap] =
+      const [ordSnap, subSnap, gcSnap, revSnap, inqSnap, rsvpSnap, gymSnap] =
         await Promise.all([
           getDocs(
             query(
@@ -836,6 +893,13 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
               collection(db, 'eventRsvps'),
               where('userId', '==', uid),
               limit(40)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'gymMemberships'),
+              where('userId', '==', uid),
+              limit(10)
             )
           ).catch(() => null),
         ]);
@@ -914,6 +978,19 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
           .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
         setMyEventRsvps(list);
       }
+      if (gymSnap) {
+        const list = gymSnap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<GymMembership, 'id'>),
+          }))
+          .sort(
+            (a, b) =>
+              (b.updatedAt?.toMillis?.() ?? b.createdAt?.toMillis?.() ?? 0) -
+              (a.updatedAt?.toMillis?.() ?? a.createdAt?.toMillis?.() ?? 0)
+          );
+        setMyGymMemberships(list);
+      }
     } catch (err) {
       console.warn('Customer data read notice:', err);
     }
@@ -930,6 +1007,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setEventRsvps([]);
       setStaffNotesMap({});
       setRewardAwards([]);
+      setAffiliateGyms([]);
+      setGymMemberships([]);
       setAdminHealth(createInitialAdminHealth());
       lastOrderDocRef.current = null;
       lastGiftCardDocRef.current = null;
@@ -960,6 +1039,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         rsvpRes,
         notesRes,
         awardsRes,
+        affGymsRes,
+        gymMemRes,
       ] = await Promise.all([
         safeFetch('inquiries', () =>
           getDocs(
@@ -1027,6 +1108,23 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
             query(
               collection(db, 'rewardAwards'),
               limit(ADMIN_LIMITS.rewardAwards)
+            )
+          )
+        ),
+        safeFetch('affiliateGyms', () =>
+          getDocs(
+            query(
+              collection(db, 'affiliateGyms'),
+              limit(ADMIN_LIMITS.affiliateGyms)
+            )
+          )
+        ),
+        safeFetch('gymMemberships', () =>
+          getDocs(
+            query(
+              collection(db, 'gymMemberships'),
+              orderBy('updatedAt', 'desc'),
+              limit(ADMIN_LIMITS.gymMemberships)
             )
           )
         ),
@@ -1184,6 +1282,40 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         };
       } else {
         nextHealth.rewardAwards.error = awardsRes.error;
+      }
+
+      if (affGymsRes.ok) {
+        setAffiliateGyms(
+          affGymsRes.data.docs.map((d) => ({
+            id: d.id as GymAffiliateId,
+            ...(d.data() as Omit<AffiliateGymConfig, 'id'>),
+          }))
+        );
+        nextHealth.affiliateGyms = {
+          loaded: affGymsRes.data.docs.length,
+          limit: ADMIN_LIMITS.affiliateGyms,
+          truncated: affGymsRes.data.docs.length >= ADMIN_LIMITS.affiliateGyms,
+          error: null,
+        };
+      } else {
+        nextHealth.affiliateGyms.error = affGymsRes.error;
+      }
+
+      if (gymMemRes.ok) {
+        setGymMemberships(
+          gymMemRes.data.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<GymMembership, 'id'>),
+          }))
+        );
+        nextHealth.gymMemberships = {
+          loaded: gymMemRes.data.docs.length,
+          limit: ADMIN_LIMITS.gymMemberships,
+          truncated: gymMemRes.data.docs.length >= ADMIN_LIMITS.gymMemberships,
+          error: null,
+        };
+      } else {
+        nextHealth.gymMemberships.error = gymMemRes.error;
       }
 
       setAdminHealth(nextHealth);
@@ -1556,6 +1688,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       setMyReviews([]);
       setMyInquiries([]);
       setMyEventRsvps([]);
+      setMyGymMemberships([]);
     }
     if (!authReady || !nextUid) return;
     refreshCustomerData().catch(() => {});
@@ -2451,11 +2584,40 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         (item) => typeof item.unitPriceCents !== 'number'
       );
 
-      // Re-verify promo code eligibility against active promoCodes
+      // Re-verify promo code OR approved account-attached gym membership discount
       let promoId: string | null = null;
+      let gymMembershipId: string | null = null;
       let resolvedPromoCode: string | null = null;
       let resolvedDiscountCents: number | null = null;
-      if (draft.promoCode && draft.promoCode.trim()) {
+      if (draft.gymMembershipId && draft.gymMembershipId.trim()) {
+        if (!user?.uid) {
+          throw new Error('Sign in to use your approved gym partner membership discount.');
+        }
+        const matchedMembership = myGymMemberships.find(
+          (m) =>
+            m.id === draft.gymMembershipId &&
+            m.userId === user.uid &&
+            m.status === 'approved' &&
+            Boolean(m.approvedCode)
+        );
+        if (!matchedMembership) {
+          throw new Error(
+            'Your gym membership discount must be approved on your account before checkout.'
+          );
+        }
+        const gymDiscount = calculateGymDiscountCents(
+          matchedMembership,
+          rawSubtotalCents
+        );
+        if (gymDiscount > 0 && matchedMembership.approvedCode) {
+          gymMembershipId = matchedMembership.id;
+          resolvedPromoCode = clampText(
+            matchedMembership.approvedCode.toUpperCase(),
+            40
+          );
+          resolvedDiscountCents = gymDiscount;
+        }
+      } else if (draft.promoCode && draft.promoCode.trim()) {
         const normalizedCode = draft.promoCode.trim().toUpperCase();
         const todayIso = new Date().toISOString().slice(0, 10);
         const matchedPromo = promoCodes.find(
@@ -2537,13 +2699,15 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         estimatedNetSubtotal !== draft.subtotalCents ||
         computedHasUnpriced ||
         draft.items.length > 4 ||
-        (draft.promoCode && !promoId)
+        (draft.promoCode && !promoId && !gymMembershipId) ||
+        (draft.gymMembershipId && !gymMembershipId)
       ) {
         throw new Error('Review order totals.');
       }
 
       const payload: Record<string, unknown> = {
         ...(promoId ? { promoId } : {}),
+        ...(gymMembershipId ? { gymMembershipId } : {}),
         orderNumber,
         orderType: draft.orderType,
         fulfillmentMethod,
@@ -2594,7 +2758,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
         handleFirestoreError(error, OperationType.CREATE, `orders/${id}`);
       }
     },
-    [effectiveMenuItems, promoCodes, user, isAdmin, refreshCustomerData, refreshAdminData]
+    [effectiveMenuItems, promoCodes, myGymMemberships, user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
   const cancelMyOrder = useCallback(
@@ -3219,6 +3383,233 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
     [user, isAdmin, refreshCustomerData, refreshAdminData]
   );
 
+  // Private Gym Partner Memberships & Admin Approvals
+  const submitGymMembership = useCallback(
+    async (draft: GymMembershipSubmitDraft) => {
+      const uid = auth.currentUser?.uid;
+      const email = auth.currentUser?.email?.trim() || '';
+      if (!uid || !email) {
+        throw new Error('Please sign in to attach a gym membership code to your account.');
+      }
+      if (!isValidGymAffiliateId(draft.gymId)) {
+        throw new Error('Please choose one of our 4 partner gyms.');
+      }
+      const gym = getGymAffiliateById(draft.gymId);
+      if (!gym) throw new Error('Partner gym not found.');
+
+      const normalizedCode = normalizeGymCode(draft.submittedCode);
+      if (normalizedCode.length < 2) {
+        throw new Error('Please enter the code provided by your gym (at least 2 letters/numbers).');
+      }
+
+      const membershipId = getGymMembershipDocId(uid, draft.gymId);
+      const ref = doc(db, 'gymMemberships', membershipId);
+      const customerName = clampText(
+        auth.currentUser?.displayName || email.split('@')[0] || 'Member',
+        120
+      );
+      const cleanNote = clampText(draft.memberNote || '', 300) || null;
+
+      try {
+        const existingSnap = await getDoc(ref);
+        if (existingSnap.exists()) {
+          const existingData = existingSnap.data() as Omit<GymMembership, 'id'>;
+          if (existingData.status === 'approved') {
+            throw new Error(
+              `Your ${gym.name} membership is already approved and active on your account.`
+            );
+          }
+          await updateDoc(ref, {
+            submittedCode: normalizedCode,
+            memberNote: cleanNote,
+            customerName,
+            customerEmail: clampText(email, 160),
+            status: 'pending',
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            userId: uid,
+            customerName,
+            customerEmail: clampText(email, 160),
+            gymId: draft.gymId,
+            gymName: gym.name,
+            submittedCode: normalizedCode,
+            memberNote: cleanNote,
+            status: 'pending',
+            approvedCode: null,
+            discountType: null,
+            discountValue: null,
+            minSubtotalCents: null,
+            adminNotes: null,
+            reviewedBy: null,
+            reviewedAt: null,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await refreshCustomerData();
+        if (isAdmin) refreshAdminData().catch(() => {});
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('already approved')) {
+          throw error;
+        }
+        handleFirestoreError(error, OperationType.WRITE, `gymMemberships/${membershipId}`);
+      }
+    },
+    [isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
+  const removeMyGymMembership = useCallback(
+    async (membershipId: string) => {
+      try {
+        await deleteDoc(doc(db, 'gymMemberships', membershipId));
+        await refreshCustomerData();
+        if (isAdmin) refreshAdminData().catch(() => {});
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `gymMemberships/${membershipId}`);
+      }
+    },
+    [isAdmin, refreshCustomerData, refreshAdminData]
+  );
+
+  const saveAffiliateGymConfig = useCallback(
+    async (draft: AffiliateGymConfigDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      if (!isValidGymAffiliateId(draft.gymId)) {
+        throw new Error('Invalid partner gym.');
+      }
+      const gym = getGymAffiliateById(draft.gymId);
+      if (!gym) throw new Error('Partner gym not found.');
+
+      const normalizedCode = normalizeGymCode(draft.code);
+      if (normalizedCode.length < 2) {
+        throw new Error('Private gym code must be at least 2 characters (letters, numbers, -, _).');
+      }
+      const value =
+        draft.discountType === 'percent'
+          ? Math.max(1, Math.min(100, Math.round(draft.discountValue)))
+          : Math.max(100, Math.min(500000, Math.round(draft.discountValue)));
+      const minSub =
+        typeof draft.minSubtotalCents === 'number' && draft.minSubtotalCents > 0
+          ? Math.min(5000000, Math.round(draft.minSubtotalCents))
+          : null;
+
+      const ref = doc(db, 'affiliateGyms', draft.gymId);
+      try {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          await updateDoc(ref, {
+            gymName: gym.name,
+            code: normalizedCode,
+            discountType: draft.discountType,
+            discountValue: value,
+            minSubtotalCents: minSub,
+            active: Boolean(draft.active),
+            appliesToOnline: Boolean(draft.appliesToOnline),
+            appliesToPopups: Boolean(draft.appliesToPopups),
+            notes: clampText(draft.notes || '', 500) || null,
+            updatedBy: uid,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            gymId: draft.gymId,
+            gymName: gym.name,
+            code: normalizedCode,
+            discountType: draft.discountType,
+            discountValue: value,
+            minSubtotalCents: minSub,
+            active: Boolean(draft.active),
+            appliesToOnline: Boolean(draft.appliesToOnline),
+            appliesToPopups: Boolean(draft.appliesToPopups),
+            notes: clampText(draft.notes || '', 500) || null,
+            updatedBy: uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await refreshAdminData();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `affiliateGyms/${draft.gymId}`);
+      }
+    },
+    [refreshAdminData]
+  );
+
+  const reviewGymMembershipAdmin = useCallback(
+    async (membershipId: string, draft: GymMembershipReviewDraft) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) throw new Error('Admin sign-in required.');
+      const ref = doc(db, 'gymMemberships', membershipId);
+      const cleanAdminNotes = clampText(draft.adminNotes || '', 500) || null;
+
+      try {
+        if (draft.decision === 'approved') {
+          const normalizedApprovedCode = normalizeGymCode(draft.approvedCode || '');
+          if (normalizedApprovedCode.length < 2) {
+            throw new Error('Set an approved gym code before approving this membership.');
+          }
+          const discountType = draft.discountType === 'fixed' ? 'fixed' : 'percent';
+          const discountValue =
+            discountType === 'percent'
+              ? Math.max(1, Math.min(100, Math.round(draft.discountValue ?? 10)))
+              : Math.max(100, Math.min(500000, Math.round(draft.discountValue ?? 500)));
+          const minSub =
+            typeof draft.minSubtotalCents === 'number' && draft.minSubtotalCents > 0
+              ? Math.min(5000000, Math.round(draft.minSubtotalCents))
+              : null;
+
+          await updateDoc(ref, {
+            status: 'approved',
+            approvedCode: normalizedApprovedCode,
+            discountType,
+            discountValue,
+            minSubtotalCents: minSub,
+            adminNotes: cleanAdminNotes,
+            reviewedBy: uid,
+            reviewedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(ref, {
+            status: 'denied',
+            approvedCode: null,
+            discountType: null,
+            discountValue: null,
+            minSubtotalCents: null,
+            adminNotes: cleanAdminNotes,
+            reviewedBy: uid,
+            reviewedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await refreshAdminData();
+        if (user?.uid) refreshCustomerData().catch(() => {});
+      } catch (error) {
+        if (error instanceof Error && error.message.includes('approved gym code')) {
+          throw error;
+        }
+        handleFirestoreError(error, OperationType.UPDATE, `gymMemberships/${membershipId}`);
+      }
+    },
+    [user?.uid, refreshAdminData, refreshCustomerData]
+  );
+
+  const deleteGymMembershipAdmin = useCallback(
+    async (membershipId: string) => {
+      try {
+        await deleteDoc(doc(db, 'gymMemberships', membershipId));
+        await refreshAdminData();
+        if (user?.uid) refreshCustomerData().catch(() => {});
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, `gymMemberships/${membershipId}`);
+      }
+    },
+    [user?.uid, refreshAdminData, refreshCustomerData]
+  );
+
   const cycle=useCycle()
   const value = useMemo<AppDataContextValue>(
     () => ({
@@ -3237,6 +3628,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       myReviews,
       myInquiries,
       myEventRsvps,
+      myGymMemberships,
       inquiries,
       customers,
       orders,
@@ -3246,6 +3638,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       eventRsvps,
       staffNotesMap,
       rewardAwards,
+      affiliateGyms,
+      gymMemberships,
       adminHealth,
       legacyAdminNotesCount,
       loadingPublic,
@@ -3304,6 +3698,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteReview,
       submitEventRsvp,
       deleteEventRsvp,
+      submitGymMembership,
+      removeMyGymMembership,
+      saveAffiliateGymConfig,
+      reviewGymMembershipAdmin,
+      deleteGymMembershipAdmin,
     }),
     [
       cycle.ready,cycle.data,cycle.upcoming,cycle.closed,isAdmin,siteConfig,
@@ -3321,6 +3720,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       myReviews,
       myInquiries,
       myEventRsvps,
+      myGymMemberships,
       inquiries,
       customers,
       orders,
@@ -3330,6 +3730,8 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       eventRsvps,
       staffNotesMap,
       rewardAwards,
+      affiliateGyms,
+      gymMemberships,
       adminHealth,
       legacyAdminNotesCount,
       loadingPublic,
@@ -3388,6 +3790,11 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({
       deleteReview,
       submitEventRsvp,
       deleteEventRsvp,
+      submitGymMembership,
+      removeMyGymMembership,
+      saveAffiliateGymConfig,
+      reviewGymMembershipAdmin,
+      deleteGymMembershipAdmin,
     ]
   );
 

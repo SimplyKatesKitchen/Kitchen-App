@@ -50,6 +50,9 @@ function prefetchRoute(route: RoutePath): void {
     case 'events':
       void import('../pages/EventsPage');
       break;
+    case 'affiliates':
+      void import('../pages/AffiliatesPage');
+      break;
     case 'catering':
       void import('../pages/CateringPage');
       break;
@@ -87,6 +90,7 @@ const PRIMARY_NAV: Array<{ label: string; route: RoutePath }> = [
   { label: 'Menu', route: 'menu' },
   { label: 'Meal Prep', route: 'meal-prep' },
   { label: 'Events', route: 'events' },
+  { label: 'Partners', route: 'affiliates' },
   { label: 'Catering', route: 'catering' },
   { label: 'Gallery', route: 'gallery' },
   { label: 'Gift Cards', route: 'gift-cards' },

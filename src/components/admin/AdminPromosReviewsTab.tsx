@@ -150,11 +150,18 @@ export const AdminPromosReviewsTab: React.FC = () => {
 
       {/* Promo Codes Section */}
       <section className="bg-white border border-[#E8DFE0] rounded-3xl p-6 sm:p-7 space-y-5">
-        <div className="flex items-center gap-2.5">
-          <Tag className="w-5 h-5 text-[#C91852]" />
-          <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
-            Checkout Promo Codes
-          </h3>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <Tag className="w-5 h-5 text-[#C91852]" />
+            <h3 className="font-display text-2xl font-semibold text-[#1F1D1E]">
+              Checkout Promo Codes
+            </h3>
+          </div>
+          <p className="text-xs text-[#625A5C]">
+            Use this section for general sitewide promo codes. Private, account-attached
+            gym partner codes and member approvals are managed in the{' '}
+            <strong className="font-semibold text-[#1F1D1E]">Gym Partners</strong> tab.
+          </p>
         </div>
 
         <form onSubmit={handleCreatePromo} className="space-y-4">

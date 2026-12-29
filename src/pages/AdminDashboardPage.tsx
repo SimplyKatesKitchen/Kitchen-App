@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   ClipboardList,
   Clock,
+  Dumbbell,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
@@ -68,6 +69,11 @@ const AdminNotificationsTab = lazy(() =>
 const AdminPromosReviewsTab = lazy(() =>
   import('../components/admin/AdminPromosReviewsTab').then((m) => ({
     default: m.AdminPromosReviewsTab,
+  }))
+);
+const AdminAffiliatesTab = lazy(() =>
+  import('../components/admin/AdminAffiliatesTab').then((m) => ({
+    default: m.AdminAffiliatesTab,
   }))
 );
 const AdminAnalyticsTab = lazy(() =>
@@ -130,6 +136,7 @@ const TABS: Array<{
   { key: 'alerts', label: 'Alerts & SMS', icon: Megaphone },
   { key: 'marketing', label: 'Marketing Center', icon: BarChart3 },
   { key: 'promos', label: 'Promos & Reviews', icon: Tag },
+  { key: 'affiliates', label: 'Gym Partners', icon: Dumbbell },
   { key: 'visitors', label: 'Visitors', icon: Activity },
   { key: 'operations', label: 'Operations', icon: CalendarCheck },
   { key: 'insights', label: 'Insights', icon: BarChart3 },
@@ -155,6 +162,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     inquiries,
     giftCards,
     reviews,
+    gymMemberships,
     legacyAdminNotesCount,
     refreshPublicData,
     refreshAdminData,
@@ -300,8 +308,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     ).length;
     const pendingReviews = reviews.filter((r) => r.status === 'pending').length;
     const pendingGifts = giftCards.filter((g) => g.status === 'requested').length;
+    const pendingGymMemberships = gymMemberships.filter(
+      (m) => m.status === 'pending'
+    ).length;
     const attentionTotal =
-      unpaidOpen + openInquiries + pendingReviews + pendingGifts + legacyAdminNotesCount;
+      unpaidOpen +
+      openInquiries +
+      pendingReviews +
+      pendingGifts +
+      pendingGymMemberships +
+      legacyAdminNotesCount;
 
     const weeklyDeliveries = countWeeklyDeliveries(orders);
 
@@ -312,10 +328,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       combinedCashflowCents: paidOrdersCents + paidGiftCents + paidCateringCents,
       openInquiries,
       pendingReviews,
+      pendingGymMemberships,
       attentionTotal,
       weeklyDeliveries,
     };
-  }, [orders, inquiries, giftCards, reviews, legacyAdminNotesCount]);
+  }, [orders, inquiries, giftCards, reviews, gymMemberships, legacyAdminNotesCount]);
 
   if (!authReady) {
     return (
@@ -381,6 +398,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     prep: topMetrics.prepDishes,
     inquiries: topMetrics.openInquiries,
     promos: topMetrics.pendingReviews,
+    affiliates: topMetrics.pendingGymMemberships,
   };
 
   return (
@@ -618,6 +636,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {activeTab === 'alerts' && <AdminNotificationsTab />}
         {activeTab === 'marketing' && user.emailVerified && owners.includes(user.email?.toLowerCase()||'') && <MarketingCenter />}
         {activeTab === 'promos' && <AdminPromosReviewsTab />}
+        {activeTab === 'affiliates' && <AdminAffiliatesTab navigate={navigate} />}
         {activeTab === 'visitors' && <Visitors />}
         {activeTab === 'operations' && <Operations />}
         {activeTab === 'insights' && <AdminAnalyticsTab />}

@@ -51,6 +51,10 @@ import {
   saveInboxContactDraft,
   validateSavedAddress,
 } from '../lib/delivery';
+import {
+  calculateGymDiscountCents,
+  formatGymDiscountLabel,
+} from '../lib/affiliates';
 import type {
   DeliveryAddressLabel,
   FulfillmentMethod,
@@ -89,7 +93,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setOrderType,
     setPreorderEvent,
   } = useCart();
-  const { siteConfig, events, promoCodes, submitOrder } = useAppData();
+  const { siteConfig, events, promoCodes, myGymMemberships, submitOrder } =
+    useAppData();
   const { user, profile, saveUserAddresses } = useAuth();
 
   const cutoffStatus = useMemo(() => getWeeklyCutoffStatus(), [isOpen]);
@@ -129,6 +134,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     if (!items.length) started.current = false;
   }, [items.length]);
   const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
+  const [appliedGymMembershipId, setAppliedGymMembershipId] = useState<
+    string | null
+  >(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,6 +149,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     preferredDate?: string;
     hasUnpriced: boolean;
     promoCode?: string;
+    gymPartnerName?: string;
     discountCents?: number;
     pickupWindow?: string;
   } | null>(null);
@@ -152,6 +161,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setNotes('');
     setConfirmation(null);
     setBirthday(false);
+    setAppliedGymMembershipId(null);
+    setAppliedPromoCode(null);
     setInvite(incoming());
   }, [user?.uid]);
 
@@ -231,17 +242,36 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         .slice(0, 12);
 
   const todayIso = new Date().toISOString().slice(0, 10);
-  const activePromo = appliedPromoCode
-    ? promoCodes.find(
-        (p) =>
-          p.active &&
-          p.code.toUpperCase() === appliedPromoCode.toUpperCase() &&
-          (!p.expiresAt || p.expiresAt >= todayIso) &&
-          (!p.minSubtotalCents || subtotalCents >= p.minSubtotalCents)
+  const approvedGymMemberships = myGymMemberships.filter(
+    (m) =>
+      m.status === 'approved' &&
+      Boolean(m.approvedCode) &&
+      typeof m.discountValue === 'number' &&
+      m.discountValue > 0
+  );
+
+  const activeGymMembership = appliedGymMembershipId
+    ? approvedGymMemberships.find(
+        (m) =>
+          m.id === appliedGymMembershipId &&
+          (!m.minSubtotalCents || subtotalCents >= m.minSubtotalCents)
       ) ?? null
     : null;
 
-  const discountCents = activePromo
+  const activePromo =
+    !activeGymMembership && appliedPromoCode
+      ? promoCodes.find(
+          (p) =>
+            p.active &&
+            p.code.toUpperCase() === appliedPromoCode.toUpperCase() &&
+            (!p.expiresAt || p.expiresAt >= todayIso) &&
+            (!p.minSubtotalCents || subtotalCents >= p.minSubtotalCents)
+        ) ?? null
+      : null;
+
+  const discountCents = activeGymMembership
+    ? calculateGymDiscountCents(activeGymMembership, subtotalCents)
+    : activePromo
     ? activePromo.discountType === 'percent'
       ? Math.min(
           subtotalCents,
@@ -309,14 +339,51 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
     setPromoError(null);
     const code = promoInput.trim().toUpperCase();
     if (!code) {
-      setPromoError('Enter a promo code first.');
+      setPromoError('Enter a promo or approved gym partner code first.');
       return;
     }
+
+    // Check customer's approved account-attached gym memberships first
+    const matchedApprovedGym = approvedGymMemberships.find(
+      (m) => m.approvedCode?.toUpperCase() === code
+    );
+    if (matchedApprovedGym) {
+      if (
+        matchedApprovedGym.minSubtotalCents &&
+        subtotalCents < matchedApprovedGym.minSubtotalCents
+      ) {
+        setPromoError(
+          `Minimum order of ${formatCurrencyCents(
+            matchedApprovedGym.minSubtotalCents
+          )} required for your ${matchedApprovedGym.gymName} perk.`
+        );
+        return;
+      }
+      setAppliedGymMembershipId(matchedApprovedGym.id);
+      setAppliedPromoCode(null);
+      setPromoInput('');
+      return;
+    }
+
+    // Helpful message if customer typed a gym code they submitted that is still pending
+    const matchedPendingGym = myGymMemberships.find(
+      (m) =>
+        m.status === 'pending' && m.submittedCode.toUpperCase() === code
+    );
+    if (matchedPendingGym) {
+      setPromoError(
+        `Your ${matchedPendingGym.gymName} membership code is still pending admin approval under Account → Memberships.`
+      );
+      return;
+    }
+
     const match = promoCodes.find(
       (p) => p.active && p.code.toUpperCase() === code
     );
     if (!match) {
-      setPromoError('Promo code not found or currently inactive.');
+      setPromoError(
+        'Code not active. Gym partner codes must be attached under Account → Memberships and approved by an admin first.'
+      );
       return;
     }
     if (match.expiresAt && match.expiresAt < todayIso) {
@@ -329,6 +396,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       );
       return;
     }
+    setAppliedGymMembershipId(null);
     setAppliedPromoCode(match.code);
     setPromoInput('');
   };
@@ -503,7 +571,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
         notes: orderNotes,
         items,
         subtotalCents: pricing.totalCents,
-        promoCode: activePromo?.code,
+        promoCode: activeGymMembership?.approvedCode || activePromo?.code,
+        gymMembershipId: activeGymMembership?.id,
         discountCents: discountCents > 0 ? discountCents : undefined,
         hasUnpricedItems,
       });
@@ -520,7 +589,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
           : undefined,
         preferredDate: chosenDate || undefined,
         hasUnpriced: hasUnpricedItems,
-        promoCode: activePromo?.code,
+        promoCode: activeGymMembership?.approvedCode || activePromo?.code,
+        gymPartnerName: activeGymMembership?.gymName,
         discountCents: discountCents > 0 ? discountCents : undefined,
         pickupWindow:
           orderType !== 'popup_preorder' && pickupWindow
@@ -531,6 +601,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
       setInvite('');
       setBirthday(false);
       setAppliedPromoCode(null);
+      setAppliedGymMembershipId(null);
       setPromoInput('');
       setPromoError(null);
       setPickupWindow('');
@@ -649,8 +720,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
               </div>
               {confirmation.promoCode && confirmation.discountCents ? (
                 <p className="text-xs font-semibold text-[#4E632B]">
-                  Promo {confirmation.promoCode} applied (saved{' '}
-                  {formatCurrencyCents(confirmation.discountCents)})
+                  {confirmation.gymPartnerName
+                    ? `${confirmation.gymPartnerName} Member Perk (${confirmation.promoCode})`
+                    : `Promo ${confirmation.promoCode}`}{' '}
+                  applied (saved {formatCurrencyCents(confirmation.discountCents)})
                 </p>
               ) : null}
               {confirmation.totalCents > 0 ? (
@@ -819,21 +892,102 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 ))}
               </div>
 
-              {/* Promo Code Input */}
-              {promoCodes.some((p) => p.active) && (
-                <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1B1718]">
-                    <Tag className="w-3.5 h-3.5 text-[#C91852]" />
-                    <span>
-                      {!activePromo &&
-                      promoInput &&
-                      promoInput ===
-                        new URLSearchParams(location.search).get('offer')
-                        ? 'Offer from your link · tap Apply to check eligibility'
-                        : 'Have a promo code?'}
+              {/* Approved Gym Member Perks & Promo Code Input */}
+              {(promoCodes.some((p) => p.active) ||
+                approvedGymMemberships.length > 0 ||
+                Boolean(user)) && (
+                <div className="rounded-2xl bg-white border border-[#E8DFE0] p-4 space-y-3">
+                  {approvedGymMemberships.length > 0 && (
+                    <div className="space-y-2 pb-2.5 border-b border-[#E8DFE0]">
+                      <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#4E632B]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Your Approved Gym Member Perks</span>
+                        </span>
+                        <span className="text-[11px] font-medium text-[#625A5C]">
+                          Online &amp; Pop-Ups
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {approvedGymMemberships.map((m) => {
+                          const selected = activeGymMembership?.id === m.id;
+                          const label = formatGymDiscountLabel(
+                            m.discountType,
+                            m.discountValue
+                          );
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => {
+                                setPromoError(null);
+                                if (selected) {
+                                  setAppliedGymMembershipId(null);
+                                  return;
+                                }
+                                if (
+                                  m.minSubtotalCents &&
+                                  subtotalCents < m.minSubtotalCents
+                                ) {
+                                  setPromoError(
+                                    `Add ${formatCurrencyCents(
+                                      m.minSubtotalCents - subtotalCents
+                                    )} more to use your ${m.gymName} perk.`
+                                  );
+                                  return;
+                                }
+                                setAppliedPromoCode(null);
+                                setAppliedGymMembershipId(m.id);
+                              }}
+                              className={`min-h-[34px] px-3 rounded-full text-xs font-semibold transition-colors ${
+                                selected
+                                  ? 'bg-[#4E632B] text-white'
+                                  : 'bg-[#EEF2E6] border border-[#CBD6B6] text-[#3C4D20] hover:bg-[#E1EAD1]'
+                              }`}
+                            >
+                              {selected
+                                ? `✓ ${m.gymName} (${label})`
+                                : `Apply ${m.gymName} · ${label}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#1B1718]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Tag className="w-3.5 h-3.5 text-[#C91852]" />
+                      <span>
+                        {!activePromo &&
+                        !activeGymMembership &&
+                        promoInput &&
+                        promoInput ===
+                          new URLSearchParams(location.search).get('offer')
+                          ? 'Offer from your link · tap Apply to check eligibility'
+                          : 'Have a promo or gym partner code?'}
+                      </span>
                     </span>
                   </div>
-                  {activePromo ? (
+
+                  {activeGymMembership ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] px-3 py-2 text-xs text-[#3C4D20]">
+                      <span>
+                        <strong>{activeGymMembership.gymName}</strong> (
+                        <span className="font-mono">
+                          {activeGymMembership.approvedCode}
+                        </span>
+                        ) applied (−{formatCurrencyCents(discountCents)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAppliedGymMembershipId(null)}
+                        className="font-semibold underline hover:text-[#1B1718]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : activePromo ? (
                     <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EEF2E6] border border-[#CBD6B6] px-3 py-2 text-xs text-[#3C4D20]">
                       <span>
                         <strong className="font-mono">{activePromo.code}</strong>{' '}
@@ -858,7 +1012,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                           setPromoError(null);
                         }}
                         placeholder="ENTER CODE"
-                        aria-label="Promo code"
+                        aria-label="Promo or gym partner code"
                         className="flex-1 min-h-[38px] rounded-xl border border-[#E8DFE0] bg-[#FCF9F7] px-3 text-xs font-mono uppercase"
                       />
                       <button
@@ -873,6 +1027,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                   {promoError && (
                     <p className="text-[11px] text-[#A51141]">{promoError}</p>
                   )}
+                  {approvedGymMemberships.length === 0 && (
+                    <p className="text-[11px] text-[#625A5C]">
+                      Partner gym member?{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeCart();
+                          navigate('account');
+                        }}
+                        className="font-semibold text-[#C91852] underline"
+                      >
+                        Attach your gym code under Account → Memberships
+                      </button>{' '}
+                      for admin approval.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -886,7 +1056,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ navigate }) => {
                 </div>
                 {discountCents > 0 && (
                   <div className="flex items-center justify-between text-xs font-semibold text-[#4E632B]">
-                    <span>Promo ({activePromo?.code})</span>
+                    <span>
+                      {activeGymMembership
+                        ? `${activeGymMembership.gymName} Perk (${activeGymMembership.approvedCode})`
+                        : `Promo (${activePromo?.code})`}
+                    </span>
                     <span className="tabular-nums">
                       −{formatCurrencyCents(discountCents)}
                     </span>

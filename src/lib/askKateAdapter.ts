@@ -6,6 +6,7 @@ import type {
   RoutePath,
   SiteConfig,
 } from '../types';
+import { GYM_AFFILIATES, type GymAffiliateProfile } from './affiliates';
 import { formatEventDate, formatPrice } from './validation';
 
 /**
@@ -176,6 +177,10 @@ export function inferSiteLinks(
   }
   if (/meal\s?prep|plan|subscri|weekly|biweekly|container|macro/.test(combined)) {
     links.push({ label: 'Explore Meal Prep', route: 'meal-prep' });
+  }
+  if (/affiliate|partner|club\s?sweat|gfit|laughing\s?buddha|the\s?firm|gym\s?(code|discount|perk|member|membership|partner)/.test(combined)) {
+    links.push({ label: 'View Gym Partners', route: 'affiliates' });
+    links.push({ label: 'Account → Memberships', route: 'account' });
   }
   if (/event|pop[- ]?up|gym|market|rsvp|preorder/.test(combined)) {
     links.push({ label: 'View Pop-Up Events', route: 'events' });
@@ -493,6 +498,56 @@ function answerFromPublishedKitchenData(
     );
   }
 
+  // Official Gym Partners, Post-Workout Pairings & Private Member Discount Codes
+  const matchedGym: GymAffiliateProfile | undefined = GYM_AFFILIATES.find((gym) => {
+    const tokens = [
+      gym.name.toLowerCase(),
+      gym.shortName.toLowerCase(),
+      gym.id.replace(/-/g, ' '),
+    ];
+    if (gym.id === 'gfit-cherry-hill') tokens.push('gfit');
+    if (gym.id === 'laughing-buddha') tokens.push('buddha', 'hotyoga.guru');
+    if (gym.id === 'the-firm') tokens.push('firm fitness', 'kinetics 360', 'kinetics360');
+    if (gym.id === 'club-sweat') tokens.push('clubsweat');
+    return tokens.some((t) => q.includes(t));
+  });
+
+  if (
+    matchedGym ||
+    /affiliate|partner\s?gym|gym\s?partner|gym\s?discount|gym\s?code|gym\s?perk|gym\s?member|membership\s?code|post[- ]?workout\s?pairing/.test(
+      q
+    )
+  ) {
+    if (matchedGym) {
+      const locationsLine = matchedGym.locations
+        .map((loc) => `${loc.name} (${loc.address})`)
+        .join('; ');
+      const linksLine = matchedGym.links.map((l) => `${l.label}: ${l.url}`).join(' · ');
+      return buildReply(
+        `${matchedGym.name} is one of our official South Jersey gym partners!\n\n• About: ${matchedGym.tagline}\n• Location${matchedGym.locations.length > 1 ? 's' : ''}: ${locationsLine}\n• Kate's Post-Workout Pairing: ${matchedGym.recommendedPairings.join(' · ')}\n• Connect: ${linksLine}\n\nPrivate Member Discount: ${matchedGym.name} members can grab their private gym code directly from the studio (codes are never posted publicly), attach it under Account → Memberships, and once our team confirms active membership, the discount works at both online checkout and pop-up preorders!`,
+        [
+          { label: 'View Gym Partners', route: 'affiliates' },
+          { label: 'Account → Memberships', route: 'account' },
+          { label: 'Browse Weekly Menu', route: 'menu' },
+        ]
+      );
+    }
+
+    const partnerLines = GYM_AFFILIATES.map(
+      (g) =>
+        `• ${g.name} (${g.cityRegion}) — Post-Workout Pairing: ${g.recommendedPairings.join(' · ')}`
+    ).join('\n');
+
+    return buildReply(
+      `We partner with four awesome South Jersey gyms:\n${partnerLines}\n\nHow Private Gym Member Perks Work:\nGym discount codes are private (never published on our website). Get your code directly from your gym, sign in, and attach it under Account → Memberships. Once our admins confirm your active gym membership, your discount activates on your account for both online checkout and pop-ups — plus you get a Verified Gym Member Pass in your Account!`,
+      [
+        { label: 'Explore Gym Partners', route: 'affiliates' },
+        { label: 'Account → Memberships', route: 'account' },
+        { label: 'Browse Weekly Menu', route: 'menu' },
+      ]
+    );
+  }
+
   // Events / Pop-ups / Preorders / RSVPs
   if (/event|pop[- ]?up|gym|market|rsvp|preorder|schedule/.test(q)) {
     if (ctx.upcomingEvents.length === 0) {
@@ -633,9 +688,9 @@ export async function askKate(
     );
   }
 
-  // Keep live catalog, pricing, policies, dietary tags, and follow-up dish lookups grounded in live Firestore data.
+  // Keep live catalog, pricing, policies, dietary tags, gym partners, and follow-up dish lookups grounded in live Firestore data.
   const local =
-    /pay|cash|venmo|square|stripe|menu|price|cost|available|ingredient|allerg|gluten|dairy|vegan|vegetarian|keto|low[- ]?carb|high[- ]?protein|event|pop[- ]?up|preorder|schedule|subscription|gift|reward|loyalty|invite|referral|birthday|payment|pickup|hours|contact|order status|notification|alert|gallery|photo|video|account|sign in|reorder/i.test(
+    /pay|cash|venmo|square|stripe|menu|price|cost|available|ingredient|allerg|gluten|dairy|vegan|vegetarian|keto|low[- ]?carb|high[- ]?protein|event|pop[- ]?up|preorder|schedule|subscription|gift|reward|loyalty|invite|referral|birthday|payment|pickup|hours|contact|order status|notification|alert|gallery|photo|video|account|sign in|reorder|affiliate|partner|club\s?sweat|gfit|laughing\s?buddha|the\s?firm|gym\s?(code|discount|perk|member|membership|partner)|post[- ]?workout\s?pairing/i.test(
       trimmed
     ) ||
     /^(hi|hey|hello|thanks|thank you|tell me more|more details|how much|what else)/i.test(
